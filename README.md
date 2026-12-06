@@ -22,10 +22,12 @@ Recent cases (sources are linked on the landing page):
 
 ## The solution
 
-1. **Canaries price the feed.** For each market, a 3 x 3 grid of YES/NO markets on drifts of 2%, 5% and 10% within 15 minutes, 1 hour and 4 hours. They trade on a pm-AMM and settle deterministically against an **independent reference** (Switchboard On-Demand), never the feed being protected.
+1. **Canaries price the feed.** For each market, a 3 x 3 grid of YES/NO markets on drifts of 2%, 5% and 10% within 15 minutes, 1 hour and 4 hours. They trade on an implementation of Paradigm's published pm-AMM design for outcome tokens and settle deterministically against an **independent reference** (Switchboard On-Demand), never the feed being protected.
 2. **The surface drives limits.** A liquidity-weighted score over the surface is smoothed, rate-capped and passed through a hysteresis state machine (Normal, Elevated, Critical, Halted). Each state sets max leverage, OI caps, account caps, a margin multiplier and reduce-only.
 3. **Hedge in one tap.** Traders and LPs buy the cheapest canary basket that covers a chosen share of their loss if the feed breaks. The insurance-hedge vault does the same automatically, so it gains when the risk is real.
-4. **Solvency first.** Liquidation needs the account to be unhealthy at both the feed and the reference, with confirmations in distinct slots. A four-step waterfall (book, liquidator takeover, insurance, ADL) and a solvency invariant checked in every value-moving handler.
+4. **Solvency first.** A position is liquidated only if it is unhealthy at both the trading feed and the independent reference, with confirmations in distinct slots. If the trading feed drifts 7%, positions that are healthy at the reference price are not liquidated; only genuinely unhealthy positions go through the waterfall.
+5. **Reference failover.** When the trading feed moves too far from the independent reference, the exchange prices margin, orders and liquidations from the reference until the two agree again.
+6. **Liquidation waterfall.** A four-step waterfall (book, liquidator takeover, insurance, ADL) and a solvency invariant checked in every value-moving handler.
 
 ### Risk controller (default perp profile)
 
@@ -94,16 +96,16 @@ docs/charts/      replay charts and results table
 
 ## Replay results
 
-`cargo run -p canary-sim --release` replays four incidents with the same seeds, once with Canary Markets off (static 20x limits, single-feed liquidation) and once on. Output goes to `app/public/replays` (the Replay Lab) and `docs/charts`.
+`cargo run -p canary-sim --release` replays four incidents with the same seeds, once with Canary Markets off (static 20x limits, single-feed liquidation) and once on (live limits, and liquidation only when the position is also unhealthy at the reference). Output goes to `app/public/replays` (the Replay Lab) and `docs/charts`.
 
 | Incident | Bad debt (off / on) | Attacker profit (off / on) | False liquidations (off / on) | Vault drawdown (off / on) | Peak state | Min max leverage |
 |---|---|---|---|---|---|---|
-| Thin-token pump into the vault | $0 / $0 | $8.16M / -$78.7k | 148 / 30 | $8.54M / $96.0k | Halted | 1.8x |
+| Thin-token pump into the vault | $0 / $0 | $8.16M / -$78.7k | 148 / 0 | $8.54M / $95.7k | Halted | 1.8x |
 | Single bad print | $1.70M / $0 | $0 / $0 | 151 / 0 | $25.3k / $11.9k | Elevated | 10.8x |
 | Oracle flash crash | $0 / $0 | $0 / $0 | 136 / 0 | $74.2k / $10.8k | Halted | 1.8x |
-| Demo: 7% feed drift | $0 / $0 | $0 / $0 | 108 / 7 | $113.5k / $52.2k | Halted | 1.8x |
+| Demo: 7% feed drift | $0 / $0 | $0 / $0 | 108 / 0 | $113.5k / $52.2k | Halted | 1.8x |
 
-These are simulations of the protocol logic (the same `canary-math` code the programs use), not on-chain results. Charts: `docs/charts/*.svg`.
+A false liquidation is one where the account was healthy at the reference price. With Canary Markets on there are none in any replay. These are simulations of the protocol logic (the same `canary-math` code the programs use), not on-chain results. Charts: `docs/charts/*.svg`.
 
 ---
 
@@ -115,8 +117,8 @@ Requirements: Node 22+, Rust stable. For the programs: Solana CLI (Agave) and An
 
 ```bash
 npm install && (cd app && npm install)
-cargo test --workspace          # 98 Rust tests: math, programs (host-checked logic), simulator
-npm test                        # 34 TypeScript tests: client, keeper, agents, indexer, scripts
+cargo test --workspace          # 100 Rust tests: math, programs (host-checked logic), simulator
+npm test                        # 35 TypeScript tests: client, keeper, agents, indexer, scripts
 (cd app && npm test)            # 3 app math tests
 npm run typecheck
 ```
@@ -153,7 +155,7 @@ npm run demo         # section 7 scenario
 
 `scripts/demo.ts` runs the brief's section 7 steps against devnet and logs each one with explorer links: seed check, Trader A's 10x long and one-tap hedge, informed agents buying YES, the state climbing and the vault auto-protecting, the demo feed drifting 7% below the reference, settlement, Trader A redeeming and the vault collecting, then a pointer to the Replay Lab. The keeper and agents do the cranking, so run them first. It records nothing.
 
-Note on step 5: because liquidation requires the account to be unhealthy at both the feed and the reference, a drift on the trading feed alone does not liquidate accounts that are healthy at the reference. The script reports what actually happens.
+Step 5: the trading feed drifts 7% from the reference. Positions that are healthy at the reference price are not liquidated; only genuinely unhealthy positions go through the liquidation waterfall. The script reports what actually happens.
 
 ---
 
@@ -163,7 +165,7 @@ A risk surface that reprices continuously, and limits that update every few seco
 
 ## Reused code and what was built during the hackathon
 
-Everything in this repository was written during the hackathon, starting from an empty repo. No code was copied from other projects, apart from the shadcn/ui component sources that its CLI adds to `app/components/ui-kit`. The pm-AMM follows the published design (Paradigm, "pm-AMM: A Uniform AMM for Prediction Markets", 2024) and is implemented from scratch in `canary-math`.
+Everything in this repository was written during the hackathon, starting from an empty repo. No code was copied from other projects, apart from the shadcn/ui component sources that its CLI adds to `app/components/ui-kit`. The canary market maker is an implementation of Paradigm's published pm-AMM design for outcome tokens ("pm-AMM: A Uniform AMM for Prediction Markets", 2024), written from scratch in `canary-math`. It is not the $PREDICT program.
 
 Libraries used (not modified): Anchor, anchor-spl, the Solana web3.js and SPL Token clients, `@switchboard-xyz/on-demand` (reference price updates), Pyth's PriceUpdateV2 account format (read directly; the push-oracle PDA is derived in `client/pda.ts`), `pg`, `ws`.
 
@@ -174,6 +176,8 @@ Libraries used (not modified): Anchor, anchor-spl, the Solana web3.js and SPL To
 | Next.js 16, React 19 | App framework, static export | MIT |
 | Tailwind CSS v4, tw-animate-css | Styling, animation utilities | MIT |
 | shadcn/ui (Accordion, Button, Dialog, Skeleton, Slider, Switch, Table, Tabs, Tooltip) | Component source copied into `app/components/ui-kit` | MIT |
+| Magic UI Marquee | "Built with" strip on the landing page, added through the shadcn registry into `app/components/ui-kit` | MIT |
+| next-themes | Light and dark theme, following the system setting by default | MIT |
 | Radix UI | Accessible primitives under shadcn/ui | MIT |
 | class-variance-authority, clsx, tailwind-merge | Class helpers used by shadcn/ui | Apache-2.0 / MIT |
 | lucide-react | Icons | ISC |
@@ -188,13 +192,29 @@ Libraries used (not modified): Anchor, anchor-spl, the Solana web3.js and SPL To
 
 The indexer accepts Helius raw webhooks (`POST /webhook`, `indexer/logs.ts`), and any devnet RPC URL works for the keeper and agents, including Helius. Because nothing is deployed yet, neither Helius nor OrbitFlare has been used in a live run. Update this section after deploying.
 
-## PREDICT bounty
+## The canary AMM and $PREDICT
 
-The canaries run on a pm-AMM, which is a core part of the product: every canary pool, the risk score's liquidity weights and the hedge optimizer depend on it. During the build I could not find public PREDICT documentation or an on-chain program interface to integrate against, so the pm-AMM is implemented natively from the published design rather than through PREDICT's program. Check eligibility with the PREDICT team before submitting to their bounty.
+Every canary pool, the risk score's liquidity weights and the hedge optimizer depend on the market maker. Canary Markets ships an implementation of Paradigm's published pm-AMM design for outcome tokens. It is not the $PREDICT program: during the build there was no public $PREDICT program interface to integrate against. Check eligibility with the PREDICT team before submitting to their bounty.
+
+The AMM sits behind an interface so the official $PREDICT program can be swapped in later without changes elsewhere:
+
+- **Math:** `canary_math::amm::PoolCurve` (reserves, liquidity, time decay). `Book<A: PoolCurve = PmAmm>` in `programs/canary/src/book.rs` prices, trades and pays out through it.
+- **On chain:** each `Pool` records `amm_kind` and `amm_program`. `programs/canary/src/backend.rs` routes `load` and `store` by kind: `AMM_NATIVE_PM` (0) is the built-in pm-AMM; `AMM_EXTERNAL` (1) is reserved for a CPI backend and returns `AmmBackendUnavailable` until one is wired in. The risk controller and protection program read pools only through `canary::backend::load`, so they do not change.
+- **Off chain:** `client/amm.ts` defines `CanaryAmm` (`priceYes`, `sharesForBudget`) and `ammFor(pool)`. The keeper, agents, indexer and demo script call `ammFor`, never the pm-AMM directly.
+
+To add $PREDICT: implement `PoolCurve` (or a CPI adapter) for it, handle `AMM_EXTERNAL` in `backend.rs`, return its client from `ammFor`, and create pools with `amm_kind = 1`.
+
+## Design
+
+Black and white, light and dark. The theme follows the system setting and can be switched in the top bar. Colors are CSS variables mapped through Tailwind v4 (`app/app/globals.css`), shadcn style, so components never hard-code a color. Charts read the same variables at runtime and repaint when the theme changes. Status colors (green and red for profit, loss, buy and sell) are kept for now and meet WCAG AA in both themes.
+
+Brand assets in `app/public`: `brand/canary-mark-black.svg` and `brand/canary-mark-white.svg`, PNG lockups in `brand/`, per-theme favicons (`icon-light-*.png`, `icon-dark-*.png`, `apple-touch-icon-*.png`, and `icon.svg`, which switches with the system theme), and OG images `og-light.png` and `og-dark.png` (the metadata uses the dark one).
+
+Legal pages: `/legal/risk` (risk disclosure) and `/legal/terms`. The terms are a plain-English placeholder and need a lawyer's review before any real-money use.
 
 ## Known gaps
 
-- **Not deployed.** The Agave and Anchor installers were blocked in the build environment, so the programs are tested at the logic level (`cargo test`) but have not run in a validator. Anchor integration tests against a local validator are still to be written.
+- **Not deployed.** Installing and running the Agave and Anchor toolchains is blocked in the build environment, so the programs are tested at the logic level (`cargo test`) but have not run in a validator. Anchor integration tests against a local validator are still to be written.
 - **Trident fuzzing** targets for perp_engine, canary and protection are not written yet; the solvency and monotonicity invariants are covered by property tests in `canary-math`.
 - **Simulated data in the app** is labeled as such everywhere. The order book on the Trade screen shows generated depth around the simulated mark until the indexer is connected.
 
