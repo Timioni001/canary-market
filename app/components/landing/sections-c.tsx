@@ -113,7 +113,7 @@ export function Products() {
       <div className="flex justify-center">
         <div className="seg max-w-full overflow-x-auto" role="tablist" aria-label="Products">
           {PRODUCTS.map((x) => (
-            <button key={x.id} role="tab" id={`tab-${x.id}`} aria-controls="product-panel" aria-selected={tab === x.id} aria-pressed={tab === x.id} onClick={() => setTab(x.id)} className="whitespace-nowrap !px-4 !py-2 !text-sm">{x.name}</button>
+            <button key={x.id} role="tab" id={`tab-${x.id}`} aria-controls="product-panel" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className="whitespace-nowrap !px-4 !py-2 !text-sm">{x.name}</button>
           ))}
         </div>
       </div>

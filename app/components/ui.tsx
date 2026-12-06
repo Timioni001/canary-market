@@ -117,7 +117,7 @@ export function Heatmap({ surface, depth, compact = false, onPick, picked }: { s
                 style={{ background: heat(p) }}
               >
                 <div className="font-display text-xl font-semibold num">{(p * 100).toFixed(1)}%</div>
-                {depth && <div className="mt-0.5 font-mono text-[10px] text-ink-2">{thin ? "thin · " : ""}depth ${Math.round(depth[k] / 1000)}k</div>}
+                {depth && <div className="mt-0.5 font-mono text-[10px] text-ink">{thin ? "thin · " : ""}depth ${Math.round(depth[k] / 1000)}k</div>}
               </button>
             );
           })}
