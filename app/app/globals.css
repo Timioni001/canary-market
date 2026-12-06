@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Canary Markets design tokens
+   One zinc neutral scale. Colour carries meaning and nothing else:
+   green = normal / gains, gold = elevated / caution, red = critical,
+   halted and losses, blue = information and actions in progress,
+   violet = devnet / simulated. White ink is the only brand colour.
+------------------------------------------------------------------- */
+
+@theme inline {
+  --color-bg: #09090b;
+  --color-surface: #111113;
+  --color-surface-2: #17171a;
+  --color-surface-3: #1f1f23;
+  --color-line: #232327;
+  --color-line-2: #313137;
+  --color-ink: #f4f4f5;
+  --color-ink-2: #a1a1aa;
+  --color-ink-3: #71717a;
+  --color-ok: #34d399;
+  --color-ok-bg: rgb(52 211 153 / 0.12);
+  --color-warn: #f5b82e;
+  --color-warn-bg: rgb(245 184 46 / 0.12);
+  --color-err: #f87171;
+  --color-err-bg: rgb(248 113 113 / 0.12);
+  --color-halt: #ef4444;
+  --color-info: #8aa4ff;
+  --color-info-bg: rgb(138 164 255 / 0.13);
+  --color-test: #a78bfa;
+  --color-test-bg: rgb(167 139 250 / 0.14);
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
+  --font-display: "Outfit Variable", "Geist Variable", ui-sans-serif, sans-serif;
+
+  --radius-card: 18px;
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-live: live-dot 1.6s var(--ease-snap) infinite;
+  --animate-rise: rise 0.5s var(--ease-snap) both;
+
+  @keyframes live-dot {
+    0% { box-shadow: 0 0 0 0 currentColor; }
+    70% { box-shadow: 0 0 0 6px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html { color-scheme: dark; -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  ::selection { background: var(--color-ink); color: var(--color-bg); }
+  :focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; border-radius: 8px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer components {
+  .card { @apply rounded-[var(--radius-card)] border border-line bg-surface; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03); }
+  .tag { @apply inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-2; }
+  .tag::before { content: ""; @apply size-1.5 rounded-full bg-current; }
+  .tag-plain { @apply font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3; }
+  .pill { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors; }
+  .pill-ink { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors bg-ink text-bg hover:bg-white disabled:bg-surface-3 disabled:text-ink-3; }
+  .pill-line { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors border border-line-2 text-ink hover:border-ink; }
+  .seg { @apply inline-flex rounded-full border border-line bg-surface-2 p-1; }
+  .seg > button { @apply rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors; }
+  .seg > button[aria-pressed="true"] { @apply bg-surface-3 text-ink; }
+  .field { @apply h-11 w-full rounded-xl border border-line bg-surface-2 px-3 font-mono text-sm text-ink outline-none focus:border-line-2; }
+  .num { font-variant-numeric: tabular-nums; }
+  .dot-grid {
+    background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
+  .hairline { @apply border-line; }
+}
+
+/* Wallet adapter button, restyled as an ink pill. */
+.wallet-adapter-button-trigger, .wallet-adapter-button {
+  height: 40px !important; border-radius: 999px !important; padding: 0 18px !important;
+  font-family: var(--font-sans) !important; font-size: 14px !important; font-weight: 600 !important;
+  background: var(--color-ink) !important; color: var(--color-bg) !important;
+}
+.wallet-adapter-button:not([disabled]):hover { background: #fff !important; }
+.wallet-adapter-modal-wrapper { background: var(--color-surface) !important; border: 1px solid var(--color-line); border-radius: 22px !important; font-family: var(--font-sans) !important; }
+.wallet-adapter-modal-wrapper .wallet-adapter-button { background: transparent !important; color: var(--color-ink) !important; }

@@ -1,0 +1,179 @@
+"use client";
+
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useLive, useMarket, type MarketView } from "@/lib/live";
+import { PageHead } from "@/components/shell";
+import { Card, Chip, StateBadge, Stat } from "@/components/ui";
+import { TimeChart } from "@/components/chart";
+import { explain } from "@/lib/explain";
+import { money } from "@/lib/math";
+
+type OrderType = "limit" | "market" | "post-only" | "ioc";
+
+interface PaperPos { id: number; side: "long" | "short"; size: number; entry: number; lev: number }
+
+function book(mid: number, seed: number) {
+  const rnd = (k: number) => {
+    const x = Math.sin(seed * 9301 + k * 49297) * 233280;
+    return x - Math.floor(x);
+  };
+  const tick = mid * 0.0002;
+  const asks = Array.from({ length: 10 }, (_, k) => ({ px: mid + tick * (k + 1), sz: 20 + rnd(k) * 180 }));
+  const bids = Array.from({ length: 10 }, (_, k) => ({ px: mid - tick * (k + 1), sz: 20 + rnd(k + 50) * 180 }));
+  return { asks, bids };
+}
+
+function OrderBook({ m }: { m: MarketView }) {
+  const mid = m.now.trading * m.scale;
+  const { asks, bids } = useMemo(() => book(mid, Math.round(m.now.t)), [mid, m.now.t]);
+  const max = Math.max(...asks.map((a) => a.sz), ...bids.map((b) => b.sz));
+  const fmt = (v: number) => (v >= 1000 ? v.toFixed(1) : v >= 10 ? v.toFixed(3) : v.toFixed(5));
+  const Row = ({ px, sz, side }: { px: number; sz: number; side: "ask" | "bid" }) => (
+    <div className="relative grid grid-cols-2 px-2 py-[3px] font-mono text-xs">
+      <div className={`absolute inset-y-0 right-0 ${side === "ask" ? "bg-err-bg" : "bg-ok-bg"}`} style={{ width: `${(sz / max) * 100}%` }} />
+      <span className={`relative ${side === "ask" ? "text-err" : "text-ok"}`}>{fmt(px)}</span>
+      <span className="relative text-right text-ink-2">{sz.toFixed(1)}</span>
+    </div>
+  );
+  return (
+    <Card title="Order book" right={<span className="tag-plain">CLOB · crank-matched</span>}>
+      <div className="grid grid-cols-2 px-2 pb-1 tag-plain"><span>Price</span><span className="text-right">Size</span></div>
+      {[...asks].reverse().map((a, k) => <Row key={`a${k}`} {...a} side="ask" />)}
+      <div className="my-1 flex items-center justify-between border-y border-line px-2 py-2">
+        <span className="font-display text-lg font-semibold num">{fmt(mid)}</span>
+        <span className="font-mono text-[11px] text-ink-3">mark · ref {fmt(m.now.reference * m.scale)}</span>
+      </div>
+      {bids.map((b, k) => <Row key={`b${k}`} {...b} side="bid" />)}
+    </Card>
+  );
+}
+
+function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => void }) {
+  const { connected } = useWallet();
+  const [side, setSide] = useState<"long" | "short">("long");
+  const [type, setType] = useState<OrderType>("market");
+  const [size, setSize] = useState("1000");
+  const [lev, setLev] = useState(5);
+  const [reduceOnly, setReduceOnly] = useState(false);
+  const maxLev = m.now.max_leverage;
+  const effLev = Math.min(lev, maxLev);
+  const notional = Number(size) || 0;
+  const im = (notional / effLev) * m.now.margin_mult;
+  const blocked = m.now.reduce_only && !reduceOnly;
+  return (
+    <Card title="Order entry" right={m.now.reduce_only ? <Chip tone="err">reduce-only</Chip> : <span className="tag-plain">max {maxLev.toFixed(1)}x</span>}>
+      <div className="grid grid-cols-2 gap-2">
+        {(["long", "short"] as const).map((s) => (
+          <button key={s} onClick={() => setSide(s)} aria-pressed={side === s} className={`h-10 rounded-xl text-sm font-semibold capitalize transition-colors ${side === s ? (s === "long" ? "bg-ok text-bg" : "bg-err text-bg") : "bg-surface-2 text-ink-2 hover:text-ink"}`}>
+            {s}
+          </button>
+        ))}
+      </div>
+      <div className="seg mt-4 w-full justify-between" role="group" aria-label="Order type">
+        {(["market", "limit", "post-only", "ioc"] as OrderType[]).map((t) => (
+          <button key={t} aria-pressed={type === t} onClick={() => setType(t)} className="uppercase">{t}</button>
+        ))}
+      </div>
+      <label className="mt-4 block">
+        <span className="tag-plain">Size (USDC notional)</span>
+        <input className="field mt-1.5" inputMode="decimal" value={size} onChange={(e) => setSize(e.target.value.replace(/[^0-9.]/g, ""))} />
+      </label>
+      <label className="mt-4 block">
+        <span className="flex justify-between tag-plain"><span>Leverage</span><span className="text-ink">{effLev.toFixed(1)}x</span></span>
+        <input type="range" min={1} max={20} step={0.5} value={lev} onChange={(e) => setLev(Number(e.target.value))} className="mt-2 w-full accent-white" aria-label="Leverage" />
+        <div className="relative mt-1 h-1 rounded-full bg-surface-3">
+          <div className="absolute inset-y-0 left-0 rounded-full bg-warn" style={{ width: `${(maxLev / 20) * 100}%` }} />
+        </div>
+        {lev > maxLev && <p className="mt-2 text-xs text-warn">Capped at the live limit of {maxLev.toFixed(1)}x.</p>}
+      </label>
+      <label className="mt-4 flex items-center gap-2 text-sm text-ink-2">
+        <input type="checkbox" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} className="accent-white" /> Reduce-only
+      </label>
+      <dl className="mt-4 space-y-1.5 border-t border-line pt-4 font-mono text-xs">
+        <div className="flex justify-between"><dt className="text-ink-3">Initial margin</dt><dd>{money(im)}</dd></div>
+        <div className="flex justify-between"><dt className="text-ink-3">Margin multiplier</dt><dd>{m.now.margin_mult.toFixed(2)}x</dd></div>
+        <div className="flex justify-between"><dt className="text-ink-3">Fee (5 bps)</dt><dd>{money(notional * 0.0005)}</dd></div>
+      </dl>
+      <button
+        className="pill-ink mt-5 w-full"
+        disabled={!connected || blocked || notional <= 0}
+        onClick={() => onFill({ id: Date.now(), side, size: notional, entry: m.now.trading * m.scale, lev: effLev })}
+      >
+        {!connected ? "Connect a wallet to trade" : blocked ? "Market is reduce-only" : `Place ${type} ${side} (paper)`}
+      </button>
+      <p className="mt-2 text-center text-[11px] text-ink-3">Paper fills against the simulated feed until devnet programs are live.</p>
+    </Card>
+  );
+}
+
+function TradeInner() {
+  const q = useSearchParams();
+  const m = useMarket(q.get("m") ?? "SOL-PERP");
+  const { markets } = useLive();
+  const [paper, setPaper] = useState<PaperPos[]>([]);
+  const series = useMemo(() => {
+    if (!m) return [];
+    const h = m.history.slice(-240);
+    return [
+      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "#71717a", width: 1 as const },
+      { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "#f4f4f5", width: 2 as const },
+    ];
+  }, [m]);
+  if (!m) return null;
+  const mark = m.now.trading * m.scale;
+  return (
+    <>
+      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toFixed(2) : mark.toFixed(4)}`} right={<div className="flex gap-2">{markets.map((x) => <a key={x.symbol} href={`/trade?m=${x.symbol}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x.symbol === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x.symbol}</a>)}</div>}>
+        Mark price tracks the trading feed. The grey line is the independent reference the canaries settle against.
+      </PageHead>
+      <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
+        <div className="space-y-4">
+          <Card title="Trading feed vs reference" right={<StateBadge state={m.now.state} live />}>
+            <TimeChart series={series} height={320} />
+          </Card>
+          <Card title="Live limits" right={<span className="tag-plain">from the risk controller</span>}>
+            <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
+              <Stat label="Max leverage" value={`${m.now.max_leverage.toFixed(1)}x`} tone={m.now.max_leverage < 10 ? "warn" : undefined} />
+              <Stat label="OI cap" value={money(m.now.oi_cap)} />
+              <Stat label="Margin mult" value={`${m.now.margin_mult.toFixed(2)}x`} />
+              <Stat label="Mode" value={m.now.reduce_only ? "Reduce-only" : "Open"} tone={m.now.reduce_only ? "err" : "ok"} />
+            </div>
+            <ul className="mt-5 space-y-2 border-t border-line pt-4 text-sm leading-relaxed text-ink-2">
+              {explain(m.now).map((l) => <li key={l} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-ink-3" />{l}</li>)}
+            </ul>
+          </Card>
+          <Card title="Positions">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="tag-plain"><tr><th className="pb-2">Side</th><th>Notional</th><th>Entry</th><th>Lev</th><th className="text-right">uPnL</th></tr></thead>
+              <tbody>
+                {paper.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-ink-3">No positions. Place a paper order to see live margin.</td></tr>}
+                {paper.map((p) => {
+                  const pnl = (p.side === "long" ? 1 : -1) * p.size * (mark / p.entry - 1);
+                  return (
+                    <tr key={p.id} className="border-t border-line">
+                      <td className={`py-2 capitalize ${p.side === "long" ? "text-ok" : "text-err"}`}>{p.side}</td>
+                      <td>{money(p.size)}</td><td>{p.entry.toFixed(3)}</td><td>{p.lev.toFixed(1)}x</td>
+                      <td className={`text-right ${pnl >= 0 ? "text-ok" : "text-err"}`}>{money(pnl)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+        </div>
+        <OrderBook m={m} />
+        <OrderEntry m={m} onFill={(p) => setPaper((x) => [p, ...x])} />
+      </div>
+    </>
+  );
+}
+
+export default function Trade() {
+  return (
+    <Suspense>
+      <TradeInner />
+    </Suspense>
+  );
+}

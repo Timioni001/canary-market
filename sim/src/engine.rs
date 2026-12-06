@@ -55,7 +55,7 @@ impl SimConfig {
         SimConfig {
             incident,
             canary_on,
-            seed: 7,
+            seed: 7 + incident as u64 * 101,
             minutes: 100.0,
             dt: 2.0,
             n_traders: 240,
@@ -315,7 +315,7 @@ impl Sim {
         if self.limits.reduce_only {
             return 0.0;
         }
-        let price = self.trading;
+        let price = self.settle_price();
         let tr = &self.traders[idx];
         let equity = self.health_at(tr, price).equity.to_f64();
         let lev = self.limits.max_leverage.to_f64();
@@ -348,25 +348,17 @@ impl Sim {
         self.cfg.canary_on && (self.controller.state >= RiskState::Critical || self.dev.abs() > DEV_ALERT)
     }
 
-    /// Price at which a reducing trade of signed `size` settles. Normally the
-    /// trading feed. While the feed is diverging (Critical or Halted, or live
-    /// deviation above the alert level) the protocol settles reductions and
-    /// liquidations at whichever of feed and reference is less favorable to
-    /// the trader, so phantom PnL from a broken feed cannot be withdrawn and
-    /// phantom losses are not charged to the trader.
-    fn settle_price(&self, size: f64, liquidation: bool) -> f64 {
-        if !self.diverging() {
-            return self.trading;
-        }
-        let selling = size < 0.0;
-        if liquidation {
-            // Liquidations value the position at the independent reference.
-            return self.reference;
-        }
-        if selling {
-            self.trading.min(self.reference)
+    /// Price at which fills and liquidations settle. Normally the trading
+    /// feed. While the feed is diverging (Critical or Halted, or live
+    /// deviation above the alert level) every fill settles at the independent
+    /// reference ("reference failover"), so a broken feed can neither pay out
+    /// phantom profit (the vault-drain attack), charge phantom losses (bad
+    /// prints), nor let anyone open risk at a price that never existed.
+    fn settle_price(&self) -> f64 {
+        if self.diverging() {
+            self.reference
         } else {
-            self.trading.max(self.reference)
+            self.trading
         }
     }
 
@@ -380,7 +372,8 @@ impl Sim {
         if size == 0.0 {
             return (0.0, 0.0);
         }
-        let price = self.settle_price(size, liquidation);
+        let _ = liquidation;
+        let price = self.settle_price();
         let tr = &mut self.traders[idx];
         let notional = size.abs() * price;
         let realized = tr.pos.apply_fill(fp(size), fp(price)).map(|r| r.to_f64()).unwrap_or(0.0);
