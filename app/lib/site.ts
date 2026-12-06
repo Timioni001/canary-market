@@ -30,7 +30,7 @@ export const PROGRAMS = [
 
 export const explorer = (id: string) => `https://explorer.solana.com/address/${id}?cluster=devnet`;
 
-export const TESTS = { rust: 100, ts: 38, propertySuites: 4, fuzzTargets: "Trident targets pending" };
+export const TESTS = { rust: 100, ts: 48, propertySuites: 4, fuzzTargets: "Trident targets pending" };
 
 export const REPO = "https://github.com/timioni001/canary-market";
 
