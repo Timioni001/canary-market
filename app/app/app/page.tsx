@@ -20,7 +20,7 @@ export default function Markets() {
       </PageHead>
 
       {!ready && (
-        <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading markets">
+        <div className="grid gap-4 md:grid-cols-2" role="status" aria-busy="true" aria-label="Loading markets">
           {Array.from({ length: 4 }, (_, k) => <div key={k} className="h-56 animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none" />)}
         </div>
       )}

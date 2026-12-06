@@ -28,7 +28,7 @@ export function TimeChart({ series, height = 280, percent = false }: { series: S
     const c = createChart(el.current, {
       height,
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#71717a", fontFamily: "Geist Mono Variable, ui-monospace", fontSize: 11, attributionLogo: false },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: "#909099", fontFamily: `${getComputedStyle(document.documentElement).getPropertyValue("--font-geist-mono") || "ui-monospace"}, monospace`, fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: "#18181b" }, horzLines: { color: "#18181b" } },
       rightPriceScale: { borderColor: "#232327" },
       leftPriceScale: { borderColor: "#232327", visible: series.some((s) => s.scale === "left") },

@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/geist";
-import "@fontsource-variable/geist-mono";
-import "@fontsource-variable/outfit";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+
+// Latin subsets of the Fontsource variable fonts, self-hosted and preloaded by next/font.
+const sans = localFont({ src: "../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2", weight: "100 900", variable: "--font-geist", display: "swap" });
+const mono = localFont({ src: "../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2", weight: "100 900", variable: "--font-geist-mono", display: "swap" });
+const display = localFont({ src: "../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2", weight: "100 900", variable: "--font-outfit", display: "swap" });
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://canary-markets.vercel.app";
 
@@ -21,7 +24,7 @@ export const viewport: Viewport = { themeColor: "#09090b", colorScheme: "dark" }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable}`}>
       <body>
         <Providers>{children}</Providers>
       </body>
