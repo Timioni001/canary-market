@@ -18,7 +18,7 @@
   --color-line-2: #313137;
   --color-ink: #f4f4f5;
   --color-ink-2: #a1a1aa;
-  --color-ink-3: #71717a;
+  --color-ink-3: #909099;
   --color-ok: #34d399;
   --color-ok-bg: rgb(52 211 153 / 0.12);
   --color-warn: #fb923c;
@@ -54,9 +54,9 @@
   --color-canary: #ffe14d;
   --color-canary-bg: rgb(255 225 77 / 0.1);
 
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
-  --font-display: "Outfit Variable", "Geist Variable", ui-sans-serif, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+  --font-display: var(--font-outfit), var(--font-geist), ui-sans-serif, sans-serif;
 
   --radius-card: 18px;
   --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);

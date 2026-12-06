@@ -67,19 +67,20 @@ export function SurfaceExplorer() {
     <Section eyebrow="Risk surface" title="Every cell is a live market." intro="Together they show how the market sees feed risk right now. Pick a cell to see the canary behind it.">
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="card min-w-0 p-4 md:p-5">
-          <div className="grid grid-cols-[auto_repeat(3,1fr)] gap-2" role="grid" aria-label="Canary odds: drift threshold by time window">
+          <div className="grid grid-cols-[auto_repeat(3,1fr)] gap-2" role="group" aria-label="Canary odds: drift threshold by time window">
             <div />
             {HORIZONS.map((x) => <div key={x} className="tag-plain pb-1 text-center">within {horizonLabel(x)}</div>)}
             {THRESHOLDS.map((t, i) => (
-              <div key={t} role="row" className="contents">
+              <div key={t} className="contents">
                 <div className="tag-plain flex items-center pr-1 md:pr-2"><span className="hidden md:inline">drift &gt;&nbsp;</span>{thresholdLabel(t)}</div>
                 {HORIZONS.map((_, j) => {
                   const k = i * 3 + j;
                   return (
-                    <button key={k} role="gridcell" onClick={() => setPick(k)} onMouseEnter={() => setPick(k)} aria-pressed={pick === k} aria-label={`${thresholdLabel(t)} within ${horizonLabel(HORIZONS[j])}: ${(s.surface[k] * 100).toFixed(1)} percent`}
+                    <button key={k} onClick={() => setPick(k)} onMouseEnter={() => setPick(k)} aria-pressed={pick === k}
                       className={`min-w-0 rounded-xl border px-2 py-4 text-left transition-colors md:px-3 md:py-5 ${pick === k ? "border-canary" : "border-transparent hover:border-line-2"}`} style={{ background: heat(s.surface[k]) }}>
                       <div className="font-display text-lg font-semibold num md:text-2xl">{(s.surface[k] * 100).toFixed(1)}%</div>
-                      <div className="font-mono text-[10px] text-ink-2">depth ${Math.round(s.depth[k] / 1000)}k</div>
+                      <div className="font-mono text-[10px] text-white">depth ${Math.round(s.depth[k] / 1000)}k</div>
+                      <span className="sr-only">chance of a {thresholdLabel(t)} drift within {horizonLabel(HORIZONS[j])}</span>
                     </button>
                   );
                 })}
@@ -133,7 +134,7 @@ export function ReplaySection() {
           </label>
           <span className="font-mono text-[11px] text-ink-3">Simulation based on historical incident patterns.</span>
         </div>
-        <div className="mt-5" aria-label="Trading feed and reference price during the incident">
+        <div className="mt-5" role="img" aria-label="Trading feed and reference price during the incident">
           {charts ? <TimeChart series={charts} height={240} /> : <div className="h-[240px] animate-pulse rounded-xl bg-surface-2" />}
         </div>
         <div className="mt-6 grid gap-4 sm:grid-cols-3">

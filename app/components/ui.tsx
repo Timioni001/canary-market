@@ -90,7 +90,7 @@ export function heat(p: number): string {
 export function Heatmap({ surface, depth, compact = false, onPick, picked }: { surface: number[]; depth?: number[]; compact?: boolean; onPick?: (i: number) => void; picked?: number }) {
   if (compact) {
     return (
-      <div className="grid grid-cols-3 gap-0.5" aria-label="Canary term structure">
+      <div className="grid grid-cols-3 gap-0.5" role="img" aria-label="Canary term structure">
         {surface.map((p, k) => (
           <div key={k} className="size-3.5 rounded-[3px]" style={{ background: heat(p) }} title={`${Math.round(p * 100)}%`} />
         ))}
@@ -118,7 +118,7 @@ export function Heatmap({ surface, depth, compact = false, onPick, picked }: { s
                 style={{ background: heat(p) }}
               >
                 <div className="font-display text-xl font-semibold num">{(p * 100).toFixed(1)}%</div>
-                {depth && <div className="mt-0.5 font-mono text-[10px] text-ink-2">{thin ? "thin · " : ""}depth ${Math.round(depth[k] / 1000)}k</div>}
+                {depth && <div className="mt-0.5 font-mono text-[10px] text-white">{thin ? "thin · " : ""}depth ${Math.round(depth[k] / 1000)}k</div>}
               </button>
             );
           })}
@@ -162,7 +162,7 @@ export function Empty({ children }: { children: ReactNode }) {
 /** Placeholder while the live stream loads. */
 export function PageSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading" className="space-y-4">
+    <div role="status" aria-busy="true" aria-label="Loading" className="space-y-4">
       <div className="h-8 w-48 animate-pulse rounded bg-surface-3 motion-reduce:animate-none" />
       <div className="h-12 w-80 max-w-full animate-pulse rounded bg-surface-3 motion-reduce:animate-none" />
       <div className="grid gap-4 md:grid-cols-2">
