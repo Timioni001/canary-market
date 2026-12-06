@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/canary-math", "sim", "programs/oracle_aggregator", "programs/canary", "programs/risk_controller", "programs/perp_engine", "programs/protection", "programs/keeper_registry"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+version = "0.1.0"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+overflow-checks = true

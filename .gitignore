@@ -1,0 +1,14 @@
+target/
+node_modules/
+.next/
+.anchor/
+test-ledger/
+*.log
+.env
+.env.local
+.DS_Store
+app/out/
+app/next-env.d.ts
+*.tsbuildinfo
+.agents/
+.canary/

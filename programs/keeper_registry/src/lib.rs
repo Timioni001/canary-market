@@ -1,0 +1,639 @@
+//! # keeper_registry
+//!
+//! Keepers stake collateral to register. Every keeper task runs through a
+//! wrapper instruction here that CPIs into the target program (so the target
+//! program validates the work) and then credits a reward, rate-limited per
+//! task target so spamming a crank earns nothing extra. Rewards are paid from
+//! the keeper share of protocol fees, which the perp engine sends to the
+//! registry's reward vault.
+//!
+//! Critical tasks (`update_risk`, oracle updates, funding) can be taken on
+//! duty: the duty keeper earns a bonus per task, and if the task lapses for
+//! more than its deadline while they hold duty, anyone can prove the lapse
+//! from on-chain state and slash part of the duty keeper's stake (half to
+//! the reporter). Wrong work cannot be submitted at all: the target programs
+//! reject invalid updates, settlements and liquidations.
+
+use anchor_lang::prelude::*;
+use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
+
+pub mod logic;
+use logic::TaskKind;
+
+declare_id!("C5f4VWRmDd8yJkoXVjrCM5h7JS62iz9jJd8W5e4dmrBa");
+
+pub const UNSTAKE_COOLDOWN_SECS: i64 = 3 * 86_400;
+
+#[program]
+pub mod keeper_registry {
+    use super::*;
+
+    pub fn init_registry(ctx: Context<InitRegistry>, args: RegistryArgs) -> Result<()> {
+        require!(args.min_stake > 0 && args.slash_bps > 0 && args.slash_bps <= 5_000, KeeperError::InvalidConfig);
+        let r = &mut ctx.accounts.registry;
+        r.admin = ctx.accounts.admin.key();
+        r.mint = ctx.accounts.mint.key();
+        r.stake_vault = ctx.accounts.stake_vault.key();
+        r.reward_vault = ctx.accounts.reward_vault.key();
+        r.min_stake = args.min_stake;
+        r.slash_bps = args.slash_bps;
+        r.rewards = args.rewards;
+        r.duty_bonus = args.duty_bonus;
+        r.bump = ctx.bumps.registry;
+        Ok(())
+    }
+
+    pub fn register(ctx: Context<Stake>, amount: u64) -> Result<()> {
+        token::transfer(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                Transfer {
+                    from: ctx.accounts.owner_tokens.to_account_info(),
+                    to: ctx.accounts.stake_vault.to_account_info(),
+                    authority: ctx.accounts.owner.to_account_info(),
+                },
+            ),
+            amount,
+        )?;
+        let k = &mut ctx.accounts.keeper;
+        k.owner = ctx.accounts.owner.key();
+        k.registry = ctx.accounts.registry.key();
+        k.stake = k.stake.checked_add(amount).ok_or(error!(KeeperError::Overflow))?;
+        k.unstake_at = 0;
+        require!(k.stake >= ctx.accounts.registry.min_stake, KeeperError::StakeTooLow);
+        emit!(KeeperStaked { keeper: k.owner, stake: k.stake });
+        Ok(())
+    }
+
+    pub fn request_unstake(ctx: Context<KeeperOwner>) -> Result<()> {
+        let k = &mut ctx.accounts.keeper;
+        require!(k.duties == 0, KeeperError::OnDuty);
+        k.unstake_at = Clock::get()?.unix_timestamp + UNSTAKE_COOLDOWN_SECS;
+        Ok(())
+    }
+
+    /// After the cooldown, withdraw stake (slashes during the cooldown apply).
+    pub fn withdraw_stake(ctx: Context<Unstake>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let k = &ctx.accounts.keeper;
+        require!(k.unstake_at > 0 && now >= k.unstake_at && k.duties == 0, KeeperError::Cooldown);
+        let amount = k.stake;
+        let r = &ctx.accounts.registry;
+        let seeds: &[&[u8]] = &[b"registry", &[r.bump]];
+        token::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.key(),
+                Transfer {
+                    from: ctx.accounts.stake_vault.to_account_info(),
+                    to: ctx.accounts.owner_tokens.to_account_info(),
+                    authority: ctx.accounts.registry.to_account_info(),
+                },
+                &[seeds],
+            ),
+            amount,
+        )?;
+        let k = &mut ctx.accounts.keeper;
+        k.stake = 0;
+        k.unstake_at = 0;
+        emit!(KeeperStaked { keeper: k.owner, stake: 0 });
+        Ok(())
+    }
+
+    pub fn claim_rewards(ctx: Context<Claim>) -> Result<()> {
+        let k = &ctx.accounts.keeper;
+        let amount = k.owed.min(ctx.accounts.reward_vault.amount);
+        require!(amount > 0, KeeperError::NothingOwed);
+        let r = &ctx.accounts.registry;
+        let seeds: &[&[u8]] = &[b"registry", &[r.bump]];
+        token::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.key(),
+                Transfer {
+                    from: ctx.accounts.reward_vault.to_account_info(),
+                    to: ctx.accounts.owner_tokens.to_account_info(),
+                    authority: ctx.accounts.registry.to_account_info(),
+                },
+                &[seeds],
+            ),
+            amount,
+        )?;
+        ctx.accounts.keeper.owed -= amount;
+        emit!(RewardsClaimed { keeper: ctx.accounts.keeper.owner, amount });
+        Ok(())
+    }
+
+    // ----- Duties and slashing -----
+
+    /// Take duty for a critical task on `target`. Only one duty keeper per
+    /// task; a lapsed duty can be taken over after slashing.
+    pub fn take_duty(ctx: Context<TakeDuty>, kind: u8, target: Pubkey, max_gap_slots: u64) -> Result<()> {
+        let kind = TaskKind::from_u8(kind).ok_or(error!(KeeperError::InvalidTask))?;
+        require!(kind.is_critical(), KeeperError::InvalidTask);
+        require!(max_gap_slots >= kind.min_interval_slots() && max_gap_slots <= 1_000, KeeperError::InvalidConfig);
+        let slot = Clock::get()?.slot;
+        let k = &mut ctx.accounts.keeper;
+        require!(k.unstake_at == 0 && k.stake >= ctx.accounts.registry.min_stake, KeeperError::StakeTooLow);
+        let t = &mut ctx.accounts.task;
+        if t.target == Pubkey::default() {
+            t.target = target;
+            t.kind = kind as u8;
+            t.last_slot = slot;
+        }
+        require!(t.duty == Pubkey::default(), KeeperError::DutyTaken);
+        t.duty = k.key();
+        t.duty_since = slot;
+        t.max_gap_slots = max_gap_slots;
+        k.duties += 1;
+        emit!(DutyChanged { task: t.key(), keeper: k.owner, on: true });
+        Ok(())
+    }
+
+    pub fn release_duty(ctx: Context<ReleaseDuty>) -> Result<()> {
+        let t = &mut ctx.accounts.task;
+        require_keys_eq!(t.duty, ctx.accounts.keeper.key(), KeeperError::NotOnDuty);
+        let slot = Clock::get()?.slot;
+        // Cannot dodge a slash by releasing an already-lapsed duty.
+        require!(!logic::lapsed(t.last_slot, t.duty_since, t.max_gap_slots, slot), KeeperError::Lapsed);
+        t.duty = Pubkey::default();
+        ctx.accounts.keeper.duties -= 1;
+        emit!(DutyChanged { task: t.key(), keeper: ctx.accounts.keeper.owner, on: false });
+        Ok(())
+    }
+
+    /// Permissionless. Prove a lapse: the task has not been done for more
+    /// than its deadline while the keeper held duty. Slashes `slash_bps` of
+    /// the duty keeper's stake, half to the reporter, half to the reward
+    /// vault, and frees the duty.
+    pub fn slash_lapsed(ctx: Context<Slash>) -> Result<()> {
+        let slot = Clock::get()?.slot;
+        let t = &ctx.accounts.task;
+        require_keys_eq!(t.duty, ctx.accounts.keeper.key(), KeeperError::NotOnDuty);
+        require_keys_eq!(ctx.accounts.target.key(), t.target, KeeperError::InvalidTask);
+        // Freshness comes from the target itself, so work done outside the
+        // registry (a direct call) also counts and nobody is slashed for it.
+        let done = target_last_slot(t.kind, ctx.accounts.target.as_ref(), slot)?.max(t.last_slot);
+        require!(logic::lapsed(done, t.duty_since, t.max_gap_slots, slot), KeeperError::NotLapsed);
+        let r = &ctx.accounts.registry;
+        let (to_reporter, to_vault) = logic::slash_split(ctx.accounts.keeper.stake, r.slash_bps);
+        let seeds: &[&[u8]] = &[b"registry", &[r.bump]];
+        for (to, amt) in [(&ctx.accounts.reporter_tokens, to_reporter), (&ctx.accounts.reward_vault, to_vault)] {
+            if amt > 0 {
+                token::transfer(
+                    CpiContext::new_with_signer(
+                        ctx.accounts.token_program.key(),
+                        Transfer {
+                            from: ctx.accounts.stake_vault.to_account_info(),
+                            to: to.to_account_info(),
+                            authority: ctx.accounts.registry.to_account_info(),
+                        },
+                        &[seeds],
+                    ),
+                    amt,
+                )?;
+            }
+        }
+        let k = &mut ctx.accounts.keeper;
+        k.stake -= to_reporter + to_vault;
+        k.slashed += to_reporter + to_vault;
+        k.duties -= 1;
+        let t = &mut ctx.accounts.task;
+        t.duty = Pubkey::default();
+        emit!(KeeperSlashed { keeper: k.owner, task: t.key(), amount: to_reporter + to_vault, lapse_slots: slot - t.last_slot.max(t.duty_since) });
+        Ok(())
+    }
+
+    // ----- Crank wrappers -----
+
+    pub fn crank_update_feeds(ctx: Context<CrankFeeds>) -> Result<()> {
+        oracle_aggregator::cpi::update_feeds(CpiContext::new(
+            oracle_aggregator::ID,
+            oracle_aggregator::cpi::accounts::UpdateFeeds {
+                market_feed: ctx.accounts.market_feed.to_account_info(),
+                price_update: ctx.accounts.price_update.to_account_info(),
+                switchboard_feed: ctx.accounts.switchboard_feed.to_account_info(),
+            },
+        ))?;
+        let target = ctx.accounts.market_feed.key();
+        let keeper_key = ctx.accounts.keeper.key();
+        credit(&ctx.accounts.registry, keeper_key, &mut ctx.accounts.keeper, &mut ctx.accounts.task, TaskKind::OracleUpdate, target)
+    }
+
+    /// Remaining accounts: the registered canary pools, as update_risk expects.
+    pub fn crank_update_risk<'info>(ctx: Context<'info, CrankRisk<'info>>) -> Result<()> {
+        risk_controller::cpi::update_risk(
+            CpiContext::new(
+                risk_controller::ID,
+                risk_controller::cpi::accounts::UpdateRisk {
+                    risk_market: ctx.accounts.risk_market.to_account_info(),
+                    feed: ctx.accounts.feed.to_account_info(),
+                },
+            )
+            .with_remaining_accounts(ctx.remaining_accounts.to_vec()),
+        )?;
+        let target = ctx.accounts.risk_market.key();
+        let keeper_key = ctx.accounts.keeper.key();
+        credit(&ctx.accounts.registry, keeper_key, &mut ctx.accounts.keeper, &mut ctx.accounts.task, TaskKind::RiskUpdate, target)
+    }
+
+    pub fn crank_funding(ctx: Context<CrankFunding>) -> Result<()> {
+        perp_engine::cpi::update_mark_funding(CpiContext::new(
+            perp_engine::ID,
+            perp_engine::cpi::accounts::Crank {
+                market: ctx.accounts.market.to_account_info(),
+                feed: ctx.accounts.feed.to_account_info(),
+                risk_market: ctx.accounts.risk_market.to_account_info(),
+                book: ctx.accounts.book.to_account_info(),
+            },
+        ))?;
+        let target = ctx.accounts.market.key();
+        let keeper_key = ctx.accounts.keeper.key();
+        credit(&ctx.accounts.registry, keeper_key, &mut ctx.accounts.keeper, &mut ctx.accounts.task, TaskKind::Funding, target)
+    }
+
+    /// Remaining accounts: maker margin accounts, as consume_events expects.
+    pub fn crank_events<'info>(ctx: Context<'info, CrankEvents<'info>>, limit: u8) -> Result<()> {
+        let before = ctx.accounts.event_queue.load()?.count;
+        perp_engine::cpi::consume_events(
+            CpiContext::new(
+                perp_engine::ID,
+                perp_engine::cpi::accounts::ConsumeEvents {
+                    exchange: ctx.accounts.exchange.to_account_info(),
+                    vault: ctx.accounts.vault.to_account_info(),
+                    market: ctx.accounts.market.to_account_info(),
+                    event_queue: ctx.accounts.event_queue.to_account_info(),
+                },
+            )
+            .with_remaining_accounts(ctx.remaining_accounts.to_vec()),
+            limit,
+        )?;
+        // Reward only real work: at least one event consumed.
+        require!(ctx.accounts.event_queue.load()?.count < before, KeeperError::NoWork);
+        let target = ctx.accounts.market.key();
+        let keeper_key = ctx.accounts.keeper.key();
+        credit(&ctx.accounts.registry, keeper_key, &mut ctx.accounts.keeper, &mut ctx.accounts.task, TaskKind::Events, target)
+    }
+
+    pub fn crank_settle(ctx: Context<CrankSettle>) -> Result<()> {
+        canary::cpi::settle(CpiContext::new(
+            canary::ID,
+            canary::cpi::accounts::Settle { pool: ctx.accounts.pool.to_account_info(), feed: ctx.accounts.feed.to_account_info() },
+        ))?;
+        let target = ctx.accounts.pool.key();
+        let keeper_key = ctx.accounts.keeper.key();
+        credit(&ctx.accounts.registry, keeper_key, &mut ctx.accounts.keeper, &mut ctx.accounts.task, TaskKind::Settle, target)
+    }
+}
+
+/// Last slot the target was updated, read from the target account.
+fn target_last_slot(kind: u8, target: &AccountInfo, now_slot: u64) -> Result<u64> {
+    match TaskKind::from_u8(kind) {
+        Some(TaskKind::OracleUpdate) => {
+            require_keys_eq!(*target.owner, oracle_aggregator::ID, KeeperError::InvalidTask);
+            let data = target.try_borrow_data()?;
+            let disc = <oracle_aggregator::MarketFeed as anchor_lang::Discriminator>::DISCRIMINATOR;
+            require!(data.len() >= 8 + core::mem::size_of::<oracle_aggregator::MarketFeed>() && &data[..disc.len()] == disc, KeeperError::InvalidTask);
+            // Read only the health record (the account is too large to copy).
+            let off = 8 + core::mem::offset_of!(oracle_aggregator::MarketFeed, health);
+            let h: oracle_aggregator::FeedHealth =
+                bytemuck::pod_read_unaligned(&data[off..off + core::mem::size_of::<oracle_aggregator::FeedHealth>()]);
+            let slot = h.last_slot;
+            Ok(slot)
+        }
+        Some(TaskKind::RiskUpdate) => {
+            require_keys_eq!(*target.owner, risk_controller::ID, KeeperError::InvalidTask);
+            let r = risk_controller::RiskMarket::try_deserialize(&mut &target.try_borrow_data()?[..])?;
+            Ok(r.last_slot)
+        }
+        Some(TaskKind::Funding) => {
+            // Funding is tracked in seconds; convert at the nominal 400ms slot.
+            require_keys_eq!(*target.owner, perp_engine::ID, KeeperError::InvalidTask);
+            let m = perp_engine::PerpMarket::try_deserialize(&mut &target.try_borrow_data()?[..])?;
+            let age = (Clock::get()?.unix_timestamp - m.funding_last_ts).max(0) as u64;
+            Ok(now_slot.saturating_sub(age * 5 / 2))
+        }
+        _ => err!(KeeperError::InvalidTask),
+    }
+}
+
+fn credit(registry: &Registry, keeper_key: Pubkey, keeper: &mut Keeper, task: &mut TaskState, kind: TaskKind, target: Pubkey) -> Result<()> {
+    let slot = Clock::get()?.slot;
+    require!(keeper.stake >= registry.min_stake && keeper.unstake_at == 0, KeeperError::StakeTooLow);
+    if task.target == Pubkey::default() {
+        task.target = target;
+        task.kind = kind as u8;
+    }
+    require!(task.target == target && task.kind == kind as u8, KeeperError::InvalidTask);
+    let reward = logic::reward(kind, registry.rewards[kind as usize], registry.duty_bonus, task.last_slot, slot, task.duty == keeper_key);
+    task.last_slot = slot;
+    task.last_keeper = keeper.owner;
+    task.count += 1;
+    keeper.owed = keeper.owed.saturating_add(reward);
+    keeper.tasks[kind as usize] = keeper.tasks[kind as usize].saturating_add(1);
+    emit!(TaskDone { keeper: keeper.owner, kind: kind as u8, target, reward, slot });
+    Ok(())
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone)]
+pub struct RegistryArgs {
+    pub min_stake: u64,
+    pub slash_bps: u32,
+    /// Reward per task kind, in token base units.
+    pub rewards: [u64; logic::N_TASKS],
+    pub duty_bonus: u64,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Registry {
+    pub admin: Pubkey,
+    pub mint: Pubkey,
+    pub stake_vault: Pubkey,
+    pub reward_vault: Pubkey,
+    pub min_stake: u64,
+    pub slash_bps: u32,
+    pub rewards: [u64; logic::N_TASKS],
+    pub duty_bonus: u64,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Keeper {
+    pub owner: Pubkey,
+    pub registry: Pubkey,
+    pub stake: u64,
+    pub owed: u64,
+    pub slashed: u64,
+    pub unstake_at: i64,
+    pub duties: u16,
+    pub tasks: [u32; logic::N_TASKS],
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct TaskState {
+    pub target: Pubkey,
+    pub kind: u8,
+    pub last_slot: u64,
+    pub last_keeper: Pubkey,
+    pub count: u64,
+    pub duty: Pubkey,
+    pub duty_since: u64,
+    pub max_gap_slots: u64,
+}
+
+#[derive(Accounts)]
+pub struct InitRegistry<'info> {
+    #[account(init, payer = admin, space = 8 + Registry::INIT_SPACE, seeds = [b"registry"], bump)]
+    pub registry: Box<Account<'info, Registry>>,
+    pub mint: Box<Account<'info, Mint>>,
+    #[account(init, payer = admin, seeds = [b"stake", registry.key().as_ref()], bump, token::mint = mint, token::authority = registry)]
+    pub stake_vault: Box<Account<'info, TokenAccount>>,
+    #[account(init, payer = admin, seeds = [b"rewards", registry.key().as_ref()], bump, token::mint = mint, token::authority = registry)]
+    pub reward_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct Stake<'info> {
+    #[account(has_one = stake_vault)]
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(mut)]
+    pub stake_vault: Box<Account<'info, TokenAccount>>,
+    #[account(init_if_needed, payer = owner, space = 8 + Keeper::INIT_SPACE, seeds = [b"keeper", registry.key().as_ref(), owner.key().as_ref()], bump)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(mut, token::mint = registry.mint, token::authority = owner)]
+    pub owner_tokens: Box<Account<'info, TokenAccount>>,
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct KeeperOwner<'info> {
+    #[account(mut, has_one = owner)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    pub owner: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Unstake<'info> {
+    #[account(has_one = stake_vault)]
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(mut)]
+    pub stake_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, has_one = owner, has_one = registry)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(mut, token::mint = registry.mint)]
+    pub owner_tokens: Box<Account<'info, TokenAccount>>,
+    pub owner: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct Claim<'info> {
+    #[account(has_one = reward_vault)]
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(mut)]
+    pub reward_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, has_one = owner, has_one = registry)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(mut, token::mint = registry.mint)]
+    pub owner_tokens: Box<Account<'info, TokenAccount>>,
+    pub owner: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+#[instruction(kind: u8, target: Pubkey)]
+pub struct TakeDuty<'info> {
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(mut, has_one = owner, has_one = registry)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(init_if_needed, payer = owner, space = 8 + TaskState::INIT_SPACE, seeds = [b"task", target.as_ref(), &[kind]], bump)]
+    pub task: Box<Account<'info, TaskState>>,
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct ReleaseDuty<'info> {
+    #[account(mut, has_one = owner)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(mut)]
+    pub task: Box<Account<'info, TaskState>>,
+    pub owner: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Slash<'info> {
+    #[account(has_one = stake_vault, has_one = reward_vault)]
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(mut)]
+    pub stake_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut)]
+    pub reward_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, has_one = registry)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(mut)]
+    pub task: Box<Account<'info, TaskState>>,
+    /// CHECK: key-checked against the task; parsed by task kind.
+    pub target: UncheckedAccount<'info>,
+    #[account(mut, token::mint = registry.mint)]
+    pub reporter_tokens: Box<Account<'info, TokenAccount>>,
+    pub reporter: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+/// Common accounts for a credited crank.
+macro_rules! crank_accounts {
+    ($name:ident, $kind:expr, $target:ident, { $($body:tt)* }) => {
+        #[derive(Accounts)]
+        pub struct $name<'info> {
+            pub registry: Box<Account<'info, Registry>>,
+            #[account(mut, has_one = owner, has_one = registry)]
+            pub keeper: Box<Account<'info, Keeper>>,
+            #[account(init_if_needed, payer = owner, space = 8 + TaskState::INIT_SPACE, seeds = [b"task", $target.key().as_ref(), &[$kind as u8]], bump)]
+            pub task: Box<Account<'info, TaskState>>,
+            #[account(mut)]
+            pub owner: Signer<'info>,
+            pub system_program: Program<'info, System>,
+            $($body)*
+        }
+    };
+}
+
+crank_accounts!(CrankFeeds, TaskKind::OracleUpdate, market_feed, {
+    /// CHECK: validated by the oracle aggregator.
+    #[account(mut)]
+    pub market_feed: UncheckedAccount<'info>,
+    /// CHECK: validated by the oracle aggregator.
+    pub price_update: UncheckedAccount<'info>,
+    /// CHECK: validated by the oracle aggregator.
+    pub switchboard_feed: UncheckedAccount<'info>,
+    /// CHECK: address-checked.
+    #[account(address = oracle_aggregator::ID)]
+    pub oracle_program: UncheckedAccount<'info>,
+});
+
+crank_accounts!(CrankRisk, TaskKind::RiskUpdate, risk_market, {
+    /// CHECK: validated by the risk controller.
+    #[account(mut)]
+    pub risk_market: UncheckedAccount<'info>,
+    /// CHECK: validated by the risk controller.
+    pub feed: UncheckedAccount<'info>,
+    /// CHECK: address-checked.
+    #[account(address = risk_controller::ID)]
+    pub risk_program: UncheckedAccount<'info>,
+});
+
+crank_accounts!(CrankFunding, TaskKind::Funding, market, {
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub market: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    pub feed: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    pub risk_market: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    pub book: UncheckedAccount<'info>,
+    /// CHECK: address-checked.
+    #[account(address = perp_engine::ID)]
+    pub perp_program: UncheckedAccount<'info>,
+});
+
+crank_accounts!(CrankEvents, TaskKind::Events, market, {
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub exchange: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    pub vault: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub market: UncheckedAccount<'info>,
+    #[account(mut)]
+    pub event_queue: AccountLoader<'info, perp_engine::book::EventQueue>,
+    /// CHECK: address-checked.
+    #[account(address = perp_engine::ID)]
+    pub perp_program: UncheckedAccount<'info>,
+});
+
+crank_accounts!(CrankSettle, TaskKind::Settle, pool, {
+    /// CHECK: validated by the canary program.
+    #[account(mut)]
+    pub pool: UncheckedAccount<'info>,
+    /// CHECK: validated by the canary program.
+    pub feed: UncheckedAccount<'info>,
+    /// CHECK: address-checked.
+    #[account(address = canary::ID)]
+    pub canary_program: UncheckedAccount<'info>,
+});
+
+#[event]
+pub struct KeeperStaked {
+    pub keeper: Pubkey,
+    pub stake: u64,
+}
+
+#[event]
+pub struct RewardsClaimed {
+    pub keeper: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
+pub struct DutyChanged {
+    pub task: Pubkey,
+    pub keeper: Pubkey,
+    pub on: bool,
+}
+
+#[event]
+pub struct KeeperSlashed {
+    pub keeper: Pubkey,
+    pub task: Pubkey,
+    pub amount: u64,
+    pub lapse_slots: u64,
+}
+
+#[event]
+pub struct TaskDone {
+    pub keeper: Pubkey,
+    pub kind: u8,
+    pub target: Pubkey,
+    pub reward: u64,
+    pub slot: u64,
+}
+
+#[error_code]
+pub enum KeeperError {
+    #[msg("Invalid configuration")]
+    InvalidConfig,
+    #[msg("Stake below minimum or unstaking")]
+    StakeTooLow,
+    #[msg("Unstake cooldown not finished")]
+    Cooldown,
+    #[msg("Keeper holds duties")]
+    OnDuty,
+    #[msg("Nothing owed")]
+    NothingOwed,
+    #[msg("Invalid task")]
+    InvalidTask,
+    #[msg("Duty already taken")]
+    DutyTaken,
+    #[msg("Keeper is not on duty for this task")]
+    NotOnDuty,
+    #[msg("Task has lapsed; duty cannot be released")]
+    Lapsed,
+    #[msg("Task has not lapsed")]
+    NotLapsed,
+    #[msg("Crank did no work")]
+    NoWork,
+    #[msg("Overflow")]
+    Overflow,
+}

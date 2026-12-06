@@ -1,0 +1,33 @@
+[package]
+name = "risk_controller"
+description = "Canary Markets: feed risk score from canary odds and oracle health, smoothed rate-capped limit controller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "risk_controller"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+idl-build = ["anchor-lang/idl-build", "oracle_aggregator/idl-build", "canary/idl-build"]
+
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+no-log-ix-name = []
+
+[dependencies]
+anchor-lang = "1.2"
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
+canary = { path = "../canary", features = ["cpi"] }
+oracle_aggregator = { path = "../oracle_aggregator", features = ["cpi"] }
+canary-math = { path = "../../crates/canary-math" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
