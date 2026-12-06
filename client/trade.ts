@@ -5,7 +5,7 @@
  */
 import { ComputeBudgetProgram, PublicKey, TransactionMessage, VersionedTransaction, type Keypair, type TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { AnchorProvider, BN, Program, Wallet } from "@anchor-lang/core";
+import { AnchorProvider, BN, Program, Wallet } from "./anchor.ts";
 import type { Programs, ProgramName } from "./programs.ts";
 import { PROGRAMS } from "./programs.ts";
 import { PROGRAM_IDS as P } from "./ids.ts";
@@ -24,7 +24,10 @@ export class Trader {
   readonly me: PublicKey;
   readonly exchange = pda.exchangePda();
 
-  constructor(base: Programs, readonly wallet: Keypair) {
+  readonly wallet: Keypair;
+
+  constructor(base: Programs, wallet: Keypair) {
+    this.wallet = wallet;
     const provider = new AnchorProvider(base.connection, new Wallet(wallet), { commitment: "confirmed" });
     const out = { provider, connection: base.connection } as Programs;
     for (const n of PROGRAMS) out[n as ProgramName] = new Program((base[n as ProgramName] as Program).idl, provider);

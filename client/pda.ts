@@ -46,3 +46,16 @@ export const stakeVaultPda = (reg: PublicKey) => pda([enc("stake"), reg.toBuffer
 export const rewardVaultPda = (reg: PublicKey) => pda([enc("rewards"), reg.toBuffer()], P.keeperRegistry);
 export const keeperPda = (reg: PublicKey, owner: PublicKey) => pda([enc("keeper"), reg.toBuffer(), owner.toBuffer()], P.keeperRegistry);
 export const taskPda = (target: PublicKey, kind: number) => pda([enc("task"), target.toBuffer(), Buffer.from([kind])], P.keeperRegistry);
+
+/**
+ * Pyth sponsored price feed account (push oracle), same derivation as
+ * `getPriceFeedAccountForProgram` in @pythnetwork/pyth-solana-receiver:
+ * seeds [shard u16 LE, feed id], program pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT.
+ * Mirrored here because the SDK's ESM build pulls in a broken dependency.
+ */
+export const PYTH_PUSH_ORACLE = new PublicKey("pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT");
+export function pythPriceFeedAccount(feedIdHex: string, shard = 0, program = PYTH_PUSH_ORACLE): PublicKey {
+  const id = Buffer.from(feedIdHex.replace(/^0x/, ""), "hex");
+  if (id.length !== 32) throw new Error("Feed ID should be 32 bytes long");
+  return pda([u16(shard), id], program);
+}

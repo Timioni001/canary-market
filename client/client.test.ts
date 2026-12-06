@@ -40,3 +40,10 @@ test("PDAs are deterministic and distinct", () => {
   assert.equal(marginPda(ex, feed).toBase58(), marginPda(ex, feed).toBase58());
   assert.notEqual(taskPda(feed, 0).toBase58(), taskPda(feed, 1).toBase58());
 });
+
+test("pyth sponsored SOL/USD feed account", async () => {
+  const { pythPriceFeedAccount } = await import("./pda.ts");
+  const { PYTH_SOL_USD } = await import("./ids.ts");
+  // Pyth's published SOL/USD price feed account (shard 0).
+  assert.equal(pythPriceFeedAccount(PYTH_SOL_USD).toBase58(), "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE");
+});
