@@ -2,12 +2,12 @@ import { PublicKey } from "@solana/web3.js";
 
 /** Program IDs. Keep in step with declare_id! and Anchor.toml (`anchor keys sync`). */
 export const PROGRAM_IDS = {
-  oracleAggregator: new PublicKey("4rmAi3ygWHetQCfg9Rqds3V4Pq8rKCRJ4zHRKKtmp6of"),
-  canary: new PublicKey("2VxK5A71vnb4D6poxRtmLTT3F98cXbFDbuxc4GMK7qMg"),
-  riskController: new PublicKey("Dt3dkCjtbpLuQEVQ3qpjGdbMpGpsi66KhcLQ3uKQa8gr"),
-  perpEngine: new PublicKey("9wJukMuMTPekLpkk8hEaLByJgUceY1NxWHeuBjFpmAgm"),
-  protection: new PublicKey("kxqjWoGFG2f37Jy4MGLK5PVTwzBRPjxtpgQzamNBscQ"),
-  keeperRegistry: new PublicKey("C5f4VWRmDd8yJkoXVjrCM5h7JS62iz9jJd8W5e4dmrBa"),
+  oracleAggregator: new PublicKey("ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk"),
+  canary: new PublicKey("3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx"),
+  riskController: new PublicKey("5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26"),
+  perpEngine: new PublicKey("4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph"),
+  protection: new PublicKey("934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse"),
+  keeperRegistry: new PublicKey("5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy"),
 } as const;
 
 /** Pyth SOL/USD price feed id (same on every cluster). */

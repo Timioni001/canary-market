@@ -27,7 +27,7 @@ use risk_controller::RiskMarket;
 pub mod logic;
 use logic::Tranches;
 
-declare_id!("kxqjWoGFG2f37Jy4MGLK5PVTwzBRPjxtpgQzamNBscQ");
+declare_id!("934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse");
 
 pub const DECIMALS: u32 = 6;
 pub const MAX_HOLDINGS: usize = 16;

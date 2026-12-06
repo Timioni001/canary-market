@@ -71,12 +71,12 @@ A rendered diagram is also on the landing page (`/#architecture`).
 
 | Program | Role | Program ID (placeholder) |
 |---|---|---|
-| `oracle_aggregator` | Normalizes Pyth (trading) and Switchboard (reference), records drift per update, keeps per-window max drift and data gaps, reference failover while diverging | `4rmAi3ygWHetQCfg9Rqds3V4Pq8rKCRJ4zHRKKtmp6of` |
-| `canary` | pm-AMM YES/NO pools per grid cell, freeze, deterministic settle, redeem, LP claims, `arb_rebalance` for monotonicity | `2VxK5A71vnb4D6poxRtmLTT3F98cXbFDbuxc4GMK7qMg` |
-| `risk_controller` | Liquidity-weighted score, EMA, rate caps, hysteresis, limits | `Dt3dkCjtbpLuQEVQ3qpjGdbMpGpsi66KhcLQ3uKQa8gr` |
-| `perp_engine` | Central limit order book with crank-matched event queue, cross margin, funding, dual-price liquidation waterfall, ADL | `9wJukMuMTPekLpkk8hEaLByJgUceY1NxWHeuBjFpmAgm` |
-| `protection` | Senior/junior LP vault, insurance-hedge vault, `auto_protect`, one-tap `execute_hedge`, `collect` | `kxqjWoGFG2f37Jy4MGLK5PVTwzBRPjxtpgQzamNBscQ` |
-| `keeper_registry` | Permissionless crank wrappers with rewards and task dedupe | `C5f4VWRmDd8yJkoXVjrCM5h7JS62iz9jJd8W5e4dmrBa` |
+| `oracle_aggregator` | Normalizes Pyth (trading) and Switchboard (reference), records drift per update, keeps per-window max drift and data gaps, reference failover while diverging | `ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk` |
+| `canary` | pm-AMM YES/NO pools per grid cell, freeze, deterministic settle, redeem, LP claims, `arb_rebalance` for monotonicity | `3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx` |
+| `risk_controller` | Liquidity-weighted score, EMA, rate caps, hysteresis, limits | `5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26` |
+| `perp_engine` | Central limit order book with crank-matched event queue, cross margin, funding, dual-price liquidation waterfall, ADL | `4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph` |
+| `protection` | Senior/junior LP vault, insurance-hedge vault, `auto_protect`, one-tap `execute_hedge`, `collect` | `934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse` |
+| `keeper_registry` | Permissionless crank wrappers with rewards and task dedupe | `5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy` |
 
 Repository layout:
 

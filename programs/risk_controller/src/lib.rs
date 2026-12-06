@@ -21,7 +21,7 @@ use oracle_aggregator::MarketFeed;
 pub mod logic;
 use logic::RawLimits;
 
-declare_id!("Dt3dkCjtbpLuQEVQ3qpjGdbMpGpsi66KhcLQ3uKQa8gr");
+declare_id!("5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26");
 
 #[program]
 pub mod risk_controller {

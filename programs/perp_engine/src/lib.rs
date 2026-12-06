@@ -40,7 +40,7 @@ pub mod engine;
 use book::{EventQueue, FillEvent, OrderBook, OrderSide, OrderType};
 use engine::{MarketView, PriceCtx, Slot, MAX_SLOTS};
 
-declare_id!("9wJukMuMTPekLpkk8hEaLByJgUceY1NxWHeuBjFpmAgm");
+declare_id!("4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph");
 
 pub const DECIMALS: u32 = 6;
 /// Aggregator prices have 9 decimals; Fp has 12.

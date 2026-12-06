@@ -21,7 +21,7 @@ use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 
 pub mod logic;
 
-declare_id!("4rmAi3ygWHetQCfg9Rqds3V4Pq8rKCRJ4zHRKKtmp6of");
+declare_id!("ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk");
 
 pub const RING_LEN: usize = 128;
 pub const MAX_WINDOWS: usize = 24;

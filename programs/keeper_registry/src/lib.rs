@@ -20,7 +20,7 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 pub mod logic;
 use logic::TaskKind;
 
-declare_id!("C5f4VWRmDd8yJkoXVjrCM5h7JS62iz9jJd8W5e4dmrBa");
+declare_id!("5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy");
 
 pub const UNSTAKE_COOLDOWN_SECS: i64 = 3 * 86_400;
 
