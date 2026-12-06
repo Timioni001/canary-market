@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0c55b77050c25bb5c40fbd865a47beea32a77ba096fa2d6f9f0496b48dcaf594 # shrinks to p0 = 0.02, l = 100.0, ops = [Decay(1), Decay(19), Buy(Yes, 310.0343688798305), Sell(Yes, 0.01)]
+cc 1c68cbb50e0f635af8a566b4e3e8a55c5b1c382924f26fdd6358d5343a81eed0 # shrinks to p0 = 0.18110117108729673, sh = 229.28079974453115, s = Yes
+cc 571383fa45a8234c6c99bf46cb2883d3bea935a0a3753641cde4d4f5787d99ca # shrinks to cells = [(0.0, 1.0), (0.0, 1.0), (0.0, 1508.498966425985), (0.0, 1.0), (0.8897715893675591, 9878.235678263805), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0)]
