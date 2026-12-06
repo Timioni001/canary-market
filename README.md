@@ -6,7 +6,7 @@ Every perp market on Canary Markets is paired with a grid of small prediction ma
 
 Built for the Solana Perps and Prediction Markets hackathon. Runs on Solana devnet with test tokens only.
 
-> **Status.** All six programs build with Agave and Anchor 1.2.2, and their program IDs are synced to real keypairs. They are not deployed to devnet yet: the deploy wallet still needs devnet SOL. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**, streaming the protocol simulator and labeled "Devnet · simulation" until the programs are live.
+> **Status.** All six programs are deployed to Solana devnet (IDs in the table below, built with Agave and Anchor 1.2.2). Markets are not initialized yet: `npm run setup`, the keeper and the indexer come next. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**. Prices there are live from Pyth on devnet. Oracle incidents and risk numbers stream from the protocol simulator and are labeled "Devnet · simulation" until the keeper runs.
 
 ---
 
@@ -195,7 +195,7 @@ Libraries used (not modified): Anchor, anchor-spl, the Solana web3.js and SPL To
 
 ## Helius / OrbitFlare
 
-The indexer accepts Helius raw webhooks (`POST /webhook`, `indexer/logs.ts`), and any devnet RPC URL works for the keeper and agents, including Helius. Because nothing is deployed yet, neither Helius nor OrbitFlare has been used in a live run. Update this section after deploying.
+The indexer accepts Helius raw webhooks (`POST /webhook`, `indexer/logs.ts`), and any devnet RPC URL works for the keeper and agents, including Helius. The programs are deployed but the keeper and indexer have not run yet, so neither Helius nor OrbitFlare has been used in a live run. Update this section once they do.
 
 ## The canary AMM and $PREDICT
 
@@ -219,7 +219,7 @@ Legal pages: `/legal/risk` (risk disclosure) and `/legal/terms`. The terms are a
 
 ## Known gaps
 
-- **Not deployed to devnet yet.** The programs build and pass the logic-level tests (`cargo test`), but have not run in a validator. The deploy is waiting on devnet SOL for the deploy wallet. Anchor integration tests against a local validator are still to be written.
+- **Deployed, not initialized.** The six programs are on devnet and pass the logic-level tests (`cargo test`). `npm run setup` has not run yet, so no market, canary or vault account exists on chain. Anchor integration tests against a local validator are still to be written.
 - **Keeper, agents and indexer** run as Node processes, not on Cloudflare yet. See [cloudflare/README.md](cloudflare/README.md).
 - **Trident fuzzing** targets for perp_engine, canary and protection are not written yet; the solvency and monotonicity invariants are covered by property tests in `canary-math`.
 - **Simulated data in the app** is labeled as such everywhere. Prices are live from Pyth on devnet; oracle incidents and risk numbers are simulated until the keeper runs. The order book on the Trade screen shows generated depth around the mark until the indexer is connected.
