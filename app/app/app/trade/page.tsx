@@ -15,6 +15,7 @@ import { money } from "@/lib/math";
 import { INDEXER_URL } from "@/lib/indexer";
 import { useAccount } from "@/lib/account";
 import { toast } from "sonner";
+import { PriceSource } from "@/components/price-source";
 
 const px = (v: number) => (v >= 100 ? v.toFixed(2) : v.toFixed(4));
 
@@ -45,7 +46,7 @@ function OrderBook({ m }: { m: MarketView }) {
     </div>
   );
   return (
-    <Card title="Order book" right={<span className="tag-plain" title="Book levels are generated around the simulated mark until devnet programs are live">simulated depth</span>}>
+    <Card title="Order book" right={<span className="tag-plain" title="Book levels are generated around the mark until devnet programs are live">simulated depth</span>}>
       <div className="grid grid-cols-2 px-2 pb-1 tag-plain"><span>Price</span><span className="text-right">Size</span></div>
       {[...asks].reverse().map((a, k) => <Row key={`a${k}`} {...a} side="ask" />)}
       <div className="my-1 flex items-center justify-between border-y border-line px-2 py-2">
@@ -206,7 +207,7 @@ function TradeInner() {
   const mark = m.now.trading * m.scale;
   return (
     <>
-      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toFixed(2) : mark.toFixed(4)}`} right={<div className="flex flex-wrap gap-2">{SYMBOLS.map((x) => <a key={x} href={`/app/trade?m=${x}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x}</a>)}</div>}>
+      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : mark.toFixed(4)}`} right={<div className="flex flex-wrap gap-2">{SYMBOLS.map((x) => <a key={x} href={`/app/trade?m=${x}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x}</a>)}</div>}>
         {DESC}
       </PageHead>
       <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
@@ -215,6 +216,7 @@ function TradeInner() {
             <div className="-mt-1 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
               <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 rounded-full bg-ink" aria-hidden />Trading feed <span className="font-mono text-ink">{px(mark)}</span></span>
               <span className="inline-flex items-center gap-2"><span className="w-5 border-t border-dashed border-ink-3" aria-hidden />Reference <span className="font-mono text-ink">{px(m.now.reference * m.scale)}</span></span>
+              <PriceSource symbol={m.symbol} className="sm:ml-auto" />
             </div>
             <TimeChart series={series} height={320} />
           </Card>

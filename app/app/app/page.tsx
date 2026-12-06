@@ -8,6 +8,7 @@ import { TriangleAlert } from "lucide-react";
 import { FirstTradeGuide } from "@/components/onboarding";
 import { money, pct } from "@/lib/math";
 import { hottest } from "@/lib/explain";
+import { PriceSource } from "@/components/price-source";
 
 function fmtPrice(v: number) {
   return v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : v >= 10 ? v.toFixed(2) : v.toFixed(4);
@@ -25,7 +26,7 @@ function Drift({ bps }: { bps: number }) {
 }
 
 export default function Markets() {
-  const { markets, idx, ready } = useLive();
+  const { markets, idx, ready, scaleOf } = useLive();
   return (
     <>
       <PageHead tag="Markets" title="Perps that price their own oracle risk.">
@@ -59,7 +60,7 @@ export default function Markets() {
                 return (
                   <tr key={m.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">
                     <th scope="row" className="px-4 py-4 text-left font-display font-semibold"><Link href={`/app/trade?m=${m.symbol}`} className="hover:text-ink">{m.symbol}</Link></th>
-                    <td className="px-4 py-4 text-right font-mono">${fmtPrice(now.trading * m.scale)}</td>
+                    <td className="px-4 py-4 text-right font-mono">${fmtPrice(now.trading * scaleOf(m))}</td>
                     <td className="px-4 py-4 text-right font-mono"><Drift bps={now.deviation_bps} /></td>
                     <td className="px-4 py-4"><StateBadge state={now.state} /></td>
                     <td className="px-4 py-4 text-right font-mono">{Math.round(now.ema * 100)}</td>
@@ -89,9 +90,9 @@ export default function Markets() {
                     <h2 className="font-display text-xl font-semibold tracking-tight">{m.symbol}</h2>
                     <StateBadge state={now.state} />
                   </div>
-                  <div className="mt-3 font-display text-3xl font-semibold num">${fmtPrice(now.trading * m.scale)}</div>
+                  <div className="mt-3 font-display text-3xl font-semibold num">${fmtPrice(now.trading * scaleOf(m))}</div>
                   <div className="mt-1 font-mono text-xs text-ink-3">
-                    ref ${fmtPrice(now.reference * m.scale)} · drift{" "}
+                    ref ${fmtPrice(now.reference * scaleOf(m))} · drift{" "}
                     <Drift bps={now.deviation_bps} />
                   </div>
                 </div>
@@ -117,6 +118,7 @@ export default function Markets() {
           );
         })}
       </div>
+      {ready && <PriceSource className="mt-3" />}
 
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {[

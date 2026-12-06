@@ -14,17 +14,17 @@ const when = (t: number) => new Intl.DateTimeFormat(undefined, { month: "short",
 
 export default function Portfolio() {
   const { account, ready, close, reset } = useAccount();
-  const { loaded, idx } = useLive();
+  const { loaded, idx, scaleOf } = useLive();
 
   // Live marks for every market the account holds.
   const marks = useMemo(() => {
     const out: Record<string, number> = {};
     for (const f of loaded) {
       const s = f.replay.on.samples;
-      out[f.symbol] = s[Math.min(idx, s.length - 1)].trading * f.scale;
+      out[f.symbol] = s[Math.min(idx, s.length - 1)].trading * scaleOf(f);
     }
     return out;
-  }, [loaded, idx]);
+  }, [loaded, idx, scaleOf]);
 
   const rows = account.positions.map((p) => {
     const mark = marks[p.market] ?? p.entry;

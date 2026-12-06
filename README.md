@@ -222,7 +222,7 @@ Legal pages: `/legal/risk` (risk disclosure) and `/legal/terms`. The terms are a
 - **Not deployed to devnet yet.** The programs build and pass the logic-level tests (`cargo test`), but have not run in a validator. The deploy is waiting on devnet SOL for the deploy wallet. Anchor integration tests against a local validator are still to be written.
 - **Keeper, agents and indexer** run as Node processes, not on Cloudflare yet. See [cloudflare/README.md](cloudflare/README.md).
 - **Trident fuzzing** targets for perp_engine, canary and protection are not written yet; the solvency and monotonicity invariants are covered by property tests in `canary-math`.
-- **Simulated data in the app** is labeled as such everywhere. The order book on the Trade screen shows generated depth around the simulated mark until the indexer is connected.
+- **Simulated data in the app** is labeled as such everywhere. Prices are live from Pyth on devnet; oracle incidents and risk numbers are simulated until the keeper runs. The order book on the Trade screen shows generated depth around the mark until the indexer is connected.
 
 ## Risk disclosure
 

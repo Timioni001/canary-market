@@ -22,19 +22,19 @@ export async function getAccounts(keys: string[]): Promise<(RawAccount | null)[]
   return res.value.map((a) => (a ? { owner: a.owner, executable: a.executable, lamports: a.lamports, data: Uint8Array.from(atob(a.data[0]), (c) => c.charCodeAt(0)) } : null));
 }
 
-/** Pyth PriceUpdateV2 (pyth-solana-receiver): price, confidence and publish time. */
-export function parsePythPriceUpdate(d: Uint8Array): { price: number; conf: number; publishTime: number } | null {
+/** Pyth PriceUpdateV2 (pyth-solana-receiver): feed id, price, confidence and publish time. */
+export function parsePythPriceUpdate(d: Uint8Array): { feedId: string; price: number; conf: number; publishTime: number } | null {
   try {
     const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
     let o = 8 + 32; // discriminator, write authority
     o += d[o] === 0 ? 2 : 1; // VerificationLevel: Partial { num_signatures: u8 } or Full
-    o += 32; // feed id
+    const feedId = Array.from(d.subarray(o, o + 32), (b) => b.toString(16).padStart(2, "0")).join(""); o += 32;
     const price = Number(v.getBigInt64(o, true)); o += 8;
     const conf = Number(v.getBigUint64(o, true)); o += 8;
     const expo = v.getInt32(o, true); o += 4;
     const publishTime = Number(v.getBigInt64(o, true));
     const k = 10 ** expo;
-    return { price: price * k, conf: conf * k, publishTime };
+    return { feedId, price: price * k, conf: conf * k, publishTime };
   } catch {
     return null;
   }
