@@ -6,7 +6,7 @@ Every perp market on Canary Markets is paired with a grid of small prediction ma
 
 Built for the Solana Perps and Prediction Markets hackathon. Runs on Solana devnet with test tokens only.
 
-> **Status.** All six programs, the math crate, the simulator, the keeper, the agents, the indexer, the demo runner and the web app are written and tested. Nothing is deployed to devnet yet: the Solana/Anchor toolchain could not be installed in the build environment. The program IDs below are placeholders until `anchor keys sync` and deploy. Until then the web app streams the protocol simulator and labels every screen "Devnet · simulation".
+> **Status.** All six programs build with Agave and Anchor 1.2.2, and their program IDs are synced to real keypairs. They are not deployed to devnet yet: the deploy wallet still needs devnet SOL. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**, streaming the protocol simulator and labeled "Devnet · simulation" until the programs are live.
 
 ---
 
@@ -116,10 +116,11 @@ Requirements: Node 22+, Rust stable. For the programs: Solana CLI (Agave) and An
 ### Tests
 
 ```bash
-npm install && (cd app && npm install)
+npm install && (cd app && npm install) && (cd cloudflare/api && npm install)
 cargo test --workspace          # 100 Rust tests: math, programs (host-checked logic), simulator
 npm test                        # 35 TypeScript tests: client, keeper, agents, indexer, scripts
 (cd app && npm test)            # 3 app math tests
+(cd cloudflare/api && npm test) # 10 API Worker tests: faucet, waitlist, Turnstile, drip transaction
 npm run typecheck
 ```
 
@@ -129,15 +130,16 @@ npm run typecheck
 cd app && npm run dev           # http://localhost:3000
 ```
 
-`app` env: `NEXT_PUBLIC_INDEXER_URL` (switches every screen to live chain data), `NEXT_PUBLIC_RPC_URL` (default devnet), `NEXT_PUBLIC_SITE_URL` (for OG metadata). `npx next build` produces a static export in `app/out` for Vercel or Netlify.
+`app` env: `NEXT_PUBLIC_INDEXER_URL` (switches every screen to live chain data), `NEXT_PUBLIC_RPC_URL` (default devnet), `NEXT_PUBLIC_SITE_URL` (metadata, sitemap), `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (faucet and waitlist). `npm run build` writes a static export to `app/out`, including security headers, and `npx wrangler deploy` serves it from Cloudflare Workers. Hosting, the API Worker and CI deploys are described in [cloudflare/README.md](cloudflare/README.md). The docs and litepaper are rendered from `docs/*.md` at `/docs` and `/litepaper`.
 
 ### Devnet
 
 ```bash
-anchor build -- --features demo-feed    # demo-feed adds set_demo_price to oracle_aggregator (demo step 5)
-anchor keys sync && anchor build -- --features demo-feed
-anchor deploy --provider.cluster devnet
-# then update client/ids.ts with the synced IDs
+# demo-feed adds set_demo_price to oracle_aggregator (demo step 5). It only exists there, so build per program.
+anchor build -p oracle_aggregator -- --features demo-feed
+for p in canary risk_controller perp_engine protection keeper_registry; do anchor build -p $p; done
+anchor deploy --provider.cluster devnet  # about 5.6 SOL of buffers and rent for all six
+# program IDs are already synced in Anchor.toml, the programs, client/ids.ts and app/lib/site.ts
 
 export RPC_URL=https://devnet.helius-rpc.com/?api-key=...   # or any devnet RPC
 export KEYPAIR=~/.config/solana/id.json                      # ~3 devnet SOL
@@ -181,12 +183,15 @@ Libraries used (not modified): Anchor, anchor-spl, the Solana web3.js and SPL To
 | Radix UI | Accessible primitives under shadcn/ui | MIT |
 | class-variance-authority, clsx, tailwind-merge | Class helpers used by shadcn/ui | Apache-2.0 / MIT |
 | lucide-react | Icons | ISC |
-| Motion | Number and entrance animations (respects reduced motion) | MIT |
 | TradingView Lightweight Charts | Price and score charts (attribution in the app) | Apache-2.0 |
 | TanStack Query | Indexer data fetching and caching | MIT |
 | Sonner | Toasts | MIT |
 | Solana wallet adapter (react, react-ui) | Wallet connection | Apache-2.0 |
 | Fontsource Geist, Geist Mono, Outfit | Fonts, self-hosted via `next/font/local` | OFL-1.1 |
+| marked | Renders the docs and litepaper Markdown at build time (no browser code) | MIT |
+| Cloudflare Turnstile | Bot check for the faucet and the waitlist | Cloudflare service |
+| Wrangler | Cloudflare deploys | MIT / Apache-2.0 |
+| @solana/kit, @solana-program/token, @solana-program/system | Faucet transactions in the API Worker | MIT |
 
 ## Helius / OrbitFlare
 
@@ -214,7 +219,8 @@ Legal pages: `/legal/risk` (risk disclosure) and `/legal/terms`. The terms are a
 
 ## Known gaps
 
-- **Not deployed.** Installing and running the Agave and Anchor toolchains is blocked in the build environment, so the programs are tested at the logic level (`cargo test`) but have not run in a validator. Anchor integration tests against a local validator are still to be written.
+- **Not deployed to devnet yet.** The programs build and pass the logic-level tests (`cargo test`), but have not run in a validator. The deploy is waiting on devnet SOL for the deploy wallet. Anchor integration tests against a local validator are still to be written.
+- **Keeper, agents and indexer** run as Node processes, not on Cloudflare yet. See [cloudflare/README.md](cloudflare/README.md).
 - **Trident fuzzing** targets for perp_engine, canary and protection are not written yet; the solvency and monotonicity invariants are covered by property tests in `canary-math`.
 - **Simulated data in the app** is labeled as such everywhere. The order book on the Trade screen shows generated depth around the simulated mark until the indexer is connected.
 

@@ -1,5 +1,10 @@
 # Hosting on Cloudflare
 
+Live:
+
+- Site: https://canary-markets.timioni1490.workers.dev
+- API: https://canary-markets-api.timioni1490.workers.dev/health
+
 | Piece | Where it runs | Config |
 |---|---|---|
 | Web app, docs, litepaper | Workers static assets | `app/wrangler.jsonc` |
