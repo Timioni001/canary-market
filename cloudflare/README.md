@@ -8,7 +8,7 @@ Live:
 | Piece | Where it runs | Config |
 |---|---|---|
 | Web app, docs, litepaper | Workers static assets | `app/wrangler.jsonc` |
-| Faucet and waitlist API | Worker with KV, a rate limit binding and Turnstile | `cloudflare/api/wrangler.jsonc` |
+| Faucet, waitlist and prices API | Worker with KV, a rate limit binding and Turnstile | `cloudflare/api/wrangler.jsonc` |
 | Keeper, agents, indexer | Long-running Node processes (any host) | `npm run keeper`, `npm run agents`, `npm run indexer` |
 
 The keeper, agents and indexer hold open RPC connections and loop forever, so they run as Node processes for now. Porting them to Durable Objects with alarms is planned and not done. Their `/health` endpoints allow cross-origin reads, so the Status page can show them wherever they run.
@@ -35,6 +35,7 @@ npm ci
 npx wrangler secret put TURNSTILE_SECRET_KEY
 npx wrangler secret put RPC_URL              # devnet RPC, for example a Helius devnet URL
 npx wrangler secret put FAUCET_SECRET_KEY    # the faucet keypair: the 64-number JSON array
+npx wrangler secret put PYTH_API_KEY         # from a Pyth Terminal account; lists every coin
 npx wrangler deploy
 ```
 
@@ -46,6 +47,14 @@ Then set these in `wrangler.jsonc` and deploy again:
 The first deploy creates the KV namespace and writes its id into `wrangler.jsonc`. Commit that id so CI deploys reuse it.
 
 Until `USDC_MINT`, `RPC_URL`, `FAUCET_SECRET_KEY` and `TURNSTILE_SECRET_KEY` are all set, `/health` reports `"faucet": false`, the faucet answers 503 and the app keeps its paper balance.
+
+### Prices for every coin
+
+Pyth's Hermes API needs an API key since August 26, 2026, and the key must stay on a server. With `PYTH_API_KEY` set, `/prices` returns the latest price of every coin in `app/public/markets.json` (387 Pyth crypto/USD feeds, stablecoins left out) and `/health` reports `"prices": true`. Each Worker instance asks Hermes at most once every 2 seconds, in batches of 100 feeds, however many visitors are polling.
+
+Without the key the app lists only the coins Pyth keeps updated on Solana devnet (SOL, BTC, ETH, JUP, PYTH, RAY, JitoSOL, mSOL, INF, JLP) and reads their price accounts directly.
+
+To refresh the catalog from Pyth's public feed list: `cd app && node scripts/gen-catalog.mjs`, then redeploy both Workers.
 
 ### Faucet wallet
 
@@ -62,11 +71,12 @@ FAUCET=$(solana-keygen pubkey faucet.json) npm run fund-faucet
 
 | Route | Body | Result |
 |---|---|---|
-| `GET /health` | | `{ ok, faucet }` |
+| `GET /health` | | `{ ok, faucet, prices }` |
+| `GET /prices` | | `{ t, prices: { SOL: [price, confidence, publishTime] } }`, cached 2 seconds |
 | `POST /faucet` | `{ wallet, token }` | `{ ok, signature, usdc, sol }` |
 | `POST /waitlist` | `{ email, token }` | `{ ok }`, the same whether or not the address was already listed |
 
-`token` is the Turnstile token. Every route is limited to 5 requests a minute per IP in each Cloudflare location.
+`token` is the Turnstile token. The POST routes are limited to 5 requests a minute per IP in each Cloudflare location. `/prices` is polled by every open app, so it relies on its cache instead.
 
 ## 4. Web app
 
@@ -95,7 +105,7 @@ Without `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` the waitlist 
 ## Local checks
 
 ```bash
-cd cloudflare/api && npm test            # 10 tests: routes, cooldowns, Turnstile, drip transaction
+cd cloudflare/api && npm test            # 14 tests: routes, cooldowns, Turnstile, drip transaction, prices
 cd cloudflare/api && npx wrangler dev    # local Worker on :8787 with local KV
 cd app && npx wrangler deploy --dry-run  # confirms the site bundle
 ```

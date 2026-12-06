@@ -3,11 +3,13 @@
 //
 // POST /faucet   { wallet, token }  devnet SOL and test USDC, once per wallet per day
 // POST /waitlist { email, token }   join the waitlist
-// GET  /health                      { ok, faucet } where faucet says whether drips are configured
+// GET  /prices                      { t, prices: { SOL: [price, conf, publishTime] } } for every market
+// GET  /health                      { ok, faucet, prices } where each flag says whether it is configured
 
 import { isAddress } from "@solana/kit";
 import { verifyTurnstile } from "./turnstile.ts";
 import type { FaucetConfig } from "./faucet.ts";
+import type { Quote } from "./prices.ts";
 
 export interface KV {
   get(key: string): Promise<string | null>;
@@ -26,11 +28,14 @@ export interface ApiEnv {
   TURNSTILE_SECRET_KEY?: string;
   FAUCET_SECRET_KEY?: string;
   RPC_URL?: string;
+  PYTH_API_KEY?: string;
 }
 
 export interface Deps {
   fetch: typeof fetch;
   sendDrip: (cfg: FaucetConfig, wallet: string) => Promise<string>;
+  /** Latest prices for the whole catalog, cached briefly (see prices.ts). */
+  quotes: (apiKey: string) => Promise<{ t: number; prices: Record<string, Quote> }>;
 }
 
 const DAY = 86_400;
@@ -51,7 +56,19 @@ export async function handle(req: Request, env: ApiEnv, deps: Deps): Promise<Res
       headers: { ...cors, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" },
     });
   }
-  if (req.method === "GET" && path === "/health") return json(200, { ok: true, faucet: faucetReady(env) });
+  if (req.method === "GET" && path === "/health") return json(200, { ok: true, faucet: faucetReady(env), prices: Boolean(env.PYTH_API_KEY) });
+  if (req.method === "GET" && path === "/prices") {
+    // Polled every few seconds by every open app, so it skips the per-IP limit;
+    // the quote cache keeps calls to Pyth to one batch per instance per 2 seconds.
+    if (origin && !allowed) return json(403, { error: "origin_not_allowed" });
+    if (!env.PYTH_API_KEY) return json(503, { error: "prices_offline", message: "Prices for every market need a Pyth API key on this Worker." });
+    try {
+      return Response.json(await deps.quotes(env.PYTH_API_KEY), { headers: { ...cors, "cache-control": "public, max-age=2" } });
+    } catch (e) {
+      console.error("prices failed", e instanceof Error ? e.message : e);
+      return json(502, { error: "upstream", message: "Prices are unavailable right now." });
+    }
+  }
   if (req.method !== "POST" || (path !== "/faucet" && path !== "/waitlist")) return json(404, { error: "not_found" });
   if (origin && !allowed) return json(403, { error: "origin_not_allowed" });
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json(413, { error: "too_large" });

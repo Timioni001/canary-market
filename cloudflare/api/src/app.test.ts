@@ -6,7 +6,7 @@ import { SITEVERIFY } from "./turnstile.ts";
 const WALLET = "Do79iFRbevRysecYwooX3Km42qjDxp2GW9zZV54nYCX";
 const ORIGIN = "https://canary.example";
 
-function setup(over: Partial<ApiEnv> = {}, opts: { human?: boolean; limited?: boolean; sendFails?: boolean } = {}) {
+function setup(over: Partial<ApiEnv> = {}, opts: { human?: boolean; limited?: boolean; sendFails?: boolean; pricesFail?: boolean } = {}) {
   const store = new Map<string, string>();
   const sent: string[] = [];
   const verified: unknown[] = [];
@@ -37,6 +37,11 @@ function setup(over: Partial<ApiEnv> = {}, opts: { human?: boolean; limited?: bo
       sent.push(wallet);
       return "sig123";
     },
+    quotes: async (apiKey) => {
+      if (opts.pricesFail) throw new Error("hermes down");
+      assert.equal(apiKey, "pyth-key");
+      return { t: 1, prices: { SOL: [62.1, 0.02, 1] } };
+    },
   };
   const call = (path: string, body?: unknown, headers: Record<string, string> = {}) =>
     handle(new Request(`https://api.example${path}`, {
@@ -47,9 +52,21 @@ function setup(over: Partial<ApiEnv> = {}, opts: { human?: boolean; limited?: bo
   return { env, store, sent, verified, call };
 }
 
-test("health reports whether the faucet is configured", async () => {
-  assert.deepEqual(await (await setup().call("/health")).json(), { ok: true, faucet: true });
-  assert.deepEqual(await (await setup({ USDC_MINT: "" }).call("/health")).json(), { ok: true, faucet: false });
+test("health reports whether the faucet and prices are configured", async () => {
+  assert.deepEqual(await (await setup().call("/health")).json(), { ok: true, faucet: true, prices: false });
+  assert.deepEqual(await (await setup({ USDC_MINT: "", PYTH_API_KEY: "pyth-key" }).call("/health")).json(), { ok: true, faucet: false, prices: true });
+});
+
+test("prices need the Pyth key, skip the per-IP limit and allow listed origins", async () => {
+  assert.equal((await setup().call("/prices")).status, 503);
+  const s = setup({ PYTH_API_KEY: "pyth-key" }, { limited: true });
+  const r = await s.call("/prices");
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { t: 1, prices: { SOL: [62.1, 0.02, 1] } });
+  assert.equal(r.headers.get("access-control-allow-origin"), ORIGIN);
+  assert.equal(r.headers.get("cache-control"), "public, max-age=2");
+  assert.equal((await s.call("/prices", undefined, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await setup({ PYTH_API_KEY: "pyth-key" }, { pricesFail: true }).call("/prices")).status, 502);
 });
 
 test("faucet drips once per wallet and passes the visitor IP to Turnstile", async () => {
