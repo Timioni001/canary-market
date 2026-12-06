@@ -136,6 +136,7 @@
   button:disabled { cursor: not-allowed; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    .animate-marquee, .animate-marquee-vertical { animation: none !important; }
   }
 }
 
@@ -157,6 +158,18 @@
     background-size: 22px 22px;
   }
   .hairline { @apply border-line; }
+  .dot-matrix {
+    background-image: radial-gradient(rgb(var(--tint) / 0.28) 1.1px, transparent 1.4px);
+    background-size: 14px 14px;
+  }
+  /* Underline that draws in from the left on hover and focus. */
+  .link-underline {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px; background-position: 0 100%; background-repeat: no-repeat;
+    transition: background-size 0.3s var(--ease-snap), color 0.2s;
+    padding-bottom: 1px;
+  }
+  .link-underline:hover, .link-underline:focus-visible { background-size: 100% 1px; }
 }
 
 /* Wallet adapter button, restyled as an ink pill. */

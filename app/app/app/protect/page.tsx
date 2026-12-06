@@ -42,15 +42,15 @@ export default function Protect() {
         <Card title="Your position">
           <label className="block">
             <span className="flex justify-between tag-plain"><span>Margin</span><span className="text-ink">{money(equity)}</span></span>
-            <input type="range" min={1000} max={200000} step={1000} value={equity} onChange={(e) => setEquity(Number(e.target.value))} className="mt-2 w-full accent-white" aria-label="Margin" />
+            <input type="range" min={1000} max={200000} step={1000} value={equity} onChange={(e) => setEquity(Number(e.target.value))} className="mt-2 w-full accent-[var(--color-ink)]" aria-label="Margin" />
           </label>
           <label className="mt-5 block">
             <span className="flex justify-between tag-plain"><span>Leverage (long)</span><span className="text-ink">{lev}x</span></span>
-            <input type="range" min={1} max={20} value={lev} onChange={(e) => setLev(Number(e.target.value))} className="mt-2 w-full accent-white" aria-label="Leverage" />
+            <input type="range" min={1} max={20} value={lev} onChange={(e) => setLev(Number(e.target.value))} className="mt-2 w-full accent-[var(--color-ink)]" aria-label="Leverage" />
           </label>
           <label className="mt-5 block">
             <span className="flex justify-between tag-plain"><span>Cover</span><span className="text-ink">{Math.round(cover * 100)}% of the loss</span></span>
-            <input type="range" min={0.1} max={1} step={0.05} value={cover} onChange={(e) => setCover(Number(e.target.value))} className="mt-2 w-full accent-white" aria-label="Coverage" />
+            <input type="range" min={0.1} max={1} step={0.05} value={cover} onChange={(e) => setCover(Number(e.target.value))} className="mt-2 w-full accent-[var(--color-ink)]" aria-label="Coverage" />
           </label>
           <div className="mt-5">
             <span className="tag-plain">Window</span>

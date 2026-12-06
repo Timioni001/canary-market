@@ -92,7 +92,7 @@ export default function ReplayLab() {
                 <button className="pill-line h-9" onClick={() => { if (pos >= r.on.samples.length - 1) setPos(0); setPlaying(!playing); }}>{playing ? "Pause" : "Play"}</button>
               </div>
             </div>
-            <input type="range" min={0} max={r.on.samples.length - 1} value={pos} onChange={(e) => { setPlaying(false); setPos(Number(e.target.value)); }} className="mt-4 w-full accent-white" aria-label="Scrub replay" />
+            <input type="range" min={0} max={r.on.samples.length - 1} value={pos} onChange={(e) => { setPlaying(false); setPos(Number(e.target.value)); }} className="mt-4 w-full accent-[var(--color-ink)]" aria-label="Scrub replay" />
           </Card>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Card title="Trading feed vs reference"><TimeChart series={charts.price} height={220} /></Card>
