@@ -6,12 +6,13 @@ import { useLive } from "@/lib/live";
 import { useChainLive, fp } from "@/lib/indexer";
 import { StateBadge } from "@/components/ui";
 import { money } from "@/lib/math";
+import { PriceSource } from "@/components/price-source";
 
 const price = (v: number) => (v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : v >= 10 ? v.toFixed(2) : v.toFixed(4));
 
 /** Market, mark, 1h feed risk, state, max leverage, OI used, canary volume. */
 export function MarketsTable() {
-  const { markets, idx } = useLive();
+  const { markets, idx, scaleOf } = useLive();
   const { doc } = useChainLive();
   const rows = doc
     ? doc.markets.map((m) => {
@@ -24,7 +25,7 @@ export function MarketsTable() {
         const s = m.replay.on.samples;
         const now = s[Math.min(idx, s.length - 1)];
         return {
-          symbol: m.symbol, mark: now.trading * m.scale, risk1h: now.surface[4], state: now.state, lev: now.max_leverage,
+          symbol: m.symbol, mark: now.trading * scaleOf(m), risk1h: now.surface[4], state: now.state, lev: now.max_leverage,
           // The simulator models odds and depth, not trade volume.
           oiUsed: now.open_interest / Math.max(1, now.oi_cap), vol: null as number | null,
         };
@@ -65,6 +66,7 @@ export function MarketsTable() {
           </tbody>
         </table>
       </div>
+      {!doc && rows.length > 0 && <PriceSource className="mt-3" />}
     </section>
   );
 }

@@ -23,7 +23,8 @@ export interface Account {
 }
 
 const EMPTY: Account = { usdc: 0, funded: false, positions: [], canaries: [], protections: [], history: [], realized: 0 };
-const KEY = "canary.paper.v1";
+// v2: prices became live Pyth prices, so v1 entries were at simulated levels.
+const KEY = "canary.paper.v2";
 /** Test USDC credited by "Get test funds". Matches the devnet faucet drip. */
 export const FAUCET_USDC = 10_000;
 
