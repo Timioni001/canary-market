@@ -20,7 +20,7 @@ pub mod backend;
 pub mod book;
 use book::{Book, Outcome};
 
-declare_id!("2VxK5A71vnb4D6poxRtmLTT3F98cXbFDbuxc4GMK7qMg");
+declare_id!("3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx");
 
 pub const STATUS_OPEN: u8 = 0;
 pub const STATUS_FROZEN: u8 = 1;
