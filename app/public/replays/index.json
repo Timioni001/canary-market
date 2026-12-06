@@ -1,0 +1,22 @@
+[
+  {
+    "id": "thin-pump",
+    "summary": "An attacker pumps the thin venue behind the trading feed by 28% over ten minutes, opens a large long at max leverage, and cashes out the phantom profit against the vault before the price snaps back.",
+    "title": "Thin-token pump into the vault"
+  },
+  {
+    "id": "bad-print",
+    "summary": "One venue prints 35% below the market for six seconds. Nothing real happened, but every long near maintenance looks underwater.",
+    "title": "Single bad print"
+  },
+  {
+    "id": "flash-crash",
+    "summary": "The trading feed falls 12% in a minute while the reference barely moves, then recovers over six minutes.",
+    "title": "Oracle flash crash"
+  },
+  {
+    "id": "demo-drift",
+    "summary": "The trading feed drifts 7% away from the reference over ten minutes, as in the live demo.",
+    "title": "Demo: 7% feed drift"
+  }
+]
