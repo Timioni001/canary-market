@@ -1,0 +1,37 @@
+[package]
+name = "keeper_registry"
+description = "Canary Markets: keeper staking, rate-limited task rewards via CPI crank wrappers, slashing for lapsed critical duties"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "keeper_registry"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "oracle_aggregator/idl-build", "risk_controller/idl-build", "canary/idl-build", "perp_engine/idl-build"]
+
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+no-log-ix-name = []
+
+[dependencies]
+anchor-lang = { version = "1.2", features = ["init-if-needed"] }
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
+anchor-spl = "1.2"
+oracle_aggregator = { path = "../oracle_aggregator", features = ["cpi"] }
+risk_controller = { path = "../risk_controller", features = ["cpi"] }
+canary = { path = "../canary", features = ["cpi"] }
+perp_engine = { path = "../perp_engine", features = ["cpi"] }
+canary-math = { path = "../../crates/canary-math" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+
