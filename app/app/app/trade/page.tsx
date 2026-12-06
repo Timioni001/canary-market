@@ -2,11 +2,11 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useWallet } from "@solana/wallet-adapter-react";
-import { useLive, useMarket, type MarketView } from "@/lib/live";
+import { useWallet } from "@/components/wallet";
+import { SYMBOLS, useMarket, type MarketView } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, StateBadge, Stat, PageSkeleton } from "@/components/ui";
-import { TimeChart } from "@/components/chart";
+import { Card, Chip, StateBadge, Stat } from "@/components/ui";
+import { TimeChart } from "@/components/lazy-chart";
 import { explain, whyChanged } from "@/lib/explain";
 import { ConfirmButton } from "@/components/confirm";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui-kit/tooltip";
@@ -161,10 +161,26 @@ function LimitsPanel({ m }: { m: MarketView }) {
   );
 }
 
+const DESC = "Mark price tracks the trading feed. The grey line is the independent reference the canaries settle against.";
+
+/** Shown until the market data arrives. The header text is static, so it is in the HTML and paints first. */
+function TradeSkeleton() {
+  const block = "animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none";
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading market">
+      <PageHead tag="Trade" title="Perpetuals">{DESC}</PageHead>
+      <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
+        <div className={`h-[400px] ${block}`} />
+        <div className={`hidden h-[400px] xl:block ${block}`} />
+        <div className={`h-[400px] ${block}`} />
+      </div>
+    </div>
+  );
+}
+
 function TradeInner() {
   const q = useSearchParams();
   const m = useMarket(q.get("m") ?? "SOL-PERP");
-  const { markets } = useLive();
   const [paper, setPaper] = useState<PaperPos[]>([]);
   const series = useMemo(() => {
     if (!m) return [];
@@ -174,12 +190,12 @@ function TradeInner() {
       { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "--ink", width: 2 as const },
     ];
   }, [m]);
-  if (!m) return <PageSkeleton />;
+  if (!m) return <TradeSkeleton />;
   const mark = m.now.trading * m.scale;
   return (
     <>
-      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toFixed(2) : mark.toFixed(4)}`} right={<div className="flex flex-wrap gap-2">{markets.map((x) => <a key={x.symbol} href={`/app/trade?m=${x.symbol}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x.symbol === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x.symbol}</a>)}</div>}>
-        Mark price tracks the trading feed. The grey line is the independent reference the canaries settle against.
+      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toFixed(2) : mark.toFixed(4)}`} right={<div className="flex flex-wrap gap-2">{SYMBOLS.map((x) => <a key={x} href={`/app/trade?m=${x}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x}</a>)}</div>}>
+        {DESC}
       </PageHead>
       <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
         <div className="order-1 space-y-4 xl:order-none">
@@ -215,7 +231,7 @@ function TradeInner() {
 
 export default function Trade() {
   return (
-    <Suspense>
+    <Suspense fallback={<TradeSkeleton />}>
       <TradeInner />
     </Suspense>
   );

@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             on: &on,
             off: &off,
         };
-        fs::write(out.join(format!("{}.json", inc.id())), serde_json::to_string(&replay)?)?;
+        fs::write(out.join(format!("{}.json", inc.id())), serde_json::to_string(&compact(serde_json::to_value(&replay)?))?)?;
         fs::write(charts.join(format!("{}.svg", inc.id())), report::incident_chart(inc, &on))?;
         println!(
             "{:<12} off: bad debt {:>10} attacker {:>10} false liqs {:>4} drawdown {:>10} | on: bad debt {:>10} attacker {:>10} false liqs {:>4} drawdown {:>10} peak {}",
@@ -56,3 +56,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("\n{}", report::markdown_table(&rows));
     Ok(())
 }
+
+/// Round every float to 6 significant digits. The app never shows more, and
+/// it roughly halves the JSON the browser has to download and parse.
+fn compact(v: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match v {
+        Value::Number(n) if n.is_f64() => {
+            let x = n.as_f64().unwrap_or(0.0);
+            if x == 0.0 || !x.is_finite() {
+                return Value::from(x);
+            }
+            let digits = 5 - x.abs().log10().floor() as i32;
+            let r = if digits > 0 {
+                let m = 10f64.powi(digits.min(12));
+                (x * m).round() / m
+            } else {
+                let m = 10f64.powi(-digits);
+                (x / m).round() * m
+            };
+            Value::from(r)
+        }
+        Value::Array(a) => Value::Array(a.into_iter().map(compact).collect()),
+        Value::Object(o) => Value::Object(o.into_iter().map(|(k, v)| (k, compact(v))).collect()),
+        other => other,
+    }
+}
+

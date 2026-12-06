@@ -6,7 +6,7 @@ import { useMarket } from "@/lib/live";
 import { loadReplay, HORIZONS, THRESHOLDS, horizonLabel, thresholdLabel, type Replay } from "@/lib/replay";
 import { optimizeHedge, perpLossCurve, money, pct } from "@/lib/math";
 import { STATE_ICON, StateBadge, heat } from "@/components/ui";
-import { TimeChart } from "@/components/chart";
+import { TimeChart } from "@/components/lazy-chart";
 import { Switch } from "@/components/ui-kit/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui-kit/tabs";
 import { Section } from "./sections-a";

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageHead } from "@/components/shell";
 import { Card, Chip, StateBadge } from "@/components/ui";
-import { TimeChart } from "@/components/chart";
+import { TimeChart } from "@/components/lazy-chart";
 import { loadReplay, type Replay, type Summary } from "@/lib/replay";
 import { clock, money } from "@/lib/math";
 

@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useWallet } from "@/components/wallet";
 import { useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, Chip, Heatmap, Stat, PageSkeleton } from "@/components/ui";
-import { TimeChart } from "@/components/chart";
+import { TimeChart } from "@/components/lazy-chart";
 import { ConfirmButton } from "@/components/confirm";
 import { THRESHOLDS, HORIZONS, horizonLabel, thresholdLabel } from "@/lib/replay";
 import { afterBuy, invCdf, money, pct, poolAt, priceOf, quoteBuy, sharesFor, type Side } from "@/lib/math";
