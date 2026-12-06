@@ -22,10 +22,10 @@
   --ink: #000000;
   --ink-2: #404040;
   --ink-3: #636363;
-  --ok: #047857;
-  --warn: #c2410c;
-  --err: #b91c1c;
-  --halt: #991b1b;
+  --ok: #065f46;
+  --warn: #9a3412;
+  --err: #991b1b;
+  --halt: #7f1d1d;
   --tint: 0 0 0;
 }
 
@@ -104,8 +104,8 @@
     100% { box-shadow: 0 0 0 0 transparent; }
   }
   @keyframes rise {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
+    from { transform: translateY(6px); }
+    to { transform: none; }
   }
   --animate-marquee: marquee var(--duration) infinite linear;
   --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite

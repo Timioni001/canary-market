@@ -1,8 +1,8 @@
 "use client";
 
+import { WalletButton } from "@/components/wallet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { LayoutGrid, CandlestickChart, Bird, ShieldCheck, Landmark, Activity, History, type LucideIcon } from "lucide-react";
 import { useLive, useMarket } from "@/lib/live";
@@ -10,7 +10,6 @@ import { useChainLive } from "@/lib/indexer";
 import { Chip, StateBadge } from "./ui";
 import { ThemeToggle } from "./theme";
 
-const WalletButton = dynamic(() => import("@solana/wallet-adapter-react-ui").then((m) => m.WalletMultiButton), { ssr: false });
 
 export const NAV: { href: string; label: string; short: string; icon: LucideIcon }[] = [
   { href: "/app", label: "Markets", short: "Markets", icon: LayoutGrid },
@@ -89,7 +88,8 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="main" className="mx-auto max-w-[1600px] px-4 pb-24 pt-6 md:px-6 lg:pb-10">
-        {children}
+        {/* Pages render on the client; reserving a screen of height keeps the note below from jumping as they fill in. */}
+        <div className="min-h-[calc(100svh-3.5rem)]">{children}</div>
         <p className="mt-12 border-t border-line pt-4 text-xs leading-relaxed text-ink-3">
           Devnet only, test tokens only. Until the indexer is connected, screens stream the protocol simulator and say so. Charts by{" "}
           <a href="https://www.tradingview.com/" className="underline hover:text-ink" target="_blank" rel="noreferrer">TradingView</a>.

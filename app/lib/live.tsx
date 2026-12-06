@@ -15,8 +15,12 @@ export interface MarketFeed {
 }
 
 interface LiveCtx {
+  /** True once every market has loaded. */
   ready: boolean;
+  /** Every market, or empty until all have loaded (so lists never grow in place). */
   markets: MarketFeed[];
+  /** Whatever has loaded so far; the market on screen loads first. */
+  loaded: MarketFeed[];
   /** Index into samples, advancing in real time. */
   idx: number;
   playing: boolean;
@@ -28,12 +32,15 @@ interface LiveCtx {
 
 const Ctx = createContext<LiveCtx | null>(null);
 
-const FEEDS: [string, string, number][] = [
+const FEEDS: readonly [string, string, number][] = [
   ["SOL-PERP", "demo-drift", 1],
   ["BTC-PERP", "flash-crash", 640],
   ["ETH-PERP", "bad-print", 24],
   ["JUP-PERP", "thin-pump", 0.006],
 ];
+
+/** Market symbols in display order, known before any data loads. */
+export const SYMBOLS = FEEDS.map(([s]) => s);
 
 export function LiveProvider({ children }: { children: ReactNode }) {
   const [markets, setMarkets] = useState<MarketFeed[]>([]);
@@ -42,21 +49,49 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [speed, setSpeed] = useState(1);
 
   useEffect(() => {
-    Promise.all(FEEDS.map(async ([symbol, id, scale]) => ({ symbol, scale, replay: await loadReplay(id) })))
-      .then(setMarkets)
+    // Load the market on screen first; the others once the browser is idle,
+    // so the first render does not wait on parsing every feed.
+    const wanted = new URLSearchParams(window.location.search).get("m") ?? "SOL-PERP";
+    const first = Math.max(0, FEEDS.findIndex(([s]) => s === wanted));
+    const load = ([symbol, id, scale]: (typeof FEEDS)[number]) => loadReplay(id).then((replay) => ({ symbol, scale, replay }));
+    let alive = true;
+    load(FEEDS[first])
+      .then((m) => {
+        if (!alive) return;
+        setMarkets([m]);
+        const rest = () =>
+          Promise.all(FEEDS.map((f, k) => (k === first ? Promise.resolve(m) : load(f))))
+            .then((all) => alive && setMarkets(all));
+        const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+        if (w.requestIdleCallback) w.requestIdleCallback(() => void rest().catch(console.error), { timeout: 2000 });
+        else setTimeout(() => void rest().catch(console.error), 300);
+      })
       .catch((e) => console.error(e));
+    return () => { alive = false; };
+  }, []);
+
+  // The live tick is not needed for the first paint, so it starts once the
+  // page has loaded and the browser is idle.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const go = () => (w.requestIdleCallback ? w.requestIdleCallback(() => setSettled(true), { timeout: 3000 }) : setTimeout(() => setSettled(true), 500));
+    if (document.readyState === "complete") go();
+    else window.addEventListener("load", go, { once: true });
+    return () => window.removeEventListener("load", go);
   }, []);
 
   const len = markets[0]?.replay.on.samples.length ?? 0;
   useEffect(() => {
-    if (!playing || !len) return;
+    if (!playing || !len || !settled) return;
     const h = setInterval(() => setIdx((i) => (i + 1) % len), 1000 / speed);
     return () => clearInterval(h);
-  }, [playing, len, speed]);
+  }, [playing, len, speed, settled]);
 
+  const all = markets.length === FEEDS.length;
   const value = useMemo(
-    () => ({ ready: markets.length > 0, markets, idx, playing, setPlaying, seek: setIdx, speed, setSpeed }),
-    [markets, idx, playing, speed],
+    () => ({ ready: all, markets: all ? markets : [], loaded: markets, idx, playing, setPlaying, seek: setIdx, speed, setSpeed }),
+    [all, markets, idx, playing, speed],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -79,8 +114,8 @@ export interface MarketView {
 
 /** Current view of one market at the live index. */
 export function useMarket(symbol = "SOL-PERP"): MarketView | null {
-  const { markets, idx } = useLive();
-  const m = markets.find((x) => x.symbol === symbol) ?? markets[0];
+  const { loaded, idx } = useLive();
+  const m = loaded.find((x) => x.symbol === symbol) ?? loaded[0];
   return useMemo(() => {
     if (!m) return null;
     const s = m.replay.on.samples;

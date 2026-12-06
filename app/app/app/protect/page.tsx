@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useWallet } from "@/components/wallet";
 import { useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, Chip, Stat, PageSkeleton } from "@/components/ui";

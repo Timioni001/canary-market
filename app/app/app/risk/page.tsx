@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useLive, useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, Chip, StateBadge, type Tone, PageSkeleton } from "@/components/ui";
-import { TimeChart } from "@/components/chart";
+import { TimeChart } from "@/components/lazy-chart";
 import { clock } from "@/lib/math";
 import { useChainLive, useRows, fp } from "@/lib/indexer";
 import { ArrowUpRight } from "lucide-react";

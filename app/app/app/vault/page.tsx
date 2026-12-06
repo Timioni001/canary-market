@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useWallet } from "@/components/wallet";
 import { useLive, useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, Chip, Stat, PageSkeleton } from "@/components/ui";
-import { TimeChart } from "@/components/chart";
+import { TimeChart } from "@/components/lazy-chart";
 import { clock, money } from "@/lib/math";
 
 const TRANCHES = [
