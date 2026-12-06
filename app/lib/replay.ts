@@ -64,8 +64,18 @@ export const STATES = ["Normal", "Elevated", "Critical", "Halted"] as const;
 export const horizonLabel = (h: number) => (h >= 3600 ? `${h / 3600}h` : `${h / 60}m`);
 export const thresholdLabel = (b: number) => `${b / 100}%`;
 
-export async function loadReplay(id: string): Promise<Replay> {
-  const r = await fetch(`/replays/${id}.json`);
-  if (!r.ok) throw new Error(`replay ${id}: ${r.status}`);
-  return r.json();
+const cache = new Map<string, Promise<Replay>>();
+
+/** Fetches a replay once per page load; callers share the parsed result. */
+export function loadReplay(id: string): Promise<Replay> {
+  let p = cache.get(id);
+  if (!p) {
+    p = fetch(`/replays/${id}.json`).then((r) => {
+      if (!r.ok) throw new Error(`replay ${id}: ${r.status}`);
+      return r.json() as Promise<Replay>;
+    });
+    p.catch(() => cache.delete(id));
+    cache.set(id, p);
+  }
+  return p;
 }

@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, Bird, CandlestickChart, Check, History, Landmark, Minus, ShieldCheck, Activity, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bird, CandlestickChart, Check, History, Landmark, ShieldCheck, Activity } from "lucide-react";
 import { useLive, useMarket } from "@/lib/live";
 import { useChainLive, useRows, fp, INDEXER_URL } from "@/lib/indexer";
 import { StateBadge, heat } from "@/components/ui";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui-kit/accordion";
 import { money, clock } from "@/lib/math";
-import { PROGRAMS, REPO, SOURCES, TESTS, explorer } from "@/lib/site";
-import { Section } from "./sections-a";
+import { PROGRAMS, REPO, TESTS, explorer } from "@/lib/site";
+import { Section } from "./section";
 
 const PRODUCTS = [
   { id: "trade", icon: CandlestickChart, name: "Trade", title: "Perps with limits that move first.", href: "/app/trade",
@@ -134,132 +133,6 @@ export function Products() {
   );
 }
 
-/** The six programs and the off-chain services, as one loop. */
-export function Architecture() {
-  const box = "fill-[var(--color-surface-2)] stroke-[var(--color-line-2)]";
-  const label = "fill-[var(--color-ink)] text-[13px] font-semibold";
-  const sub = "fill-[var(--color-ink-3)] text-[10px]";
-  const B = ({ x, y, w = 190, t, s, accent = false }: { x: number; y: number; w?: number; t: string; s: string; accent?: boolean }) => (
-    <g>
-      <rect x={x} y={y} width={w} height={54} rx={12} className={accent ? "fill-[var(--color-ink)] stroke-[var(--color-ink)]" : box} />
-      <text x={x + 14} y={y + 23} className={accent ? "fill-[var(--color-bg)] text-[13px] font-semibold" : label}>{t}</text>
-      <text x={x + 14} y={y + 40} className={accent ? "fill-[var(--color-bg)] text-[10px] opacity-75" : sub}>{s}</text>
-    </g>
-  );
-  const A = ({ d }: { d: string }) => <path d={d} className="fill-none stroke-[var(--color-ink-3)]" strokeWidth={1.3} markerEnd="url(#arr)" />;
-  return (
-    <Section id="architecture" eyebrow="Architecture" title="Six programs.| One risk loop.">
-      <div className="card overflow-x-auto p-6">
-        <svg viewBox="0 0 900 400" className="min-w-[760px]" role="img" aria-labelledby="arch-t arch-d">
-          <title id="arch-t">Canary Markets architecture</title>
-          <desc id="arch-d">Pyth and Switchboard feed the Oracle Aggregator. Canary pools settle on its reference. The Risk Controller reads canary odds and feed health and sets limits that the Perp Engine enforces. Protection buys canaries for traders, the vault and the insurance fund. Keepers registered in the Keeper Registry crank every step. The indexer and simulator sit off-chain.</desc>
-          <defs>
-            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" className="fill-[var(--color-ink-3)]" /></marker>
-          </defs>
-          <B x={10} y={20} w={170} t="Pyth" s="trading feed" />
-          <B x={10} y={110} w={170} t="Switchboard" s="reference price" />
-          <B x={250} y={65} t="Oracle Aggregator" s="drift, gaps, windows" />
-          <B x={500} y={20} t="Canary" s="pm-AMM drift markets" accent />
-          <B x={500} y={130} t="Risk Controller" s="score to limits" />
-          <B x={700} y={240} w={190} t="Perp Engine" s="order book, margin" />
-          <B x={420} y={240} w={230} t="Protection" s="hedges, tranched vault, insurance" />
-          <B x={250} y={330} w={260} t="Keeper Registry" s="staked keepers, rewards, slashing" />
-          <B x={560} y={330} w={150} t="Indexer and API" s="REST, WebSocket" />
-          <B x={730} y={330} w={160} t="Simulator" s="replay lab" />
-          <A d="M180,47 L250,82" />
-          <A d="M180,137 L250,102" />
-          <A d="M440,82 L500,52" />
-          <A d="M440,100 L500,150" />
-          <A d="M595,74 L595,130" />
-          <A d="M690,160 L790,240" />
-          <A d="M500,62 C 465,110 462,200 480,240" />
-          <A d="M700,268 L650,268" />
-          <A d="M380,330 L380,119" />
-        </svg>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {PROGRAMS.map((p) => (
-            <div key={p.name} className="text-sm"><span className="font-semibold">{p.name}.</span> <span className="text-ink-2">{p.line}</span></div>
-          ))}
-        </div>
-        <div className="mt-6 flex flex-wrap gap-4 text-sm">
-          <Link href="/docs/architecture" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink">Read the technical docs <ArrowUpRight className="size-4" aria-hidden /></Link>
-          <a href={REPO} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink" target="_blank" rel="noreferrer">View the source on GitHub <ArrowUpRight className="size-4" aria-hidden /></a>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
-export function Principles() {
-  const items = [
-    ["Independent settlement", "Canaries never settle on the feed they protect."],
-    ["Controlled adjustment", "Smoothed, rate capped limits with hysteresis."],
-    ["Full transparency", "Odds, scores and limits are public in real time."],
-    ["Solvency first", "Invariants enforced by tests and fuzzing."],
-    ["Permissionless", "Anyone can run keepers and get paid for honest work."],
-  ];
-  return (
-    <Section eyebrow="Design principles" title="Five rules| the protocol does not bend.">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {items.map(([t, d], i) => (
-          <div key={t} className="card p-5">
-            <div className="font-mono text-xs text-ink">0{i + 1}</div>
-            <h3 className="mt-3 font-semibold">{t}</h3>
-            <p className="mt-1 text-sm text-ink-2">{d}</p>
-          </div>
-        ))}
-      </div>
-    </Section>
-  );
-}
-
-type Mk = "yes" | "no" | "part";
-const MARK: Record<Mk, { icon: typeof Check; cls: string; sr: string }> = {
-  yes: { icon: Check, cls: "text-ink", sr: "Yes" },
-  no: { icon: X, cls: "text-ink-3", sr: "No" },
-  part: { icon: Minus, cls: "text-ink-2", sr: "Partly" },
-};
-
-export function Comparison() {
-  const cols = ["Sees risk before it lands", "Adjusts limits automatically", "Settles independently of the protected feed", "User level protection", "Fully on-chain and public"];
-  const rows: [string, [Mk, string][]][] = [
-    ["Canary Markets", [["yes", "Canary odds lead the feed"], ["yes", "Smoothed, rate capped"], ["yes", "Reference price"], ["yes", "One tap hedges"], ["yes", "Programs and data"]]],
-    ["Typical perp DEX", [["no", "Static limits"], ["part", "Some scale margin with open interest"], ["no", "Uses the feed it trades on"], ["no", "None"], ["yes", "Usually"]]],
-    ["DeFi insurance protocols", [["no", "Priced per policy"], ["no", "Not connected to the exchange"], ["part", "Claims voted after the fact"], ["yes", "Cover policies"], ["part", "Claims often off-chain"]]],
-  ];
-  return (
-    <Section eyebrow="Comparison" title="How it compares.">
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[820px] text-sm">
-          <caption className="sr-only">Canary Markets compared with typical perp exchanges and DeFi insurance</caption>
-          <thead>
-            <tr className="border-b border-line">
-              <th scope="col" className="px-5 py-4 text-left font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-ink-3"><span className="sr-only">Approach</span></th>
-              {cols.map((c) => <th key={c} scope="col" className="px-4 py-4 text-left font-mono text-[11px] font-normal uppercase tracking-[0.06em] text-ink-3">{c}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(([name, cells], r) => (
-              <tr key={name} className={`border-b border-line last:border-0 ${r === 0 ? "bg-surface-3" : ""}`}>
-                <th scope="row" className="px-5 py-4 text-left font-semibold">{name}</th>
-                {cells.map(([m, note], i) => {
-                  const M = MARK[m];
-                  return (
-                    <td key={i} className="px-4 py-4 align-top">
-                      <span className={`inline-flex items-center gap-1.5 ${M.cls}`}><M.icon className="size-4" aria-hidden /><span className="sr-only">{M.sr}.</span></span>
-                      <span className="ml-1 text-ink-2">{note}</span>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Section>
-  );
-}
-
 export function Proof() {
   const { doc, source } = useChainLive();
   const m = useMarket("SOL-PERP");
@@ -340,66 +213,3 @@ export function Proof() {
     </Section>
   );
 }
-
-const FAQ = [
-  ["Can someone push canary odds up just to cut leverage?", "Odds are weighted by liquidity depth, limit changes are rate capped and moving odds without depth has little effect. Pushing odds up also means buying YES at rising prices from everyone who disagrees, so the attempt costs money and pays nothing unless the feed really breaks."],
-  ["Can a bad price liquidate me?", "No. A position is liquidated only if it is underwater at both the trading feed and the independent reference price. If the feed drifts 7% and your position is healthy at the reference, it stays open. Only genuinely unhealthy positions go through the liquidation waterfall."],
-  ["What if the reference price fails too?", "The reference is checked for staleness and confidence on every update. If it is unavailable, the risk engine moves to a conservative state, and canaries whose windows have data gaps settle void at 0.50 rather than on a guess."],
-  ["Why not just use a better oracle?", "Better oracles reduce failures. Canary Markets prices the failures that still happen and acts before they land."],
-  ["Who buys canary protection?", "Traders hedging positions, liquidity providers, the vault itself and the insurance fund."],
-  ["Why Solana?", "A risk surface that reprices continuously and limits that update every few seconds need fast, cheap transactions and parallel execution."],
-  ["Is this live with real funds?", "Not yet. It runs on Solana devnet."],
-];
-
-export function Faq() {
-  return (
-    <Section id="faq" eyebrow="FAQ" title="The hard questions| first.">
-      <Accordion type="single" collapsible className="card px-6">
-        {FAQ.map(([q, a]) => (
-          <AccordionItem key={q} value={q}>
-            <AccordionTrigger className="text-left text-base">{q}</AccordionTrigger>
-            <AccordionContent className="text-[15px] leading-relaxed text-ink-2">{a}</AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
-    </Section>
-  );
-}
-
-export function Reading() {
-  return (
-    <Section eyebrow="Reading" title="Sources.">
-      <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line">
-        {SOURCES.map((s) => (
-          <li key={s.id} id={`src-${s.id}`} className="scroll-mt-24">
-            <a href={s.url} target="_blank" rel="noreferrer" className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-surface-2">
-              <span className="text-[15px]">{s.title}</span>
-              <span className="inline-flex items-center gap-1 font-mono text-xs text-ink-3">{s.publisher} · {s.date} <ArrowUpRight className="size-3" aria-hidden /></span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-xs text-ink-3">Figures for the SK Hynix incident come from independent on-chain analysis reported by these outlets; the venue has not confirmed them.</p>
-    </Section>
-  );
-}
-
-export function ClosingCta() {
-  return (
-    <section className="relative overflow-hidden border-t border-line">
-      <div className="dot-matrix pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_10%,transparent_70%)]" aria-hidden />
-      <div className="relative mx-auto max-w-[1200px] px-5 py-32 text-center">
-        <p className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-bg px-3 py-1 text-xs text-ink-2">
-          <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-bg">Devnet</span> Try it with test tokens
-        </p>
-        <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Risk you can see.<br /><span className="text-ink-3">Protection you can buy.</span></h2>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
-          <Link href="/docs" className="pill-line h-12 px-6 text-[15px]">Read the docs</Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export { Footer } from "@/components/footer";

@@ -248,3 +248,10 @@
   .prose-canary a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; color: #444; }
   #article { padding: 0 !important; }
 }
+
+/* Scroll reveal (components/reveal.tsx). Hidden state applies only after
+   hydration to content below the fold, and never with reduced motion. */
+[data-reveal] .reveal-item { transition: opacity 0.5s var(--ease-snap), transform 0.5s var(--ease-snap); transition-delay: calc(var(--i, 0) * 70ms); }
+[data-reveal] .reveal-word { transition: opacity 1s var(--ease-snap), transform 1s var(--ease-snap); }
+[data-reveal="hidden"] .reveal-item { opacity: 0; transform: translateY(14px); transition: none; }
+[data-reveal="hidden"] .reveal-word { opacity: 0; transform: translateY(18%); transition: none; }

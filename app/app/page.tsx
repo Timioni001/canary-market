@@ -1,7 +1,9 @@
 import { Hero, LandingNav } from "@/components/landing/hero";
-import { BuiltWith, MarketsTable, Problem } from "@/components/landing/sections-a";
-import { HowItWorks, ProtectCalc, ReplaySection, SurfaceExplorer } from "@/components/landing/sections-b";
-import { Architecture, ClosingCta, Comparison, Faq, Footer, Principles, Products, Proof, Reading } from "@/components/landing/sections-c";
+import { MarketsTable } from "@/components/landing/sections-a";
+import { ProtectCalc, ReplaySection, SurfaceExplorer } from "@/components/landing/sections-b";
+import { Products, Proof } from "@/components/landing/sections-c";
+import { Footer } from "@/components/footer";
+import { Architecture, BuiltWith, ClosingCta, Comparison, Faq, HowItWorks, Principles, Problem, Reading } from "@/components/landing/static";
 
 export default function Landing() {
   return (

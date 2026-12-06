@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { animate, useReducedMotion } from "motion/react";
 import { ArrowRight, Gauge, Scale, ShieldCheck } from "lucide-react";
 import { useMarket } from "@/lib/live";
 import { useChainLive, fp } from "@/lib/indexer";
@@ -49,19 +48,26 @@ export function LandingNav() {
 export function Num({ value, format }: { value: number; format: (v: number) => string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const last = useRef(value);
-  const reduce = useReducedMotion();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (reduce) {
+    const from = last.current;
+    last.current = value;
+    if (from === value || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.textContent = format(value);
-      last.current = value;
       return;
     }
-    const c = animate(last.current, value, { duration: 0.6, ease: [0.2, 0.8, 0.2, 1], onUpdate: (v) => (el.textContent = format(v)) });
-    last.current = value;
-    return () => c.stop();
-  }, [value, format, reduce]);
+    // 600 ms ease-out cubic, close to the site's cubic-bezier(0.2, 0.8, 0.2, 1).
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / 600);
+      el.textContent = format(from + (value - from) * (1 - (1 - k) ** 3));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, format]);
   return <span ref={ref} className="num">{format(value)}</span>;
 }
 

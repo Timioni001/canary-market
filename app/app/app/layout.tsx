@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/shell";
+import { ThemedToaster } from "@/components/toaster";
 import { WalletProviders } from "@/components/wallet";
 import { AccountProvider } from "@/lib/account";
 
@@ -10,6 +11,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <WalletProviders>
       <AccountProvider>
         <Shell>{children}</Shell>
+        <ThemedToaster />
       </AccountProvider>
     </WalletProviders>
   );

@@ -1,129 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Bird, Radar, SlidersHorizontal } from "lucide-react";
 import { useMarket } from "@/lib/live";
 import { loadReplay, HORIZONS, THRESHOLDS, horizonLabel, thresholdLabel, type Replay } from "@/lib/replay";
 import { optimizeHedge, perpLossCurve, money, pct } from "@/lib/math";
-import { STATE_FILL, STATE_ICON, StateBadge, heat } from "@/components/ui";
+import { StateBadge, heat } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
 import { Switch } from "@/components/ui-kit/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui-kit/tabs";
-import { Section } from "./sections-a";
-
-// From canary_math::controller::ControllerParams::default_perp.
-export const LADDER = [
-  { name: "Normal", score: "below 25", effect: "Up to 20x leverage. Full position and open interest limits." },
-  { name: "Elevated", score: "25 to 50", effect: "Leverage steps down toward 8x. Limits shrink to 60%. Margin rises up to 1.25x." },
-  { name: "Critical", score: "50 to 80", effect: "Leverage steps down toward 3x. Limits shrink to 30%. Liquidations need extra confirmation." },
-  { name: "Halted", score: "above 80", effect: "Reduce only. You can close or shrink positions but not open new risk." },
-];
-
-/** Step 1 visual: a fanned stack of canary cards, darkest on top. */
-function CanaryStack() {
-  const cards = [
-    { q: "> 10% in 4h", p: "4%", bg: "bg-surface-3 text-ink", rot: "-rotate-3", x: "translate-x-3" },
-    { q: "> 5% in 1h", p: "26%", bg: "bg-line-2 text-ink", rot: "rotate-2", x: "-translate-x-2" },
-    { q: "> 2% in 1h", p: "37%", bg: "bg-ink-3 text-bg", rot: "-rotate-1", x: "translate-x-1" },
-    { q: "> 2% in 15m", p: "6%", bg: "bg-ink text-bg", rot: "rotate-2", x: "-translate-x-1" },
-  ];
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center px-8">
-      {cards.map((c, k) => (
-        <div key={c.q} className={`-mt-6 first:mt-0 w-full max-w-[260px] rounded-2xl px-4 py-3 shadow-[0_6px_20px_rgb(0_0_0/0.12)] ${c.bg} ${c.rot} ${c.x}`} style={{ zIndex: k }}>
-          <div className="flex items-baseline justify-between">
-            <span className="font-display text-lg font-semibold">{c.p}</span>
-            <span className="font-mono text-[10px] uppercase tracking-wider opacity-80">YES</span>
-          </div>
-          <div className="font-mono text-[11px] opacity-80">{c.q}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Step 2 visual: surface cells feeding one score. */
-function ScoreVisual() {
-  const cells = [0.06, 0.37, 0.65, 0.01, 0.03, 0.26, 0.01, 0.02, 0.04];
-  return (
-    <div className="absolute inset-0 flex items-center justify-center gap-6 px-6">
-      <div className="grid grid-cols-3 gap-1.5">
-        {cells.map((p, k) => <div key={k} className="size-9 rounded-lg border border-line" style={{ background: heat(p) }} />)}
-      </div>
-      <svg width="40" height="12" viewBox="0 0 40 12" className="text-ink-3"><path d="M0 6h34m-5-5 6 5-6 5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
-      <div className="grid size-24 place-items-center rounded-full border-[6px] border-ink bg-bg text-center">
-        <div><div className="font-display text-2xl font-semibold leading-none">31</div><div className="mt-1 font-mono text-[9px] uppercase tracking-wider text-ink-3">score</div></div>
-      </div>
-    </div>
-  );
-}
-
-/** Step 3 visual: max leverage stepping down through the states. */
-function LeverageSteps() {
-  const bars = [20, 18, 15, 12, 8, 6, 3, 2];
-  return (
-    <div className="absolute inset-x-6 bottom-6 top-8 flex items-end gap-2">
-      {bars.map((v, k) => (
-        <div key={k} className="flex flex-1 flex-col items-center gap-1.5">
-          <span className="font-mono text-[10px] text-ink-3">{v}x</span>
-          <div className={`w-full rounded-md ${k < 2 ? "bg-line-2" : k < 5 ? "bg-ink-3" : "bg-ink"}`} style={{ height: `${v * 6}px` }} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function HowItWorks() {
-  const steps = [
-    { icon: Bird, title: "Canaries price feed risk.", body: "Each perp market has a grid of canaries. Each asks whether the price feed will drift beyond a threshold within a time window, for example 5% within one hour." },
-    { icon: Radar, title: "The risk engine reads the surface.", body: "Canary odds across all thresholds and windows form a live risk surface. The engine turns it into one feed risk score, weighted by liquidity depth so thin markets carry little weight." },
-    { icon: SlidersHorizontal, title: "Limits adjust automatically.", body: "As the score rises, max leverage and position limits tighten through four states. Changes are smoothed and rate capped so traders are never whipsawed." },
-  ];
-  return (
-    <Section id="how" eyebrow="How it works" title="Let the market price the risk.| Let the exchange act on it.">
-      <ol className="grid gap-5 md:grid-cols-3">
-        {steps.map((s, i) => (
-          <li key={s.title} className="card overflow-hidden">
-            <div className="relative h-52 overflow-hidden border-b border-line bg-surface-2" aria-hidden>
-              {i === 0 ? <CanaryStack /> : i === 1 ? <ScoreVisual /> : <LeverageSteps />}
-            </div>
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <s.icon className="size-5 text-ink" aria-hidden strokeWidth={1.7} />
-                <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
-              </div>
-              <h3 className="mt-4 font-display text-xl font-semibold">{s.title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{s.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-8 grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line md:grid-cols-4" role="list" aria-label="Risk states">
-        {LADDER.map((l, i) => {
-          const Icon = STATE_ICON[i];
-          return (
-            <div key={l.name} role="listitem" className="bg-surface p-5">
-              <div className={`mb-4 h-1 rounded-full ${STATE_FILL[i]}`} aria-hidden />
-              <div className="flex items-center gap-2 font-semibold"><Icon className="size-4" aria-hidden />{l.name}</div>
-              <div className="mt-1 font-mono text-[11px] text-ink-3">risk score {l.score}</div>
-              <p className="mt-3 text-sm leading-relaxed text-ink-2">{l.effect}</p>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-8 grid gap-4 md:grid-cols-2">
-        <div className="card p-6">
-          <h3 className="font-display text-lg font-semibold">No liquidation on a bad price</h3>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">A position is liquidated only if it is underwater at both the trading feed and the independent reference price. If the trading feed drifts 7%, positions that are healthy at the reference are not liquidated. Only genuinely unhealthy positions go through the liquidation waterfall.</p>
-        </div>
-        <div className="card p-6">
-          <h3 className="font-display text-lg font-semibold">Reference failover</h3>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">When the trading feed moves too far from the independent reference, the exchange prices margin, orders and liquidations from the reference until the two agree again.</p>
-        </div>
-      </div>
-    </Section>
-  );
-}
+import { Section } from "./section";
 
 export function SurfaceExplorer() {
   const m = useMarket("SOL-PERP");
