@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useAccount } from "@/lib/account";
+import { INDEXER_URL } from "@/lib/indexer";
 import { useWallet } from "@/components/wallet";
 import { useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
@@ -12,10 +15,23 @@ import { money, optimizeHedge, perpLossCurve, pct } from "@/lib/math";
 const DRIFTS = [0, 200, 500, 750, 1000, 2000];
 
 export default function Protect() {
-  const m = useMarket("SOL-PERP");
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ProtectInner />
+    </Suspense>
+  );
+}
+
+function ProtectInner() {
+  const q = useSearchParams();
+  const { account, protect } = useAccount();
+  // Start from the user's latest position in this market, if any.
+  const symbol = q.get("m") ?? account.positions[0]?.market ?? "SOL-PERP";
+  const held = account.positions.find((p) => p.market === symbol);
+  const m = useMarket(symbol);
   const { connected } = useWallet();
-  const [equity, setEquity] = useState(20_000);
-  const [lev, setLev] = useState(10);
+  const [equity, setEquity] = useState(() => (held ? Math.max(1000, Math.round(held.margin / 1000) * 1000) : 20_000));
+  const [lev, setLev] = useState(() => (held ? Math.max(1, Math.round(held.lev)) : 10));
   const [cover, setCover] = useState(0.8);
   const [horizon, setHorizon] = useState(1); // index into HORIZONS: 1h default
   const [done, setDone] = useState(false);
@@ -36,7 +52,7 @@ export default function Protect() {
   return (
     <>
       <PageHead tag="Protect" title="One tap against a broken feed.">
-        Tell us your position. The optimizer prices your loss if the SOL-PERP feed breaks, then finds the cheapest canary basket that covers your chosen share of it.
+        {held ? <>Using your {money(held.size)} {symbol} {held.side}. </> : <>Tell us your position. </>}The optimizer prices your loss if the {symbol} feed breaks, then finds the cheapest canary basket that covers your chosen share of it.
       </PageHead>
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <Card title="Your position">
@@ -101,8 +117,18 @@ export default function Protect() {
               The basket is a staircase: each canary pays in every drift above its threshold, so the optimizer buys each step of your loss at the cheapest threshold that still covers it. The program re-checks every coverage constraint and executes atomically with a max-cost bound.
             </p>
             <div className="mt-5">
-              {connected ? (
-                <ConfirmButton label={done ? "Protect again" : `Protect for ${money(p.cost, 0)}`} disabled={p.cost <= 0} payout={payout} onPreview={() => setDone(true)} />
+              {connected || !INDEXER_URL ? (
+                <ConfirmButton
+                  label={done ? "Protect again" : `Protect for ${money(p.cost, 0)}`}
+                  disabled={p.cost <= 0}
+                  payout={payout}
+                  onPreview={() => {
+                    const r = protect({ market: symbol, cost: p.cost, maxPayout: maxPay, cover, window: ["15 minutes", "1 hour", "4 hours"][horizon] });
+                    if (r.ok) setDone(true);
+                    return r;
+                  }}
+                  done={{ title: "Protected", description: `Pays up to ${money(maxPay, 0)} if the ${symbol} feed breaks. Simulation: nothing was sent on-chain.`, next: { label: "View portfolio", href: "/app/portfolio" } }}
+                />
               ) : (
                 <>
                   <div className="rounded-xl border border-line bg-surface-2 p-3 text-sm leading-relaxed">{payout}</div>

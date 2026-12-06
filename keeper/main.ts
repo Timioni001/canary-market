@@ -51,7 +51,8 @@ async function main() {
     }
     if (req.url === "/health") {
       const stale = Date.now() - lastLoop > LOOP_MS * 10;
-      res.writeHead(stale ? 503 : 200, { "content-type": "application/json" });
+      // Public, read-only: the app's Status page reads it from the browser.
+      res.writeHead(stale ? 503 : 200, { "content-type": "application/json", "access-control-allow-origin": "*" });
       res.end(JSON.stringify({ ok: !stale, wallet: me.toBase58(), lastLoop, queue: sched.depth, kinds: Object.fromEntries(sched.metrics) }));
       return;
     }

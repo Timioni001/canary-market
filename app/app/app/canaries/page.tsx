@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useAccount } from "@/lib/account";
+import { INDEXER_URL } from "@/lib/indexer";
 import { useWallet } from "@/components/wallet";
 import { useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
@@ -13,6 +15,7 @@ import { afterBuy, invCdf, money, pct, poolAt, priceOf, quoteBuy, sharesFor, typ
 export default function Canaries() {
   const m = useMarket("SOL-PERP");
   const { connected } = useWallet();
+  const { buyCanary } = useAccount();
   const [pick, setPick] = useState(4);
   const [side, setSide] = useState<Side>("yes");
   const [amount, setAmount] = useState("250");
@@ -73,7 +76,7 @@ export default function Canaries() {
           </details>
         </div>
         <div className="space-y-4">
-          <Card title="Buy" right={<Chip tone={side === "yes" ? "warn" : "info"}>{side}</Chip>}>
+          <Card title="Buy" right={<Chip tone="info">{side}</Chip>}>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Outcome">
               {(["yes", "no"] as const).map((s) => (
                 <button key={s} role="radio" aria-checked={side === s} onClick={() => setSide(s)} className={`h-14 rounded-xl px-4 text-left transition-colors ${side === s ? "bg-surface-3 ring-1 ring-ink" : "bg-surface-2 hover:bg-surface-3"}`}>
@@ -84,7 +87,7 @@ export default function Canaries() {
             </div>
             <label className="mt-4 block">
               <span className="tag-plain">Spend (USDC)</span>
-              <input className="field mt-1.5" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
+              <input className="field mt-1.5" name="spend" autoComplete="off" inputMode="decimal" placeholder="250…" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
             </label>
             <dl className="mt-4 space-y-1.5 border-t border-line pt-4 font-mono text-xs">
               <div className="flex justify-between"><dt className="text-ink-3">Shares</dt><dd>{shares.toFixed(2)}</dd></div>
@@ -92,14 +95,20 @@ export default function Canaries() {
               <div className="flex justify-between"><dt className="text-ink-3">Price after</dt><dd>{(priceOf(after, side) * 100).toFixed(2)}¢</dd></div>
             </dl>
             <div className="mt-4">
-              {connected
-                ? <ConfirmButton label={`Buy ${side.toUpperCase()}`} payout={payoutLine} disabled={coll <= 0} />
+              {connected || !INDEXER_URL
+                ? <ConfirmButton
+                    label={`Buy ${side.toUpperCase()}`}
+                    payout={payoutLine}
+                    disabled={coll <= 0}
+                    onPreview={() => buyCanary({ market: m.symbol, question: `${m.symbol} drifts ${thresholdLabel(th)} within ${horizonLabel(h)}`, side, shares, cost: coll })}
+                    done={{ title: `Bought ${shares.toFixed(0)} ${side.toUpperCase()}`, description: `Pays ${money(shares)} if it resolves ${side.toUpperCase()}. Simulation: nothing was sent on-chain.` }}
+                  />
                 : <><div className="rounded-xl border border-line bg-surface-2 p-3 text-sm">{payoutLine}</div><p className="mt-3 text-center text-sm text-ink-3">Connect a wallet (top right) to trade.</p></>}
             </div>
           </Card>
           <div className="grid grid-cols-2 gap-4">
             <Card><Stat label="Depth" value={money(depth)} sub="cost to move 5 points" /></Card>
-            <Card><Stat label="Score weight" value={depth < 2000 ? "Low" : "Full"} sub={depth < 2000 ? "thin canaries count less" : "deep enough to count"} tone={depth < 2000 ? "warn" : "ok"} /></Card>
+            <Card><Stat label="Score weight" value={depth < 2000 ? "Low" : "Full"} sub={depth < 2000 ? "thin canaries count less" : "deep enough to count"}  /></Card>
           </div>
         </div>
       </div>
