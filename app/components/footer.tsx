@@ -7,6 +7,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Reveal } from "@/components/reveal";
+import { SourceChip } from "@/components/source-chip";
 import { Mark } from "@/components/shell-mark";
 import { REPO } from "@/lib/site";
 
@@ -54,13 +55,7 @@ export function Footer() {
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">Perpetuals that price the risk of their own price feed failing.</p>
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-ink-2">
-                <span className="relative flex size-2" aria-hidden>
-                  <span className="absolute inline-flex size-full rounded-full bg-ink opacity-60 motion-safe:animate-ping" />
-                  <span className="relative inline-flex size-2 rounded-full bg-ink" />
-                </span>
-                Live on Solana devnet
-              </span>
+              <SourceChip />
               <span className="rounded-full border border-line px-3 py-1.5 text-xs text-ink-2">Built on Solana</span>
             </div>
           </div>
