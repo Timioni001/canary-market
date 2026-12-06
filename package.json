@@ -1,0 +1,30 @@
+{
+  "name": "canary-markets-offchain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Canary Markets keeper network, agent traders, indexer/API and devnet demo",
+  "scripts": {
+    "test": "node --test --experimental-strip-types client/*.test.ts keeper/*.test.ts indexer/*.test.ts tests/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "keeper": "node --experimental-strip-types keeper/main.ts",
+    "agents": "node --experimental-strip-types keeper/agents/main.ts",
+    "indexer": "node --experimental-strip-types indexer/main.ts",
+    "demo": "node --experimental-strip-types scripts/demo.ts"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.2.2",
+    "@pythnetwork/pyth-solana-receiver": "^0.17.0",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.98.4",
+    "@switchboard-xyz/on-demand": "^3.10.6",
+    "pg": "^8.23.1",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.7.2"
+  }
+}
