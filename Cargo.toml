@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/canary-math", "sim"]
+members = ["crates/canary-math", "sim", "programs/oracle_aggregator"]
 
 [workspace.package]
 edition = "2021"
