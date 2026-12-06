@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* ------------------------------------------------------------------
    Canary Markets design tokens
@@ -20,8 +21,8 @@
   --color-ink-3: #71717a;
   --color-ok: #34d399;
   --color-ok-bg: rgb(52 211 153 / 0.12);
-  --color-warn: #f5b82e;
-  --color-warn-bg: rgb(245 184 46 / 0.12);
+  --color-warn: #fb923c;
+  --color-warn-bg: rgb(251 146 60 / 0.13);
   --color-err: #f87171;
   --color-err-bg: rgb(248 113 113 / 0.12);
   --color-halt: #ef4444;
@@ -29,6 +30,29 @@
   --color-info-bg: rgb(138 164 255 / 0.13);
   --color-test: #a78bfa;
   --color-test-bg: rgb(167 139 250 / 0.14);
+
+  /* shadcn/ui token names, mapped onto the palette above. */
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-surface-2);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-canary);
+  --color-primary-foreground: #1a1400;
+  --color-secondary: var(--color-surface-3);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-surface-2);
+  --color-muted-foreground: var(--color-ink-2);
+  --color-accent: var(--color-surface-3);
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: var(--color-err);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line-2);
+  --color-ring: var(--color-info);
+  /* The one brand accent: canary yellow. Distinct from the amber "Elevated" state. */
+  --color-canary: #ffe14d;
+  --color-canary-bg: rgb(255 225 77 / 0.1);
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
@@ -51,6 +75,7 @@
 }
 
 @layer base {
+  *, ::before, ::after { border-color: var(--color-line); }
   html { color-scheme: dark; -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-bg text-ink font-sans antialiased;
@@ -73,6 +98,7 @@
   .tag-plain { @apply font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3; }
   .pill { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors; }
   .pill-ink { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors bg-ink text-bg hover:bg-white disabled:bg-surface-3 disabled:text-ink-3; }
+  .pill-canary { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors bg-canary text-[#16130a] hover:bg-[#fff0a0]; }
   .pill-line { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors border border-line-2 text-ink hover:border-ink; }
   .seg { @apply inline-flex rounded-full border border-line bg-surface-2 p-1; }
   .seg > button { @apply rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors; }

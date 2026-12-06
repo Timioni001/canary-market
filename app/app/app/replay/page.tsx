@@ -47,7 +47,7 @@ export default function ReplayLab() {
     return {
       price: [
         { id: "ref", points: on.map((s) => ({ t: s.t, v: s.reference })), color: "#71717a", width: 1 as const },
-        { id: "trd", points: on.map((s) => ({ t: s.t, v: s.trading })), color: "#f5b82e", width: 2 as const },
+        { id: "trd", points: on.map((s) => ({ t: s.t, v: s.trading })), color: "#fb923c", width: 2 as const },
       ],
       vault: [
         { id: "off", points: off.map((s) => ({ t: s.t, v: s.vault_equity })), color: "#f87171", width: 2 as const },
