@@ -21,8 +21,9 @@
  *   3. Informed agents buy YES across the shortest horizon.
  *   4. Wait for the keeper's risk updates: state, max leverage, vault
  *      auto-protection.
- *   5. The demo feed drifts from the reference. Report liquidations and
- *      the insurance fund.
+ *   5. The trading feed drifts 7% from the reference. Positions that are
+ *      healthy at the reference price are not liquidated; only genuinely
+ *      unhealthy positions go through the liquidation waterfall.
  *   6. Wait for the canaries to settle, then redeem Trader A's YES and
  *      collect the vault's protection.
  *   7. Point to the Replay Lab for the same incident with Canary off.
@@ -34,7 +35,7 @@ import { connect, loadKeypair, type Programs } from "../client/programs.ts";
 import { Trader, fpToNum } from "../client/trade.ts";
 import { PROGRAM_IDS as P } from "../client/ids.ts";
 import { decodeFeed, decodeBook } from "../client/decode.ts";
-import { poolPriceYes, sharesForBudget } from "../client/amm.ts";
+import { ammFor } from "../client/amm.ts";
 import { loadWorld, slotViews, type World } from "../keeper/chain.ts";
 import { loadConfig } from "./setup.ts";
 import { setDemoPriceIx } from "./lib/demo-feed.ts";
@@ -104,7 +105,7 @@ async function main() {
     const out: { pool: any; threshold: number; horizon: number; price: number }[] = [];
     for (let i = 0; i < r.nThresholds; i++) for (let j = 0; j < r.nHorizons; j++) {
       const pool = w.pools.find((x) => x.publicKey.equals(r.pools[i][j]));
-      if (pool) out.push({ pool, threshold: r.thresholdsBps[i], horizon: r.horizonsSecs[j], price: poolPriceYes(BigInt(pool.account.u.toString())) });
+      if (pool) out.push({ pool, threshold: r.thresholdsBps[i], horizon: r.horizonsSecs[j], price: ammFor(pool.account).priceYes(pool.account) });
     }
     return out;
   };
@@ -157,9 +158,9 @@ async function main() {
     for (const c of legs) {
       for (let k = 0; k < 3; k++) {
         const fresh = (await loadWorld(p)).pools.find((x) => x.publicKey.equals(c.pool.publicKey))!;
-        const px = poolPriceYes(BigInt(fresh.account.u.toString()));
+        const px = ammFor(fresh.account).priceYes(fresh.account);
         try {
-          const sig = await t.send(await t.buyCanary(fresh, 0, sharesForBudget(units(600), px), units(660)));
+          const sig = await t.send(await t.buyCanary(fresh, 0, ammFor(fresh.account).sharesForBudget(units(600), px), units(660)));
           log("informed buys YES", { cell: `${c.threshold / 100}%/${c.horizon / 60}m`, priceBefore: +px.toFixed(3), tx: tx(sig) });
         } catch (e) {
           log("informed buy rejected", { cell: `${c.threshold / 100}%/${c.horizon / 60}m`, reason: String(e).slice(0, 160) });
@@ -200,7 +201,7 @@ async function main() {
     const price = (reference * BigInt(10_000 - bps)) / 10_000n;
     try {
       const sig = await admin.send([setDemoPriceIx(feedKey, admin.me, true, price)]);
-      log("demo feed drifts below the reference", { driftBps: bps, tx: tx(sig) });
+      log("the trading feed drifts below the reference", { driftBps: bps, tx: tx(sig) });
       await sleep(15_000);
     } catch (e) {
       demoFeed = false;
@@ -217,7 +218,7 @@ async function main() {
       accountsWithPendingLiquidationChecks: liqAfter - liqBefore,
       traderABase: (() => { const m = w.margins.find((x) => x.publicKey.equals(a.margin)); const s = m && slotViews(m.account).find((y) => y.market === market().account.index); return s ? Number(s.base) / 1e12 : 0; })(), insuranceChange: +(insuranceAfter - insuranceBefore).toFixed(2),
       adlDeficit: w.exchangeAccount ? fpToNum(w.exchangeAccount.adlDeficit) : 0,
-      note: "liquidation needs the account to be unhealthy at both the feed and the reference, so a drift on the feed alone does not liquidate traders who are healthy at the reference",
+      note: "positions healthy at the reference price are not liquidated; only genuinely unhealthy positions go through the liquidation waterfall (book, liquidator takeover, insurance, ADL)",
     });
     const sig = await admin.send([setDemoPriceIx(feedKey, admin.me, false, 0n)]);
     log("demo feed restored", { tx: tx(sig) });

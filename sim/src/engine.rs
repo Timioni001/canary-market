@@ -782,11 +782,11 @@ impl Sim {
             if self.traders[i].liq_pending <= confirm {
                 continue;
             }
-            // Dual-price check: while the market is Critical or Halted, or the
-            // live feed deviation is above the alert level, an account must be
-            // underwater on the independent reference as well.
+            // Dual-price check (Canary on): an account must also be underwater
+            // on the independent reference, so a position healthy at the
+            // reference is never liquidated by the trading feed alone.
             let h_ref = self.health_at(&self.traders[i], self.reference);
-            if self.diverging() && !h_ref.is_liquidatable() {
+            if self.cfg.canary_on && !h_ref.is_liquidatable() {
                 continue;
             }
             let false_liq = !h_ref.is_liquidatable();
@@ -1005,5 +1005,13 @@ mod tests {
         let off = quick(Incident::BadPrint, false);
         assert!(off.summary.false_liquidations > 0);
         assert!(on.summary.false_liquidations < off.summary.false_liquidations);
+    }
+
+    #[test]
+    fn no_false_liquidations_with_canary_on() {
+        for inc in [Incident::BadPrint, Incident::FlashCrash, Incident::ThinPump, Incident::DemoDrift] {
+            let on = quick(inc, true);
+            assert_eq!(on.summary.false_liquidations, 0, "{inc:?}");
+        }
     }
 }

@@ -66,7 +66,7 @@ export function MarketsTable() {
             {rows.map((r) => (
               <tr key={r.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">
                 <th scope="row" className="px-5 py-4 text-left font-display font-semibold">
-                  <Link href={`/app/trade?m=${r.symbol}`} className="hover:text-canary">{r.symbol}</Link>
+                  <Link href={`/app/trade?m=${r.symbol}`} className="hover:text-ink">{r.symbol}</Link>
                 </th>
                 <td className="px-5 py-4 text-right font-mono">${price(r.mark)}</td>
                 <td className="px-5 py-4 text-right font-mono">{(r.risk1h * 100).toFixed(1)}% chance</td>

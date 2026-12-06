@@ -407,7 +407,7 @@ fn math_err(_: MathError) -> Error {
 }
 
 fn canary_logic_price(pool: &Pool, now: i64) -> Result<Fp> {
-    let mut b = pool.load_book();
+    let mut b = canary::backend::load(pool)?;
     b.decay_to(now).map_err(math_err)?;
     b.price_yes().map_err(math_err)
 }
@@ -415,7 +415,7 @@ fn canary_logic_price(pool: &Pool, now: i64) -> Result<Fp> {
 /// Value of `amount` YES tokens: payout if settled, else price (rounded down).
 fn holding_value(pool: &Pool, amount: u64, now: i64) -> Result<Fp> {
     if pool.status == canary::STATUS_SETTLED {
-        let paid = canary::book::Book::payout(pool.outcome()?, Side::Yes, amount).map_err(math_err)?;
+        let paid = canary::book::payout(pool.outcome()?, Side::Yes, amount).map_err(math_err)?;
         return units(paid);
     }
     let p = canary_logic_price(pool, now.min(pool.window_end))?;

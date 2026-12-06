@@ -137,19 +137,22 @@ pub fn initial_ok(collateral: Fp, slots: &[Slot], views: &[MarketView]) -> MResu
     Ok(h.equity >= initial)
 }
 
-/// Liquidatable at the mark; while any held market is diverging, the
-/// account must also be liquidatable when valued at the trading price and at
-/// the reference (dual-price check), so neither feed alone can trigger it.
+/// Liquidatable at the mark and, always, at the independent reference: a
+/// position that is healthy at the reference is never liquidated, whatever
+/// the trading feed prints. While any held market is diverging the account
+/// must also be liquidatable at the trading price (dual-price check).
 pub fn is_liquidatable(collateral: Fp, slots: &[Slot], views: &[MarketView]) -> MResult<bool> {
     if !health(collateral, slots, views, PriceKind::Mark)?.is_liquidatable() {
+        return Ok(false);
+    }
+    if !health(collateral, slots, views, PriceKind::Reference)?.is_liquidatable() {
         return Ok(false);
     }
     let diverging = slots.iter().filter(|s| s.active).any(|s| view(views, s.market).map(|v| v.px.diverging()).unwrap_or(true));
     if !diverging {
         return Ok(true);
     }
-    Ok(health(collateral, slots, views, PriceKind::Trading)?.is_liquidatable()
-        && health(collateral, slots, views, PriceKind::Reference)?.is_liquidatable())
+    health(collateral, slots, views, PriceKind::Trading).map(|h| h.is_liquidatable())
 }
 
 /// Required confirmations: the strictest over the account's markets.
@@ -325,6 +328,22 @@ mod tests {
         assert!(!is_liquidatable(c, &slots, &[view_at(0, pumped)]).unwrap());
         // A real move (both feeds agree) does liquidate.
         assert!(is_liquidatable(c, &slots, &[view_at(0, px(106.0, 106.0, RiskState::Normal))]).unwrap());
+    }
+
+    #[test]
+    fn small_drift_below_alert_cannot_liquidate_when_healthy_at_reference() {
+        // 1.5% drift: below the divergence alert, so the mark follows the
+        // trading feed. Pick collateral so the short is underwater at the
+        // trading price but healthy at the reference.
+        let p = px(101.5, 100.0, RiskState::Normal);
+        assert!(!p.diverging());
+        let slots = [slot(0, -150.0, 100.0)];
+        let v = [view_at(0, p)];
+        let c = (1..2_000)
+            .map(Fp::from_int)
+            .find(|c| health(*c, &slots, &v, PriceKind::Trading).unwrap().is_liquidatable() && !health(*c, &slots, &v, PriceKind::Reference).unwrap().is_liquidatable())
+            .expect("a collateral level that separates the two prices");
+        assert!(!is_liquidatable(c, &slots, &v).unwrap(), "healthy at the reference: never liquidated");
     }
 
     #[test]

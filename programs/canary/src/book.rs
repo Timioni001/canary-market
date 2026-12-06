@@ -17,7 +17,7 @@
 //! exactly and the vault is always solvent.
 
 use canary_math::amm::pmamm::PmAmm;
-use canary_math::amm::{buy_checked, sell_checked, OutcomeAmm, Side};
+use canary_math::amm::{buy_checked, sell_checked, PoolCurve, Side};
 use canary_math::{Fp, MResult, MathError};
 
 /// Collateral and outcome tokens share this many decimals (devnet USDC: 6).
@@ -31,9 +31,11 @@ pub enum Outcome {
     Void,
 }
 
+/// Pool accounting over any [`PoolCurve`]. The default curve is the native
+/// pm-AMM; see `crate::backend` for how a pool selects its curve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Book {
-    pub amm: PmAmm,
+pub struct Book<A: PoolCurve = PmAmm> {
+    pub amm: A,
     pub sets: Fp,
     pub lp_yes: Fp,
     pub lp_no: Fp,
@@ -50,14 +52,22 @@ pub fn units_fp(units: u64) -> MResult<Fp> {
     Fp::from_units(units, DECIMALS)
 }
 
-impl Book {
-    /// Seed a pool. Returns the book and the collateral (base units) the LP
-    /// must deposit.
+impl Book<PmAmm> {
+    /// Seed a native pm-AMM pool. Returns the book and the collateral (base
+    /// units) the LP must deposit.
     pub fn open(l0: Fp, price: Fp, t_start: i64, t_end: i64) -> MResult<(Book, u64)> {
         let (amm, deposit) = PmAmm::new(l0, price, t_start, t_end)?;
+        Book::seed(amm, deposit)
+    }
+}
+
+impl<A: PoolCurve + Copy> Book<A> {
+    /// Wrap a freshly created curve whose reserves need `deposit` collateral.
+    pub fn seed(amm: A, deposit: Fp) -> MResult<(Book<A>, u64)> {
         let units = deposit.to_units_up(DECIMALS)?;
         let sets = units_fp(units)?;
-        let book = Book { amm, sets, lp_yes: sets.sub(amm.x)?, lp_no: sets.sub(amm.y)? };
+        let (x, y) = amm.reserves();
+        let book = Book { amm, sets, lp_yes: sets.sub(x)?, lp_no: sets.sub(y)? };
         Ok((book, units))
     }
 
@@ -123,21 +133,12 @@ impl Book {
         self.amm.depth()
     }
 
-    /// Collateral (base units) paid to a holder of `amount` tokens of `side`.
-    pub fn payout(outcome: Outcome, side: Side, amount: u64) -> MResult<u64> {
-        Ok(match (outcome, side) {
-            (Outcome::Yes, Side::Yes) | (Outcome::No, Side::No) => amount,
-            (Outcome::Yes, Side::No) | (Outcome::No, Side::Yes) => 0,
-            (Outcome::Void, _) => amount / 2,
-            (Outcome::Open, _) => return Err(MathError::InvalidInput),
-        })
-    }
-
     /// Collateral (base units) owed to the LP after settlement: its claims
     /// plus the pool's remaining reserves, valued at the outcome, rounded down.
     pub fn lp_payout(&self, outcome: Outcome) -> MResult<u64> {
-        let yes = self.amm.x.add(self.lp_yes)?;
-        let no = self.amm.y.add(self.lp_no)?;
+        let (x, y) = self.amm.reserves();
+        let yes = x.add(self.lp_yes)?;
+        let no = y.add(self.lp_no)?;
         let v = match outcome {
             Outcome::Yes => yes,
             Outcome::No => no,
@@ -151,13 +152,25 @@ impl Book {
     pub fn check(&self, trader_yes: u64, trader_no: u64) -> MResult<()> {
         let ty = units_fp(trader_yes)?;
         let tn = units_fp(trader_no)?;
-        let a = self.amm.x.add(self.lp_yes)?.add(ty)?;
-        let b = self.amm.y.add(self.lp_no)?.add(tn)?;
+        let (x, y) = self.amm.reserves();
+        let a = x.add(self.lp_yes)?.add(ty)?;
+        let b = y.add(self.lp_no)?.add(tn)?;
         if a != self.sets || b != self.sets || self.lp_yes.is_neg() || self.lp_no.is_neg() {
             return Err(MathError::Insolvent);
         }
         Ok(())
     }
+}
+
+/// Collateral (base units) paid to a holder of `amount` tokens of `side`.
+/// Independent of the curve.
+pub fn payout(outcome: Outcome, side: Side, amount: u64) -> MResult<u64> {
+    Ok(match (outcome, side) {
+        (Outcome::Yes, Side::Yes) | (Outcome::No, Side::No) => amount,
+        (Outcome::Yes, Side::No) | (Outcome::No, Side::Yes) => 0,
+        (Outcome::Void, _) => amount / 2,
+        (Outcome::Open, _) => return Err(MathError::InvalidInput),
+    })
 }
 
 /// Settlement rule. The question is "does the trading feed deviate from the
@@ -226,8 +239,8 @@ mod tests {
             assert!(b.amm.is_solvent().unwrap());
         }
         for outcome in [Outcome::Yes, Outcome::No, Outcome::Void] {
-            let owed = Book::payout(outcome, Side::Yes, ty).unwrap()
-                + Book::payout(outcome, Side::No, tn).unwrap()
+            let owed = payout(outcome, Side::Yes, ty).unwrap()
+                + payout(outcome, Side::No, tn).unwrap()
                 + b.lp_payout(outcome).unwrap();
             assert!(owed <= vault, "{outcome:?}: owed {owed} > vault {vault}");
             assert!(vault - owed <= 3, "dust only");

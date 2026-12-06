@@ -39,7 +39,7 @@ export function ConfirmButton({ label, payout, disabled, onConfirm, onPreview, c
   return (
     <>
       <div className="rounded-xl border border-line bg-surface-2 p-3 text-sm leading-relaxed" aria-live="polite">{payout}</div>
-      <button type="button" className={`pill-canary mt-3 h-12 w-full ${className}`} disabled={disabled || busy} onClick={start}>
+      <button type="button" className={`pill-ink mt-3 h-12 w-full ${className}`} disabled={disabled || busy} onClick={start}>
         {busy ? "Submitting..." : label}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -57,7 +57,7 @@ export function ConfirmButton({ label, payout, disabled, onConfirm, onPreview, c
           </DialogHeader>
           <DialogFooter>
             <button type="button" className="pill-line" onClick={() => setOpen(false)}>Cancel</button>
-            <button type="button" className="pill-canary" onClick={() => { localStorage.setItem(KEY, "1"); setOpen(false); submit(); }}>I understand, continue</button>
+            <button type="button" className="pill-ink" onClick={() => { localStorage.setItem(KEY, "1"); setOpen(false); submit(); }}>I understand, continue</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

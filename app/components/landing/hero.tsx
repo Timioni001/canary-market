@@ -7,6 +7,7 @@ import { ArrowRight, Gauge, Scale, ShieldCheck } from "lucide-react";
 import { useMarket } from "@/lib/live";
 import { useChainLive, fp } from "@/lib/indexer";
 import { Mark, SourceChip } from "@/components/shell";
+import { ThemeToggle } from "@/components/theme";
 import { ScoreRing, StateBadge, heat } from "@/components/ui";
 import { HORIZONS, THRESHOLDS, horizonLabel, thresholdLabel } from "@/lib/replay";
 
@@ -19,23 +20,24 @@ export const ANCHORS = [
   ["FAQ", "#faq"],
 ] as const;
 
+/** Floating pill navigation. */
 export function LandingNav() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-5">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="Canary Markets home">
-          <Mark className="size-8" />
-          <span className="font-display text-[17px] font-semibold tracking-tight">Canary Markets</span>
+    <header className="sticky top-3 z-30 px-3">
+      <div className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-3 rounded-full border border-line bg-bg/80 pl-4 pr-2 shadow-[0_8px_30px_rgb(0_0_0/0.06)] backdrop-blur-md">
+        <Link href="/" className="flex items-center gap-2" aria-label="Canary Markets home">
+          <Mark className="size-7" />
+          <span className="font-display text-[16px] font-semibold tracking-tight">Canary Markets</span>
         </Link>
-        <nav className="hidden items-center gap-6 text-sm text-ink-2 lg:flex" aria-label="Sections">
+        <nav className="hidden items-center gap-1 text-[13px] text-ink-2 lg:flex" aria-label="Sections">
           {ANCHORS.map(([label, href]) => (
-            <a key={href} href={href} className="hover:text-ink">{label}</a>
+            <a key={href} href={href} className="rounded-full px-3 py-1.5 transition-colors hover:bg-surface-3 hover:text-ink">{label}</a>
           ))}
         </nav>
-        <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-flex"><SourceChip /></span>
-          <a href="#architecture" className="hidden text-sm text-ink-2 hover:text-ink md:inline">Docs</a>
-          <Link href="/app" className="pill-canary">Launch app</Link>
+        <div className="flex items-center gap-2">
+          <span className="hidden md:inline-flex"><SourceChip /></span>
+          <ThemeToggle />
+          <Link href="/app" className="pill-ink">Launch app</Link>
         </div>
       </div>
     </header>
@@ -79,7 +81,7 @@ function HeroWidget() {
 
   return (
     <div className="card relative overflow-hidden p-6" role="region" aria-label="SOL-PERP live feed risk">
-      <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-canary/10 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-ink/5 blur-3xl" aria-hidden />
       <div className="flex items-center justify-between">
         <div>
           <div className="tag-plain">SOL-PERP</div>
@@ -130,13 +132,13 @@ export function Hero() {
     <section className="relative">
       <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-5 pb-12 pt-16 md:pt-24 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
-          <p className="tag mb-5 text-canary">Perps and prediction markets on Solana</p>
-          <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-7xl">See oracle failure before it happens.</h1>
+          <p className="tag mb-5 text-ink">Perps and prediction markets on Solana</p>
+          <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-7xl">Every market has a canary.</h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
-            Canary Markets pairs every perpetual market with prediction markets that price the risk of its own price feed failing. The exchange reads those odds in real time and adjusts leverage before traders and liquidity providers get hurt.
+            It spots bad prices early, lowers your risk and protects your trade in one tap.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/app" className="pill-canary h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
+            <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
             <a href="#how" className="pill-line h-12 px-6 text-[15px]">How it works</a>
           </div>
         </div>
@@ -151,7 +153,7 @@ export function Hero() {
           const I = Icon as typeof Gauge;
           return (
             <div key={text as string} className="flex items-center gap-3 bg-bg px-5 py-5 text-sm text-ink-2">
-              <I className="size-5 shrink-0 text-canary" aria-hidden strokeWidth={1.8} />
+              <I className="size-5 shrink-0 text-ink" aria-hidden strokeWidth={1.8} />
               {text as string}
             </div>
           );

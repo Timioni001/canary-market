@@ -17,7 +17,7 @@
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { connect, loadIdl, PROGRAMS, type Programs } from "../client/programs.ts";
 import { PROGRAM_IDS } from "../client/ids.ts";
-import { poolPriceYes } from "../client/amm.ts";
+import { ammFor } from "../client/amm.ts";
 import { health as accountHealth } from "../client/health.ts";
 import { loadWorld, riskViews, slotViews, type World } from "../keeper/chain.ts";
 import { parsers, rowsFromLogs, rowsFromWebhook } from "./logs.ts";
@@ -87,7 +87,7 @@ function surfaceCells(w: World, r: any, now: number) {
       const k = r.pools[i][j] as PublicKey;
       const p = w.pools.find((x) => x.publicKey.equals(k));
       row.push(p ? {
-        pool: k.toBase58(), thresholdBps: r.thresholdsBps[i], horizonSecs: r.horizonsSecs[j], priceYes: poolPriceYes(BigInt(p.account.u.toString())),
+        pool: k.toBase58(), thresholdBps: r.thresholdsBps[i], horizonSecs: r.horizonsSecs[j], priceYes: ammFor(p.account).priceYes(p.account),
         status: p.account.status, outcome: p.account.outcome, windowEnd: Number(p.account.windowEnd), secsLeft: Math.max(0, Number(p.account.windowEnd) - now),
         liquidity: s(p.account.l0), volume: s(p.account.volume),
       } : null);

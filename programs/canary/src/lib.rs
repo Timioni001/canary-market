@@ -16,6 +16,7 @@ use canary_math::amm::Side;
 use canary_math::{Fp, MathError};
 use oracle_aggregator::MarketFeed;
 
+pub mod backend;
 pub mod book;
 use book::{Book, Outcome};
 
@@ -75,7 +76,9 @@ pub mod canary {
         p.status = STATUS_OPEN;
         p.outcome = 0;
         p.bump = ctx.bumps.pool;
-        p.store(&bk);
+        p.amm_kind = backend::AMM_NATIVE_PM;
+        p.amm_program = Pubkey::default();
+        backend::store(p, &bk)?;
         emit!(PoolCreated {
             pool: p.key(),
             feed: p.feed,
@@ -93,7 +96,7 @@ pub mod canary {
         let now = Clock::get()?.unix_timestamp;
         let pool = &ctx.accounts.pool;
         pool.require_tradable(now)?;
-        let mut bk = pool.load_book();
+        let mut bk = backend::load(pool)?;
         bk.decay_to(now).map_err(math_err)?;
         require!(shares > 0, CanaryError::InvalidAmount);
         require!(shares <= bk.max_trade_shares(pool.max_trade()).map_err(math_err)?, CanaryError::TradeTooLarge);
@@ -122,7 +125,7 @@ pub mod canary {
             shares,
         )?;
         let pool = &mut ctx.accounts.pool;
-        pool.store(&bk);
+        backend::store(pool, &bk)?;
         pool.volume = pool.volume.saturating_add(fill.collateral);
         emit!(Traded::new(pool.key(), &bk, side, true, fill));
         Ok(())
@@ -133,7 +136,7 @@ pub mod canary {
         let now = Clock::get()?.unix_timestamp;
         let pool = &ctx.accounts.pool;
         pool.require_tradable(now)?;
-        let mut bk = pool.load_book();
+        let mut bk = backend::load(pool)?;
         bk.decay_to(now).map_err(math_err)?;
         require!(shares > 0, CanaryError::InvalidAmount);
         require!(shares <= bk.max_trade_shares(pool.max_trade()).map_err(math_err)?, CanaryError::TradeTooLarge);
@@ -162,7 +165,7 @@ pub mod canary {
             fill.collateral,
         )?;
         let pool = &mut ctx.accounts.pool;
-        pool.store(&bk);
+        backend::store(pool, &bk)?;
         pool.volume = pool.volume.saturating_add(fill.collateral);
         emit!(Traded::new(pool.key(), &bk, side, false, fill));
         Ok(())
@@ -205,7 +208,7 @@ pub mod canary {
         let side = to_side(side)?;
         let p = &ctx.accounts.pool;
         require!(p.status == STATUS_SETTLED, CanaryError::NotSettled);
-        let pay = Book::payout(p.outcome()?, side, amount).map_err(math_err)?;
+        let pay = book::payout(p.outcome()?, side, amount).map_err(math_err)?;
         let (mint, from) = ctx.accounts.side_accounts(side);
         token::burn(
             CpiContext::new(
@@ -239,7 +242,7 @@ pub mod canary {
         let p = &ctx.accounts.pool;
         require!(p.status == STATUS_SETTLED, CanaryError::NotSettled);
         require!(p.lp_claimed == 0, CanaryError::AlreadyClaimed);
-        let mut bk = p.load_book();
+        let mut bk = backend::load(p)?;
         bk.decay_to(p.window_end).map_err(math_err)?;
         let pay = bk.lp_payout(p.outcome()?).map_err(math_err)?;
         let seeds = p.seeds();
@@ -277,7 +280,7 @@ pub mod canary {
         );
         s.require_tradable(now)?;
         l.require_tradable(now)?;
-        let (mut bs, mut bl) = (s.load_book(), l.load_book());
+        let (mut bs, mut bl) = (backend::load(s)?, backend::load(l)?);
         bs.decay_to(now).map_err(math_err)?;
         bl.decay_to(now).map_err(math_err)?;
         require!(bs.price_yes().map_err(math_err)? > bl.price_yes().map_err(math_err)?, CanaryError::NoViolation);
@@ -323,8 +326,8 @@ pub mod canary {
             shares,
         )?;
         let (sk, lk) = (ctx.accounts.strict.key(), ctx.accounts.loose.key());
-        ctx.accounts.strict.store(&bs);
-        ctx.accounts.loose.store(&bl);
+        backend::store(&mut ctx.accounts.strict, &bs)?;
+        backend::store(&mut ctx.accounts.loose, &bl)?;
         emit!(Arbitraged { strict: sk, loose: lk, shares, cost: total });
         Ok(())
     }
@@ -400,6 +403,10 @@ pub struct Pool {
     pub outcome: u8,
     pub settled_max_dev_bps: u32,
     pub lp_claimed: u8,
+    /// Market maker backend (see `backend`): 0 = native pm-AMM.
+    pub amm_kind: u8,
+    /// External AMM program when `amm_kind` is `AMM_EXTERNAL`; default otherwise.
+    pub amm_program: Pubkey,
     pub bump: u8,
 }
 
@@ -636,6 +643,8 @@ pub struct Arbitraged {
 
 #[error_code]
 pub enum CanaryError {
+    #[msg("This pool's AMM backend is not available in this build")]
+    AmmBackendUnavailable,
     #[msg("Invalid configuration")]
     InvalidConfig,
     #[msg("Window not registered with the oracle aggregator, or already finalized")]

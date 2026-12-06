@@ -57,8 +57,8 @@ proptest! {
             prop_assert_eq!(canary::book::units_fp(vault).unwrap(), b.sets);
         }
         for outcome in [Outcome::Yes, Outcome::No, Outcome::Void] {
-            let owed = Book::payout(outcome, Side::Yes, ty).unwrap()
-                + Book::payout(outcome, Side::No, tn).unwrap()
+            let owed = canary::book::payout(outcome, Side::Yes, ty).unwrap()
+                + canary::book::payout(outcome, Side::No, tn).unwrap()
                 + b.lp_payout(outcome).unwrap();
             prop_assert!(owed <= vault);
         }

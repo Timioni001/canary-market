@@ -1,58 +1,93 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
 /* ------------------------------------------------------------------
-   Canary Markets design tokens
-   One zinc neutral scale. Colour carries meaning and nothing else:
-   green = normal / gains, gold = elevated / caution, red = critical,
-   halted and losses, blue = information and actions in progress,
-   violet = devnet / simulated. White ink is the only brand colour.
+   Canary Markets design tokens: black and white.
+   Light: white page, black ink. Dark: black page, white ink. Every
+   other surface and line is a neutral gray. Hue appears only where it
+   carries meaning (gains and losses, risk states) and is tuned for
+   WCAG AA in both themes. Values live in :root and .dark below; the
+   @theme block maps them onto Tailwind and shadcn/ui token names.
 ------------------------------------------------------------------- */
 
-@theme inline {
-  --color-bg: #09090b;
-  --color-surface: #111113;
-  --color-surface-2: #17171a;
-  --color-surface-3: #1f1f23;
-  --color-line: #232327;
-  --color-line-2: #313137;
-  --color-ink: #f4f4f5;
-  --color-ink-2: #a1a1aa;
-  --color-ink-3: #909099;
-  --color-ok: #34d399;
-  --color-ok-bg: rgb(52 211 153 / 0.12);
-  --color-warn: #fb923c;
-  --color-warn-bg: rgb(251 146 60 / 0.13);
-  --color-err: #f87171;
-  --color-err-bg: rgb(248 113 113 / 0.12);
-  --color-halt: #ef4444;
-  --color-info: #8aa4ff;
-  --color-info-bg: rgb(138 164 255 / 0.13);
-  --color-test: #a78bfa;
-  --color-test-bg: rgb(167 139 250 / 0.14);
+:root {
+  --bg: #ffffff;
+  --surface: #fafafa;
+  --surface-2: #f4f4f4;
+  --surface-3: #ebebeb;
+  --line: #e5e5e5;
+  --line-2: #d4d4d4;
+  --ink: #000000;
+  --ink-2: #404040;
+  --ink-3: #636363;
+  --ok: #047857;
+  --warn: #c2410c;
+  --err: #b91c1c;
+  --halt: #991b1b;
+  --tint: 0 0 0;
+}
 
-  /* shadcn/ui token names, mapped onto the palette above. */
-  --color-background: var(--color-bg);
-  --color-foreground: var(--color-ink);
-  --color-card: var(--color-surface);
-  --color-card-foreground: var(--color-ink);
-  --color-popover: var(--color-surface-2);
-  --color-popover-foreground: var(--color-ink);
-  --color-primary: var(--color-canary);
-  --color-primary-foreground: #1a1400;
-  --color-secondary: var(--color-surface-3);
-  --color-secondary-foreground: var(--color-ink);
-  --color-muted: var(--color-surface-2);
-  --color-muted-foreground: var(--color-ink-2);
-  --color-accent: var(--color-surface-3);
-  --color-accent-foreground: var(--color-ink);
-  --color-destructive: var(--color-err);
-  --color-border: var(--color-line);
-  --color-input: var(--color-line-2);
-  --color-ring: var(--color-info);
-  /* The one brand accent: canary yellow. Distinct from the amber "Elevated" state. */
-  --color-canary: #ffe14d;
-  --color-canary-bg: rgb(255 225 77 / 0.1);
+.dark {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #1c1c1c;
+  --line: #222222;
+  --line-2: #333333;
+  --ink: #ffffff;
+  --ink-2: #b4b4b4;
+  --ink-3: #8f8f8f;
+  --ok: #34d399;
+  --warn: #fb923c;
+  --err: #f87171;
+  --halt: #ef4444;
+  --tint: 255 255 255;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ok: var(--ok);
+  --color-ok-bg: color-mix(in srgb, var(--ok) 12%, transparent);
+  --color-warn: var(--warn);
+  --color-warn-bg: color-mix(in srgb, var(--warn) 13%, transparent);
+  --color-err: var(--err);
+  --color-err-bg: color-mix(in srgb, var(--err) 12%, transparent);
+  --color-halt: var(--halt);
+  /* Information and simulation: neutral, no hue. */
+  --color-info: var(--ink);
+  --color-info-bg: var(--surface-3);
+  --color-test: var(--ink-2);
+  --color-test-bg: var(--surface-3);
+
+  /* shadcn/ui token names. Primary is solid ink: white on dark, black on light. */
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--bg);
+  --color-secondary: var(--surface-3);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--ink-2);
+  --color-accent: var(--surface-3);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--err);
+  --color-border: var(--line);
+  --color-input: var(--line-2);
+  --color-ring: var(--ink);
 
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
@@ -72,18 +107,31 @@
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
   }
-}
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite
+;
+  @keyframes marquee {
+  from {
+    transform: translateX(0);}
+  to {
+    transform: translateX(calc(-100% - var(--gap)));}}
+  @keyframes marquee-vertical {
+  from {
+    transform: translateY(0);}
+  to {
+    transform: translateY(calc(-100% - var(--gap)));}}}
 
 @layer base {
   *, ::before, ::after { border-color: var(--color-line); }
-  html { color-scheme: dark; -webkit-tap-highlight-color: transparent; }
+  html { color-scheme: light; -webkit-tap-highlight-color: transparent; }
+  html.dark { color-scheme: dark; }
   body {
     @apply bg-bg text-ink font-sans antialiased;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "cv11" 1;
   }
   ::selection { background: var(--color-ink); color: var(--color-bg); }
-  :focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; border-radius: 8px; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 8px; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   @media (prefers-reduced-motion: reduce) {
@@ -92,13 +140,12 @@
 }
 
 @layer components {
-  .card { @apply rounded-[var(--radius-card)] border border-line bg-surface; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03); }
+  .card { @apply rounded-[var(--radius-card)] border border-line bg-surface; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04); }
   .tag { @apply inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-2; }
   .tag::before { content: ""; @apply size-1.5 rounded-full bg-current; }
   .tag-plain { @apply font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3; }
   .pill { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors; }
-  .pill-ink { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors bg-ink text-bg hover:bg-white disabled:bg-surface-3 disabled:text-ink-3; }
-  .pill-canary { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors bg-canary text-[#16130a] hover:bg-[#fff0a0]; }
+  .pill-ink { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors bg-ink text-bg hover:opacity-85 disabled:bg-surface-3 disabled:text-ink-3; }
   .pill-line { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors border border-line-2 text-ink hover:border-ink; }
   .seg { @apply inline-flex rounded-full border border-line bg-surface-2 p-1; }
   .seg > button { @apply rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors; }
@@ -106,7 +153,7 @@
   .field { @apply h-11 w-full rounded-xl border border-line bg-surface-2 px-3 font-mono text-sm text-ink outline-none focus:border-line-2; }
   .num { font-variant-numeric: tabular-nums; }
   .dot-grid {
-    background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1.2px);
+    background-image: radial-gradient(rgb(var(--tint) / 0.08) 1px, transparent 1.2px);
     background-size: 22px 22px;
   }
   .hairline { @apply border-line; }
@@ -118,6 +165,6 @@
   font-family: var(--font-sans) !important; font-size: 14px !important; font-weight: 600 !important;
   background: var(--color-ink) !important; color: var(--color-bg) !important;
 }
-.wallet-adapter-button:not([disabled]):hover { background: #fff !important; }
+.wallet-adapter-button:not([disabled]):hover { opacity: 0.85; }
 .wallet-adapter-modal-wrapper { background: var(--color-surface) !important; border: 1px solid var(--color-line); border-radius: 22px !important; font-family: var(--font-sans) !important; }
 .wallet-adapter-modal-wrapper .wallet-adapter-button { background: transparent !important; color: var(--color-ink) !important; }
