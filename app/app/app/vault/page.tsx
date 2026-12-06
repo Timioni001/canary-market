@@ -10,7 +10,7 @@ import { clock, money } from "@/lib/math";
 
 const TRANCHES = [
   { id: "senior", name: "Senior", share: 0.7, apy: 0.072, tone: "info" as const, note: "Paid first, absorbs losses last. Lower, steadier yield." },
-  { id: "junior", name: "Junior", share: 0.3, apy: 0.246, tone: "warn" as const, note: "Absorbs first loss in exchange for a larger share of fees." },
+  { id: "junior", name: "Junior", share: 0.3, apy: 0.246, tone: "muted" as const, note: "Absorbs first loss in exchange for a larger share of fees." },
 ];
 
 export default function Vault() {
@@ -44,7 +44,7 @@ export default function Vault() {
       </PageHead>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card><Stat label="Vault TVL" value={money(tvl)} sub="marked at the reference price" /></Card>
-        <Card><Stat label="Insurance fund" value={money(m.now.insurance)} sub="liquidation fees + 30% of trading fees" tone="ok" /></Card>
+        <Card><Stat label="Insurance fund" value={money(m.now.insurance)} sub="liquidation fees + 30% of trading fees" /></Card>
         <Card><Stat label="Bad debt absorbed" value={money(m.now.bad_debt)} sub="insurance first, then ADL" /></Card>
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr_1.1fr]">
@@ -53,7 +53,7 @@ export default function Vault() {
             <div className="font-display text-3xl font-semibold num">{money(tvl * t.share)}</div>
             <p className="mt-2 text-sm leading-relaxed text-ink-2">{t.note}</p>
             <div className="mt-4 h-1.5 rounded-full bg-surface-3">
-              <div className={`h-full rounded-full ${t.id === "senior" ? "bg-info" : "bg-warn"}`} style={{ width: `${t.share * 100}%` }} />
+              <div className={`h-full rounded-full ${t.id === "senior" ? "bg-ink" : "bg-ink-3"}`} style={{ width: `${t.share * 100}%` }} />
             </div>
             <div className="mt-1.5 font-mono text-[11px] text-ink-3">{Math.round(t.share * 100)}% of vault</div>
           </Card>

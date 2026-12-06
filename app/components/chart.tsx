@@ -15,6 +15,8 @@ export interface SeriesSpec {
   width?: 1 | 2 | 3;
   scale?: "left" | "right";
   dashed?: boolean;
+  /** Show the latest value on the price axis. Default true. */
+  lastValue?: boolean;
 }
 
 /** Resolve "--token" to the current theme's value; canvas charts can't read CSS vars. */
@@ -81,7 +83,7 @@ export function TimeChart({ series, height = 280, percent = false }: { series: S
     for (const s of series) {
       let h = handles.current.get(s.id);
       if (!h) {
-        const common = { priceScaleId: s.scale ?? "right", lineWidth: s.width ?? 2, lastValueVisible: true, priceLineVisible: false, lineStyle: s.dashed ? 2 : 0 } as const;
+        const common = { priceScaleId: s.scale ?? "right", lineWidth: s.width ?? 2, lastValueVisible: s.lastValue ?? true, priceLineVisible: false, lineStyle: s.dashed ? 2 : 0 } as const;
         h =
           s.kind === "area"
             ? c.addSeries(AreaSeries, { ...common, lineColor: css(s.color), topColor: alpha(css(s.color), 0.18), bottomColor: alpha(css(s.color), 0) })

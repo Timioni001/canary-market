@@ -3,12 +3,24 @@
 import Link from "next/link";
 import { useLive } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Heatmap, ScoreRing, Spark, StateBadge } from "@/components/ui";
+import { Card, Heatmap, ScoreRing, Spark, StateBadge, STATE_TEXT } from "@/components/ui";
+import { TriangleAlert } from "lucide-react";
 import { money, pct } from "@/lib/math";
 import { hottest } from "@/lib/explain";
 
 function fmtPrice(v: number) {
   return v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : v >= 10 ? v.toFixed(2) : v.toFixed(4);
+}
+
+/** Drift from the reference. Past 1% it is flagged with weight and an icon, not colour. */
+function Drift({ bps }: { bps: number }) {
+  const hot = Math.abs(bps) > 100;
+  return (
+    <span className={`inline-flex items-center justify-end gap-1 ${hot ? "font-semibold text-ink" : "text-ink-2"}`}>
+      {hot && <TriangleAlert className="size-3.5" aria-label="Drift above 1%" />}
+      {(bps / 100).toFixed(2)}%
+    </span>
+  );
 }
 
 export default function Markets() {
@@ -46,13 +58,13 @@ export default function Markets() {
                   <tr key={m.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">
                     <th scope="row" className="px-4 py-4 text-left font-display font-semibold"><Link href={`/app/trade?m=${m.symbol}`} className="hover:text-ink">{m.symbol}</Link></th>
                     <td className="px-4 py-4 text-right font-mono">${fmtPrice(now.trading * m.scale)}</td>
-                    <td className={`px-4 py-4 text-right font-mono ${Math.abs(now.deviation_bps) > 100 ? "text-err" : ""}`}>{(now.deviation_bps / 100).toFixed(2)}%</td>
+                    <td className="px-4 py-4 text-right font-mono"><Drift bps={now.deviation_bps} /></td>
                     <td className="px-4 py-4"><StateBadge state={now.state} /></td>
                     <td className="px-4 py-4 text-right font-mono">{Math.round(now.ema * 100)}</td>
                     <td className="px-4 py-4 text-ink-2"><span className="font-mono text-ink">{pct(hot.p, 0)}</span> {hot.label}</td>
                     <td className="px-4 py-4 text-right font-mono">{now.max_leverage.toFixed(1)}x</td>
                     <td className="px-4 py-4 text-right font-mono">{money(now.oi_cap)}</td>
-                    <td className="px-4 py-4"><Spark values={hist.map((x) => x.ema)} tone={now.state >= 2 ? "err" : now.state === 1 ? "warn" : "ok"} width={110} height={26} /></td>
+                    <td className="px-4 py-4"><Spark values={hist.map((x) => x.ema)} className={STATE_TEXT[now.state]} width={110} height={26} /></td>
                   </tr>
                 );
               })}
@@ -78,7 +90,7 @@ export default function Markets() {
                   <div className="mt-3 font-display text-3xl font-semibold num">${fmtPrice(now.trading * m.scale)}</div>
                   <div className="mt-1 font-mono text-xs text-ink-3">
                     ref ${fmtPrice(now.reference * m.scale)} · drift{" "}
-                    <span className={Math.abs(now.deviation_bps) > 100 ? "text-err" : "text-ink-2"}>{(now.deviation_bps / 100).toFixed(2)}%</span>
+                    <Drift bps={now.deviation_bps} />
                   </div>
                 </div>
                 <ScoreRing score={now.ema} state={now.state} size={104} />
@@ -96,7 +108,7 @@ export default function Markets() {
                 <div className="text-right">
                   <div className="tag-plain">Max lev · OI cap</div>
                   <div className="mt-1 font-mono text-sm">{now.max_leverage.toFixed(1)}x · {money(now.oi_cap)}</div>
-                  <Spark values={hist.map((x) => x.ema)} tone={now.state >= 2 ? "err" : now.state === 1 ? "warn" : "ok"} width={110} height={26} />
+                  <Spark values={hist.map((x) => x.ema)} className={STATE_TEXT[now.state]} width={110} height={26} />
                 </div>
               </div>
             </Link>

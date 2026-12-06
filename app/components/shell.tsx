@@ -117,7 +117,7 @@ export function PageHead({ tag, title, children, right }: { tag: string; title: 
     <div className="mb-8 flex flex-wrap items-end justify-between gap-6 animate-rise">
       <div className="max-w-2xl">
         <p className="tag mb-3">{tag}</p>
-        <h1 className="font-display text-4xl font-semibold tracking-[-0.035em] md:text-5xl">{title}</h1>
+        <h1 className="text-balance font-display text-4xl font-semibold tracking-[-0.035em] md:text-5xl">{title}</h1>
         {children && <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{children}</p>}
       </div>
       {right}

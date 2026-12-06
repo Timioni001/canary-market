@@ -5,13 +5,16 @@ import { useSearchParams } from "next/navigation";
 import { useWallet } from "@/components/wallet";
 import { SYMBOLS, useMarket, type MarketView } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, StateBadge, Stat } from "@/components/ui";
+import { Card, StateBadge, Stat } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
 import { explain, whyChanged } from "@/lib/explain";
 import { ConfirmButton } from "@/components/confirm";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui-kit/tooltip";
 import { CircleHelp } from "lucide-react";
 import { money } from "@/lib/math";
+import { INDEXER_URL } from "@/lib/indexer";
+
+const px = (v: number) => (v >= 100 ? v.toFixed(2) : v.toFixed(4));
 
 type OrderType = "limit" | "market" | "post-only" | "ioc";
 
@@ -73,7 +76,7 @@ function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => voi
     ? <>You open a <b>{money(notional)}</b> {side} at <b>{effLev.toFixed(1)}x</b>, posting <b>{money(im)}</b> margin. A {(liqMove * 100).toFixed(1)}% move {side === "long" ? "down" : "up"} on both the feed and the reference would liquidate it.</>
     : <>Enter a size to see your margin and liquidation distance.</>;
   return (
-    <Card title="Order entry" right={m.now.reduce_only ? <Chip tone="err">reduce-only</Chip> : <span className="tag-plain">max {maxLev.toFixed(1)}x</span>}>
+    <Card title="Order entry" right={m.now.reduce_only ? <span className="state state-3">Reduce-only</span> : <span className="tag-plain">max {maxLev.toFixed(1)}x</span>}>
       <div className="grid grid-cols-2 gap-2">
         {(["long", "short"] as const).map((s) => (
           <button key={s} onClick={() => setSide(s)} aria-pressed={side === s} className={`h-10 rounded-xl text-sm font-semibold capitalize transition-colors ${side === s ? (s === "long" ? "bg-ok text-bg" : "bg-err text-bg") : "bg-surface-2 text-ink-2 hover:text-ink"}`}>
@@ -88,7 +91,7 @@ function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => voi
       </div>
       <label className="mt-4 block">
         <span className="tag-plain">Size (USDC notional)</span>
-        <input className="field mt-1.5" inputMode="decimal" value={size} onChange={(e) => setSize(e.target.value.replace(/[^0-9.]/g, ""))} />
+        <input className="field mt-1.5" name="size" autoComplete="off" inputMode="decimal" placeholder="1000…" value={size} onChange={(e) => setSize(e.target.value.replace(/[^0-9.]/g, ""))} />
       </label>
       <label className="mt-4 block">
         <span className="flex justify-between tag-plain"><span>Leverage</span><span className="text-ink">{effLev.toFixed(1)}x</span></span>
@@ -107,9 +110,9 @@ function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => voi
         <div className="flex justify-between"><dt className="text-ink-3">Fee (5 bps)</dt><dd>{money(notional * 0.0005)}</dd></div>
       </dl>
       <div className="mt-5">
-        {connected ? (
+        {connected || !INDEXER_URL ? (
           <ConfirmButton
-            label={blocked ? "Market is reduce-only" : `Place ${type} ${side}`}
+            label={blocked ? "Market is reduce-only" : `${connected ? "Place" : "Paper trade:"} ${type} ${side}`}
             disabled={blocked || notional <= 0}
             payout={payout}
             onPreview={() => onFill({ id: Date.now(), side, size: notional, entry: mark, lev: effLev })}
@@ -117,7 +120,7 @@ function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => voi
         ) : (
           <>
             <div className="rounded-xl border border-line bg-surface-2 p-3 text-sm leading-relaxed">{payout}</div>
-            <p className="mt-3 text-center text-sm text-ink-3">Connect a wallet (top right) to trade.</p>
+            <p className="mt-3 text-center text-sm text-ink-3">Connect a wallet (top right) to trade on devnet.</p>
           </>
         )}
       </div>
@@ -145,10 +148,10 @@ function LimitsPanel({ m }: { m: MarketView }) {
         </Tooltip>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-5 border-t border-line pt-4 md:grid-cols-4">
-        <Stat label="Max leverage" value={`${m.now.max_leverage.toFixed(1)}x`} tone={m.now.max_leverage < 10 ? "warn" : undefined} />
+        <Stat label="Max leverage" value={`${m.now.max_leverage.toFixed(1)}x`} />
         <Stat label="OI cap" value={money(m.now.oi_cap)} />
         <Stat label="Margin mult" value={`${m.now.margin_mult.toFixed(2)}x`} />
-        <Stat label="Mode" value={m.now.reduce_only ? "Reduce-only" : "Open"} tone={m.now.reduce_only ? "err" : "ok"} />
+        <Stat label="Mode" value={m.now.reduce_only ? "Reduce-only" : "Open"} />
       </div>
       <details className="mt-4 border-t border-line pt-4 text-sm">
         <summary className="cursor-pointer text-ink-2 hover:text-ink">How the controller decided</summary>
@@ -186,7 +189,7 @@ function TradeInner() {
     if (!m) return [];
     const h = m.history.slice(-240);
     return [
-      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "--ink-3", width: 1 as const, dashed: true },
+      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "--ink-3", width: 1 as const, dashed: true, lastValue: false },
       { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "--ink", width: 2 as const },
     ];
   }, [m]);
@@ -200,12 +203,16 @@ function TradeInner() {
       <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
         <div className="order-1 space-y-4 xl:order-none">
           <Card title="Trading feed vs reference" right={<StateBadge state={m.now.state} live />}>
+            <div className="-mt-1 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
+              <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 rounded-full bg-ink" aria-hidden />Trading feed <span className="font-mono text-ink">{px(mark)}</span></span>
+              <span className="inline-flex items-center gap-2"><span className="w-5 border-t border-dashed border-ink-3" aria-hidden />Reference <span className="font-mono text-ink">{px(m.now.reference * m.scale)}</span></span>
+            </div>
             <TimeChart series={series} height={320} />
           </Card>
           <LimitsPanel m={m} />
           <Card title="Positions">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="tag-plain"><tr><th className="pb-2">Side</th><th>Notional</th><th>Entry</th><th>Lev</th><th className="text-right">uPnL</th></tr></thead>
+              <thead className="tag-plain"><tr className="[&>th]:pb-2 [&>th]:font-normal"><th scope="col">Side</th><th scope="col">Notional</th><th scope="col">Entry</th><th scope="col">Lev</th><th scope="col" className="text-right">uPnL</th></tr></thead>
               <tbody>
                 {paper.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-ink-3">No positions. Place a paper order to see live margin.</td></tr>}
                 {paper.map((p) => {

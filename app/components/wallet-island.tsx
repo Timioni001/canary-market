@@ -5,10 +5,21 @@
 
 import { useMemo } from "react";
 import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-adapter-react";
-import { WalletModalProvider, WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { BaseWalletMultiButton, WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { clusterApiUrl } from "@solana/web3.js";
 import { useReportConnected } from "./wallet";
 import "@solana/wallet-adapter-react-ui/styles.css";
+
+// Plain labels in place of the adapter's defaults ("Select Wallet").
+const LABELS = {
+  "change-wallet": "Change wallet",
+  connecting: "Connecting…",
+  "copy-address": "Copy address",
+  copied: "Copied",
+  disconnect: "Disconnect",
+  "has-wallet": "Connect",
+  "no-wallet": "Connect wallet",
+} as const;
 
 function Bridge() {
   useReportConnected(useWallet().connected);
@@ -23,7 +34,7 @@ export default function WalletIsland() {
       <WalletProvider wallets={wallets} autoConnect>
         <WalletModalProvider>
           <Bridge />
-          <WalletMultiButton />
+          <BaseWalletMultiButton labels={LABELS} />
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
