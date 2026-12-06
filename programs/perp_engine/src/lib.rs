@@ -555,6 +555,28 @@ pub mod perp_engine {
         Ok(())
     }
 
+    /// Anyone may add collateral to the insurance fund (the protection
+    /// program's insurance hedge returns canary payouts this way).
+    pub fn fund_insurance(ctx: Context<FundInsurance>, amount: u64) -> Result<()> {
+        require!(amount > 0, PerpError::InvalidAmount);
+        token::transfer(
+            CpiContext::new(
+                ctx.accounts.token_program.key(),
+                Transfer {
+                    from: ctx.accounts.funder_collateral.to_account_info(),
+                    to: ctx.accounts.vault.to_account_info(),
+                    authority: ctx.accounts.funder.to_account_info(),
+                },
+            ),
+            amount,
+        )?;
+        let e = &mut ctx.accounts.exchange;
+        e.insurance = add(e.insurance, units(amount)?)?;
+        e.check_solvency(ctx.accounts.vault.amount + amount)?;
+        emit!(InsuranceFunded { amount, insurance: e.insurance });
+        Ok(())
+    }
+
     /// Permissionless: split accumulated trading fees between the insurance
     /// fund, the protection vault (auto-hedging budget) and keeper rewards.
     pub fn distribute_fees(ctx: Context<DistributeFees>) -> Result<()> {
@@ -1042,6 +1064,18 @@ pub struct Adl<'info> {
 }
 
 #[derive(Accounts)]
+pub struct FundInsurance<'info> {
+    #[account(mut, has_one = vault)]
+    pub exchange: Box<Account<'info, Exchange>>,
+    #[account(mut)]
+    pub vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, token::mint = exchange.collateral_mint, token::authority = funder)]
+    pub funder_collateral: Box<Account<'info, TokenAccount>>,
+    pub funder: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
 pub struct DistributeFees<'info> {
     #[account(mut, has_one = vault, has_one = protection_fee_account, has_one = keeper_fee_account)]
     pub exchange: Box<Account<'info, Exchange>>,
@@ -1141,6 +1175,12 @@ pub struct Deleveraged {
     pub haircut: i128,
     pub adl_score: i128,
     pub deficit_left: i128,
+}
+
+#[event]
+pub struct InsuranceFunded {
+    pub amount: u64,
+    pub insurance: i128,
 }
 
 #[event]
