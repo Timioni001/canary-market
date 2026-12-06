@@ -9,6 +9,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Marquee } from "@/components/ui-kit/marquee";
 import { PROBLEM_STATS, PROGRAMS, REPO, SOURCES } from "@/lib/site";
 import { Section } from "./section";
+import { Waitlist } from "@/components/waitlist";
+import { API_ENABLED } from "@/lib/api";
 
 export function BuiltWith() {
   const items = [
@@ -371,6 +373,7 @@ export function ClosingCta() {
           <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
           <Link href="/docs" className="pill-line h-12 px-6 text-[15px]">Read the docs</Link>
         </div>
+        {API_ENABLED && <Waitlist />}
       </div>
     </section>
   );

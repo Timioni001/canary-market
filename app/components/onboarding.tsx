@@ -4,26 +4,70 @@
 // (funds, first trade, protection). Works with no wallet in simulation mode.
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Check, ArrowRight, X } from "lucide-react";
 import { FAUCET_USDC, useAccount, useOnboarding, usd } from "@/lib/account";
+import { apiPost, faucetLive } from "@/lib/api";
+import { useWallet } from "@/components/wallet";
+import { Turnstile } from "@/components/turnstile";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui-kit/dialog";
 
+/**
+ * Test funds in one tap. With a wallet connected and the devnet faucet live,
+ * it sends real devnet SOL and test USDC after a Turnstile check. Otherwise
+ * it credits the paper balance used by the simulation.
+ */
 export function GetFundsButton({ className = "", variant = "ink" }: { className?: string; variant?: "ink" | "line" }) {
   const { fund, account } = useAccount();
+  const { address } = useWallet();
+  const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
-  function go() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (address) faucetLive().then(setLive); }, [address]);
+
+  function paper() {
     setBusy(true);
-    // Paper funds land at once. The devnet faucet (SOL airdrop plus test USDC)
-    // replaces this when the app runs against live programs.
     fund();
     toast.success(`${usd(FAUCET_USDC)} test USDC added`, { description: "Paper balance for the simulation. No real funds." });
     setTimeout(() => setBusy(false), 400);
   }
+
+  async function drip(token: string | null) {
+    if (!token || !address) return;
+    setBusy(true);
+    const { status, data } = await apiPost("/faucet", { wallet: address, token });
+    setBusy(false);
+    setOpen(false);
+    if (status === 200 && data.signature) {
+      toast.success(`${usd(data.usdc ?? FAUCET_USDC)} test USDC and ${data.sol} SOL sent`, {
+        description: "Devnet only. It can take a few seconds to show in your wallet.",
+        action: { label: "View", onClick: () => window.open(`https://explorer.solana.com/tx/${data.signature}?cluster=devnet`, "_blank", "noopener") },
+      });
+    } else {
+      toast.error(data.message ?? "The faucet could not send right now.");
+    }
+  }
+
+  const real = live && address;
   return (
-    <button type="button" onClick={go} disabled={busy} className={`${variant === "ink" ? "pill-ink" : "pill-line"} ${className}`}>
-      {busy ? "Adding…" : account.funded ? "Get more test funds" : "Get test funds"}
-    </button>
+    <>
+      <button type="button" onClick={real ? () => setOpen(true) : paper} disabled={busy} className={`${variant === "ink" ? "pill-ink" : "pill-line"} ${className}`}>
+        {busy ? "Adding…" : account.funded ? "Get more test funds" : "Get test funds"}
+      </button>
+      {real && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Get test funds</DialogTitle>
+              <DialogDescription>Sends {usd(FAUCET_USDC)} test USDC and a little devnet SOL for fees to your wallet. Once per wallet per day. Test tokens have no value.</DialogDescription>
+            </DialogHeader>
+            {open && <Turnstile action="faucet" onToken={drip} />}
+            {busy && <p className="text-sm text-ink-2" aria-live="polite">Sending…</p>}
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }
 

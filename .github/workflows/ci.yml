@@ -1,0 +1,98 @@
+# Tests every push and pull request. On main, deploys the web app and the API
+# Worker to Cloudflare once the repository has the CLOUDFLARE_API_TOKEN
+# secret and the CLOUDFLARE_ACCOUNT_ID variable
+# (developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust tests (math, programs, simulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+
+  offchain:
+    name: Keeper, agents, indexer, client
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  api:
+    name: API Worker (faucet, waitlist)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: cloudflare/api } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: cloudflare/api/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx wrangler deploy --dry-run --outdir dist
+
+  app:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+          NEXT_PUBLIC_RPC_URL: ${{ vars.RPC_URL }}
+          NEXT_PUBLIC_INDEXER_URL: ${{ vars.INDEXER_URL }}
+          NEXT_PUBLIC_KEEPER_URL: ${{ vars.KEEPER_URL }}
+          NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: app/out, retention-days: 7 }
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: [rust, offchain, api, app]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: site, path: app/out }
+      - name: Deploy API Worker
+        working-directory: cloudflare/api
+        run: npm ci && npx wrangler deploy
+      - name: Deploy web app
+        working-directory: app
+        run: npm ci && npx wrangler deploy

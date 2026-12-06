@@ -11,25 +11,28 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 interface WalletState {
   connected: boolean;
-  setConnected: (c: boolean) => void;
+  /** Base58 address of the connected wallet, or null. */
+  address: string | null;
+  setAddress: (a: string | null) => void;
 }
 
-const Ctx = createContext<WalletState>({ connected: false, setConnected: () => {} });
+const Ctx = createContext<WalletState>({ connected: false, address: null, setAddress: () => {} });
 
 export function WalletProviders({ children }: { children: ReactNode }) {
-  const [connected, setConnected] = useState(false);
-  return <Ctx.Provider value={{ connected, setConnected }}>{children}</Ctx.Provider>;
+  const [address, setAddress] = useState<string | null>(null);
+  return <Ctx.Provider value={{ connected: address !== null, address, setAddress }}>{children}</Ctx.Provider>;
 }
 
-/** Whether a wallet is connected. False until the wallet island has loaded. */
+/** Whether a wallet is connected, and its address. Disconnected until the wallet island has loaded. */
 export function useWallet() {
-  return { connected: useContext(Ctx).connected };
+  const { connected, address } = useContext(Ctx);
+  return { connected, address };
 }
 
-/** Reports the adapter's connection state into the light context. */
-export function useReportConnected(connected: boolean) {
-  const { setConnected } = useContext(Ctx);
-  useEffect(() => setConnected(connected), [connected, setConnected]);
+/** Reports the adapter's connected address into the light context. */
+export function useReportConnected(address: string | null) {
+  const { setAddress } = useContext(Ctx);
+  useEffect(() => setAddress(address), [address, setAddress]);
 }
 
 // Same size as the connect button, so the header never shifts when it arrives.

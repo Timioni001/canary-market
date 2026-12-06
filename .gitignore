@@ -12,3 +12,10 @@ app/next-env.d.ts
 *.tsbuildinfo
 .agents/
 .canary/
+
+# Keypairs and local Worker state: never commit
+faucet.json
+*-keypair.json
+.dev.vars
+.wrangler/
+cloudflare/api/dist/

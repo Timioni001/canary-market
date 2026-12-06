@@ -11,7 +11,8 @@
     "agents": "node --experimental-strip-types keeper/agents/main.ts",
     "indexer": "node --experimental-strip-types indexer/main.ts",
     "setup": "node --experimental-strip-types scripts/setup.ts",
-    "demo": "node --experimental-strip-types scripts/demo.ts"
+    "demo": "node --experimental-strip-types scripts/demo.ts",
+    "fund-faucet": "node --experimental-strip-types scripts/fund-faucet.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
