@@ -16,9 +16,19 @@ export const metadata: Metadata = {
   title: { default: "Canary Markets: see oracle failure before it happens", template: "%s · Canary Markets" },
   description:
     "Canary Markets pairs every perpetual market with prediction markets that price the risk of its own price feed failing. The exchange reads those odds in real time and adjusts leverage before traders and liquidity providers get hurt.",
-  openGraph: { type: "website", siteName: "Canary Markets", images: [{ url: "/og.png", width: 1200, height: 630, alt: "Canary Markets: see oracle failure before it happens." }] },
+  openGraph: { type: "website", siteName: "Canary Markets", images: [{ url: "/og-dark.png", width: 1200, height: 630, alt: "Canary Markets: see oracle failure before it happens." }] },
   twitter: { card: "summary_large_image" },
-  icons: { icon: "/icon.svg" },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-light-32.png", sizes: "32x32", type: "image/png", media: "(prefers-color-scheme: light)" },
+      { url: "/icon-dark-32.png", sizes: "32x32", type: "image/png", media: "(prefers-color-scheme: dark)" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon-light.png", sizes: "180x180", media: "(prefers-color-scheme: light)" },
+      { url: "/apple-touch-icon-dark.png", sizes: "180x180", media: "(prefers-color-scheme: dark)" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
