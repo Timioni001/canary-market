@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { useLive } from "@/lib/live";
+import { sampleAt, useLive } from "@/lib/live";
+import { priceDecimals } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Card, Empty, Stat } from "@/components/ui";
 import { FirstTradeGuide, GetFundsButton } from "@/components/onboarding";
@@ -14,17 +15,14 @@ const when = (t: number) => new Intl.DateTimeFormat(undefined, { month: "short",
 
 export default function Portfolio() {
   const { account, ready, close, reset } = useAccount();
-  const { loaded, idx, scaleOf } = useLive();
+  const { loaded, catalog, idx, scaleOf } = useLive();
 
   // Live marks for every market the account holds.
   const marks = useMemo(() => {
     const out: Record<string, number> = {};
-    for (const f of loaded) {
-      const s = f.replay.on.samples;
-      out[f.symbol] = s[Math.min(idx, s.length - 1)].trading * scaleOf(f);
-    }
+    for (const f of catalog.length ? catalog : loaded) out[f.symbol] = sampleAt(f, idx).trading * scaleOf(f);
     return out;
-  }, [loaded, idx, scaleOf]);
+  }, [catalog, loaded, idx, scaleOf]);
 
   const rows = account.positions.map((p) => {
     const mark = marks[p.market] ?? p.entry;
@@ -72,8 +70,8 @@ export default function Portfolio() {
                     <td className="font-sans font-medium"><Link href={`/app/trade?m=${r.market}`} className="hover:underline">{r.market}</Link></td>
                     <td className={`capitalize ${r.side === "long" ? "text-ok" : "text-err"}`}>{r.side} {r.lev.toFixed(1)}x</td>
                     <td className="text-right">{money(r.size)}</td>
-                    <td className="text-right">{r.entry.toFixed(r.entry >= 100 ? 2 : 4)}</td>
-                    <td className="text-right">{r.mark.toFixed(r.mark >= 100 ? 2 : 4)}</td>
+                    <td className="text-right">{r.entry.toFixed(priceDecimals(r.entry))}</td>
+                    <td className="text-right">{r.mark.toFixed(priceDecimals(r.mark))}</td>
                     <td className="text-right">{money(r.margin)}</td>
                     <td className={`text-right ${r.pnl > 0 ? "text-ok" : r.pnl < 0 ? "text-err" : ""}`}>{r.pnl >= 0 ? "+" : ""}{money(r.pnl)}</td>
                     <td className="text-right font-sans">

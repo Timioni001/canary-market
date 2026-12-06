@@ -168,6 +168,8 @@
   .seg > button { @apply rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors; }
   .seg > button[aria-pressed="true"], .seg > button[aria-selected="true"] { @apply bg-surface-3 text-ink; }
   .field { @apply h-11 w-full rounded-xl border border-line bg-surface-2 px-3 font-mono text-sm text-ink outline-none focus:border-line-2; }
+  /* The browser's clear button is tinted blue; keep it in the black and white palette. */
+  .field[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
   .num { font-variant-numeric: tabular-nums; }
   /* Risk state badges. Grayscale, weight rises with severity; every state
      also carries its own icon and label so colour is never the only cue. */
