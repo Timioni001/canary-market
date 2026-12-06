@@ -4,9 +4,8 @@
  * credited and rate limited on-chain.
  */
 import { ComputeBudgetProgram, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction, type AddressLookupTableAccount, type TransactionInstruction } from "@solana/web3.js";
-import { getPriceFeedAccountForProgram } from "@pythnetwork/pyth-solana-receiver";
 import { AnchorUtils, PullFeed } from "@switchboard-xyz/on-demand";
-import { BN } from "@anchor-lang/core";
+import { BN } from "../client/anchor.ts";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { poolPriceYes, sharesForBudget } from "../client/amm.ts";
 import type { Programs } from "../client/programs.ts";
@@ -130,7 +129,12 @@ export function marketTriples(w: World, margin: any) {
 
 export class Actions {
   private sb?: Promise<any>;
-  constructor(private p: Programs, private w: () => World) {}
+  private p: Programs;
+  private w: () => World;
+  constructor(p: Programs, w: () => World) {
+    this.p = p;
+    this.w = w;
+  }
 
   private get owner(): PublicKey { return this.p.provider.wallet.publicKey; }
 
@@ -160,7 +164,7 @@ export class Actions {
     this.sb ??= AnchorUtils.loadProgramFromConnection(this.p.connection as any);
     const pull = new PullFeed(await this.sb, f.feed.switchboardFeed);
     const [sbIxs, , , luts] = await pull.fetchUpdateIx({ numSignatures: 1, payer: this.owner });
-    const priceUpdate = getPriceFeedAccountForProgram(0, f.feed.pythFeedId);
+    const priceUpdate = pda.pythPriceFeedAccount(f.feed.pythFeedId);
     const ix = await (this.p.keeper_registry.methods as any).crankUpdateFeeds()
       .accounts({ ...this.crank(TASK.OracleUpdate, feedKey), marketFeed: feedKey, priceUpdate, switchboardFeed: f.feed.switchboardFeed, oracleProgram: P.oracleAggregator })
       .instruction();

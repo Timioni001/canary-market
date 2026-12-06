@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { AnchorProvider, BorshCoder, EventParser, Program, Wallet, type Idl } from "@anchor-lang/core";
+import { AnchorProvider, BorshCoder, EventParser, Program, Wallet, type Idl } from "./anchor.ts";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 
 export const PROGRAMS = ["oracle_aggregator", "canary", "risk_controller", "perp_engine", "protection", "keeper_registry"] as const;
