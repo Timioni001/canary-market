@@ -2149,6 +2149,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "risk_controller"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "bytemuck",
+ "canary",
+ "canary-math",
+ "oracle_aggregator",
+]
+
+[[package]]
 name = "rust_decimal"
 version = "1.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
