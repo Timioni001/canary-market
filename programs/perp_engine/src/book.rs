@@ -356,3 +356,18 @@ mod tests {
         assert_eq!(last, 999);
     }
 }
+
+#[cfg(test)]
+mod layout {
+    use super::*;
+
+    /// Clients pre-allocate these accounts (`#[account(zero)]`); keep the
+    /// sizes in client/layout.ts in step with these.
+    #[test]
+    fn account_sizes() {
+        assert_eq!(core::mem::size_of::<Order>(), 72);
+        assert_eq!(core::mem::size_of::<FillEvent>(), 104);
+        assert_eq!(8 + core::mem::size_of::<OrderBook>(), 9_272);
+        assert_eq!(8 + core::mem::size_of::<EventQueue>(), 13_368);
+    }
+}

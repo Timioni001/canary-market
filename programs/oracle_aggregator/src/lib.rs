@@ -409,3 +409,14 @@ mod tests {
         assert_eq!(f.health.divergence_streak, 0);
     }
 }
+
+#[cfg(test)]
+mod layout {
+    #[test]
+    fn account_size() {
+        // Created by Anchor `init` (under the 10 KiB CPI limit).
+        let size = 8 + core::mem::size_of::<super::MarketFeed>();
+        assert!(size <= 10_240, "{size}");
+        println!("MarketFeed account size: {size}");
+    }
+}
