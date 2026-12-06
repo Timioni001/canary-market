@@ -19,10 +19,10 @@ export function ConfirmButton({ label, payout, disabled, onConfirm, onPreview, c
     try {
       if (!onConfirm || !INDEXER_URL) {
         onPreview?.();
-        toast.info("Preview only", { description: "The programs are not deployed to devnet yet, so nothing was sent. Your wallet was not charged." });
+        toast.info("Paper trade placed", { description: "Simulation mode: nothing was sent on-chain and no wallet was charged." });
       } else {
         const sig = await onConfirm();
-        toast.success("Submitted", { description: sig ? `Transaction ${sig.slice(0, 8)}...` : undefined });
+        toast.success("Submitted", { description: sig ? `Transaction ${sig.slice(0, 8)}…` : undefined });
       }
     } catch (e) {
       toast.error("Transaction failed", { description: `${String(e).slice(0, 140)}. Check your balance and try again.` });
@@ -40,7 +40,7 @@ export function ConfirmButton({ label, payout, disabled, onConfirm, onPreview, c
     <>
       <div className="rounded-xl border border-line bg-surface-2 p-3 text-sm leading-relaxed" aria-live="polite">{payout}</div>
       <button type="button" className={`pill-ink mt-3 h-12 w-full ${className}`} disabled={disabled || busy} onClick={start}>
-        {busy ? "Submitting..." : label}
+        {busy ? "Submitting…" : label}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

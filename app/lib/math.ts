@@ -146,7 +146,7 @@ export function money(v: number, digits = 1): string {
   if (a >= 1e9) return `${s}$${(a / 1e9).toFixed(2)}B`;
   if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(2)}M`;
   if (a >= 1e4) return `${s}$${(a / 1e3).toFixed(digits)}k`;
-  return `${s}$${a.toLocaleString("en-US", { maximumFractionDigits: a < 100 ? 2 : 0 })}`;
+  return `${s}$${a.toLocaleString("en-US", a < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
 }
 
 export const pct = (p: number, d = 1) => `${(p * 100).toFixed(d)}%`;

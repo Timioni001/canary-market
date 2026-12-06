@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useLive, useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, StateBadge, type Tone, PageSkeleton } from "@/components/ui";
+import { Card, Chip, StateBadge, STATE_ICON, type Tone, PageSkeleton } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
 import { clock } from "@/lib/math";
 import { useChainLive, useRows, fp } from "@/lib/indexer";
@@ -24,16 +24,24 @@ function describe(r: LimitRow): string {
 
 const txUrl = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 
-const DOT: Record<string, string> = { warn: "bg-warn", info: "bg-info", muted: "bg-ink-3", ok: "bg-ok", err: "bg-err", test: "bg-ink-3", halt: "bg-halt" };
+// Timeline markers: grayscale, weight follows importance (alerts and state changes darkest).
+const DOT: Record<string, string> = { state: "bg-ink", attack: "bg-ink", limit: "bg-ink-2", protection: "bg-ink-2", settlement: "bg-ink-3", trade: "bg-ink-3" };
 
 const KIND: Record<string, { tone: Tone; label: string }> = {
-  state: { tone: "warn", label: "State" },
-  limit: { tone: "info", label: "Limit" },
+  state: { tone: "info", label: "State" },
+  limit: { tone: "muted", label: "Limit" },
   settlement: { tone: "muted", label: "Settle" },
-  protection: { tone: "ok", label: "Protect" },
-  attack: { tone: "err", label: "Alert" },
+  protection: { tone: "muted", label: "Protect" },
+  attack: { tone: "info", label: "Alert" },
   trade: { tone: "muted", label: "Trade" },
 };
+
+const LEGEND = [
+  { name: "Normal", range: "below 25" },
+  { name: "Elevated", range: "25 to 50" },
+  { name: "Critical", range: "50 to 80" },
+  { name: "Halted", range: "80 and above" },
+];
 
 export default function RiskFeed() {
   const { markets } = useLive();
@@ -60,12 +68,17 @@ export default function RiskFeed() {
       </PageHead>
       <Card title="Feed risk score" right={<div className="flex items-center gap-3"><span className="hidden font-mono text-[11px] text-ink-3 md:inline">raw · smoothed · max leverage / 20</span><StateBadge state={m.now.state} live /></div>}>
         <TimeChart series={series} height={300} percent />
-        <div className="mt-3 grid grid-cols-2 gap-2 font-mono md:grid-cols-4 text-[11px] text-ink-3">
-          <div><span className="text-ok">●</span> Normal · &lt; 25</div>
-          <div><span className="text-warn">●</span> Elevated · 25 to 50</div>
-          <div><span className="text-err">●</span> Critical · 50 to 80</div>
-          <div><span className="text-halt">●</span> Halted · 80+</div>
-        </div>
+        <ul className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Risk states by score">
+          {LEGEND.map((l, i) => {
+            const Icon = STATE_ICON[i];
+            return (
+              <li key={l.name} className="flex items-center gap-2 text-xs text-ink-2">
+                <span className={`state state-${i} !px-1.5`} aria-hidden><Icon className="size-3" strokeWidth={2.2} /></span>
+                <span><span className="font-medium text-ink">{l.name}</span> <span className="font-mono text-ink-3">{l.range}</span></span>
+              </li>
+            );
+          })}
+        </ul>
         <p className="mt-3 text-xs text-ink-3">Entering a state takes 2 confirmed updates above its level; leaving takes 6 below a lower exit level. That gap is the hysteresis that stops short spikes from whipsawing traders.</p>
       </Card>
       <Card className="mt-4" title="Timeline" right={<span className="tag-plain">{source === "chain" ? "from the indexer" : "simulation"}</span>}>
@@ -76,13 +89,13 @@ export default function RiskFeed() {
             {chainRows.data?.length === 0 && <li className="ml-6 py-6 text-sm text-ink-3">No limit changes yet. Limits only move when the canary odds move.</li>}
             {chainRows.data?.map((r) => (
               <li key={`${r.sig}-${r.ix}`} className="relative ml-6 py-3">
-                <span className={`absolute -left-[31px] top-4 size-2.5 rounded-full ring-4 ring-bg ${r.field === "state" ? "bg-warn" : "bg-info"}`} aria-hidden />
+                <span className={`absolute -left-[31px] top-4 size-2.5 rounded-full ring-4 ring-bg ${r.field === "state" ? "bg-ink" : "bg-ink-3"}`} aria-hidden />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-mono text-xs text-ink-3">{r.ts ? new Date(r.ts).toLocaleTimeString() : `slot ${r.slot}`}</span>
                   {r.state != null && <StateBadge state={r.state} />}
                 </div>
                 <p className="mt-1 text-sm text-ink-2">{describe(r)}</p>
-                <a href={txUrl(r.sig)} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1 font-mono text-xs text-ink-3 hover:text-ink">View transaction {r.sig.slice(0, 8)}... <ArrowUpRight className="size-3" aria-hidden /></a>
+                <a href={txUrl(r.sig)} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1 font-mono text-xs text-ink-3 hover:text-ink">View transaction {r.sig.slice(0, 8)}… <ArrowUpRight className="size-3" aria-hidden /></a>
               </li>
             ))}
           </ol>
@@ -93,7 +106,7 @@ export default function RiskFeed() {
               {events.length === 0 && <li className="ml-6 py-6 text-sm text-ink-3">No events yet. They appear as the score moves.</li>}
               {events.slice(0, 60).map((e, k) => (
                 <li key={k} className="relative ml-6 py-3">
-                  <span className={`absolute -left-[31px] top-4 size-2.5 rounded-full ring-4 ring-bg ${DOT[KIND[e.kind]?.tone ?? "muted"]}`} aria-hidden />
+                  <span className={`absolute -left-[31px] top-4 size-2.5 rounded-full ring-4 ring-bg ${DOT[e.kind] ?? "bg-ink-3"}`} aria-hidden />
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-xs text-ink-3">{clock(e.t)}</span>
                     <Chip tone={KIND[e.kind]?.tone ?? "muted"}>{KIND[e.kind]?.label ?? e.kind}</Chip>

@@ -20,12 +20,12 @@ export const PROBLEM_STATS: Stat[] = [
 ];
 
 export const PROGRAMS = [
-  { name: "Oracle Aggregator", id: "4rmAi3ygWHetQCfg9Rqds3V4Pq8rKCRJ4zHRKKtmp6of", line: "Reads the trading feed and an independent reference. Records drift and gaps per window." },
-  { name: "Canary", id: "2VxK5A71vnb4D6poxRtmLTT3F98cXbFDbuxc4GMK7qMg", line: "Prediction markets on feed drift, priced by a pm-AMM, settled on the reference." },
-  { name: "Risk Controller", id: "Dt3dkCjtbpLuQEVQ3qpjGdbMpGpsi66KhcLQ3uKQa8gr", line: "Turns the canary surface into one score and smoothed, rate-capped limits." },
-  { name: "Perp Engine", id: "9wJukMuMTPekLpkk8hEaLByJgUceY1NxWHeuBjFpmAgm", line: "Order book perps with portfolio margin that read the live limits." },
-  { name: "Protection", id: "kxqjWoGFG2f37Jy4MGLK5PVTwzBRPjxtpgQzamNBscQ", line: "One-tap hedges, a tranched LP vault and the insurance fund's canary hedge." },
-  { name: "Keeper Registry", id: "C5f4VWRmDd8yJkoXVjrCM5h7JS62iz9jJd8W5e4dmrBa", line: "Staked keepers, paid for useful work and slashed for missed duty." },
+  { name: "Oracle Aggregator", id: "ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk", line: "Reads the trading feed and an independent reference. Records drift and gaps per window." },
+  { name: "Canary", id: "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx", line: "Prediction markets on feed drift, priced by a pm-AMM, settled on the reference." },
+  { name: "Risk Controller", id: "5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26", line: "Turns the canary surface into one score and smoothed, rate-capped limits." },
+  { name: "Perp Engine", id: "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph", line: "Order book perps with portfolio margin that read the live limits." },
+  { name: "Protection", id: "934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse", line: "One-tap hedges, a tranched LP vault and the insurance fund's canary hedge." },
+  { name: "Keeper Registry", id: "5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy", line: "Staked keepers, paid for useful work and slashed for missed duty." },
 ] as const;
 
 export const explorer = (id: string) => `https://explorer.solana.com/address/${id}?cluster=devnet`;

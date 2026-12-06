@@ -26,6 +26,11 @@
   --warn: #9a3412;
   --err: #991b1b;
   --halt: #7f1d1d;
+  /* Risk severity, grayscale: weight rises with severity. */
+  --sev-0: #8f8f8f;
+  --sev-1: #636363;
+  --sev-2: #404040;
+  --sev-3: #000000;
   --tint: 0 0 0;
 }
 
@@ -43,6 +48,10 @@
   --warn: #fb923c;
   --err: #f87171;
   --halt: #ef4444;
+  --sev-0: #6b6b6b;
+  --sev-1: #8f8f8f;
+  --sev-2: #b4b4b4;
+  --sev-3: #ffffff;
   --tint: 255 255 255;
 }
 
@@ -63,6 +72,10 @@
   --color-err: var(--err);
   --color-err-bg: color-mix(in srgb, var(--err) 12%, transparent);
   --color-halt: var(--halt);
+  --color-sev-0: var(--sev-0);
+  --color-sev-1: var(--sev-1);
+  --color-sev-2: var(--sev-2);
+  --color-sev-3: var(--sev-3);
   /* Information and simulation: neutral, no hue. */
   --color-info: var(--ink);
   --color-info-bg: var(--surface-3);
@@ -132,7 +145,10 @@
   }
   ::selection { background: var(--color-ink); color: var(--color-bg); }
   :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 8px; }
+  button, a, [role="button"], input, label { touch-action: manipulation; }
   button { cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; }
+  [id] { scroll-margin-top: 5rem; }
   button:disabled { cursor: not-allowed; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -153,6 +169,13 @@
   .seg > button[aria-pressed="true"], .seg > button[aria-selected="true"] { @apply bg-surface-3 text-ink; }
   .field { @apply h-11 w-full rounded-xl border border-line bg-surface-2 px-3 font-mono text-sm text-ink outline-none focus:border-line-2; }
   .num { font-variant-numeric: tabular-nums; }
+  /* Risk state badges. Grayscale, weight rises with severity; every state
+     also carries its own icon and label so colour is never the only cue. */
+  .state { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[3px] font-mono text-[11px] uppercase tracking-[0.06em]; }
+  .state-0 { @apply border-line-2 bg-transparent text-ink-2; }
+  .state-1 { @apply border-ink-3 bg-surface-3 text-ink; }
+  .state-2 { @apply border-transparent bg-ink-3 text-bg; }
+  .state-3 { @apply border-transparent bg-ink text-bg; box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 3.5px var(--color-ink); }
   .dot-grid {
     background-image: radial-gradient(rgb(var(--tint) / 0.08) 1px, transparent 1.2px);
     background-size: 22px 22px;

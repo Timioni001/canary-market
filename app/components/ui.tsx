@@ -4,7 +4,10 @@ import type { ReactNode } from "react";
 import { CircleCheck, TriangleAlert, OctagonAlert, CircleSlash, type LucideIcon } from "lucide-react";
 import { STATES, THRESHOLDS, HORIZONS, horizonLabel, thresholdLabel } from "@/lib/replay";
 
-export const STATE_TONE = ["ok", "warn", "err", "halt"] as const;
+/** Grayscale severity per risk state, for text, fills and strokes. */
+export const STATE_TEXT = ["text-sev-0", "text-sev-1", "text-sev-2", "text-sev-3"] as const;
+export const STATE_FILL = ["bg-sev-0", "bg-sev-1", "bg-sev-2", "bg-sev-3"] as const;
+export const STATE_STROKE = ["var(--color-sev-0)", "var(--color-sev-1)", "var(--color-sev-2)", "var(--color-sev-3)"] as const;
 const toneText = { ok: "text-ok", warn: "text-warn", err: "text-err", halt: "text-halt", info: "text-info", test: "text-test", muted: "text-ink-3" };
 const toneBg = { ok: "bg-ok-bg", warn: "bg-warn-bg", err: "bg-err-bg", halt: "bg-err-bg", info: "bg-info-bg", test: "bg-test-bg", muted: "bg-surface-3" };
 export type Tone = keyof typeof toneText;
@@ -21,13 +24,14 @@ export function Chip({ tone = "muted", children, live = false }: { tone?: Tone; 
 /** Risk states never rely on colour alone: each has an icon and a label. */
 export const STATE_ICON: LucideIcon[] = [CircleCheck, TriangleAlert, OctagonAlert, CircleSlash];
 
+/** Normal is an outline, Elevated a light fill, Critical mid-gray, Halted solid ink with a ring. */
 export function StateBadge({ state, live = false }: { state: number; live?: boolean }) {
-  const Icon = STATE_ICON[state] ?? CircleCheck;
-  const tone = STATE_TONE[state] ?? "muted";
+  const s = Math.max(0, Math.min(3, state | 0));
+  const Icon = STATE_ICON[s];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] ${toneText[tone]} ${toneBg[tone]}`}>
-      <Icon className={`size-3.5 ${live ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden strokeWidth={2.2} />
-      {STATES[state] ?? "Unknown"}
+    <span className={`state state-${s}`}>
+      <Icon className={`size-3.5 ${live && s > 0 ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden strokeWidth={2.2} />
+      {STATES[s] ?? "Unknown"}
     </span>
   );
 }
@@ -56,13 +60,13 @@ export function Card({ title, right, children, className = "" }: { title?: React
   );
 }
 
-/** Risk score dial: an arc filled to the score, coloured by state. */
+/** Risk score dial: an arc filled to the score, darker as the state gets more severe. */
 export function ScoreRing({ score, state, size = 120 }: { score: number; state: number; size?: number }) {
   const r = size / 2 - 8;
   const c = 2 * Math.PI * r;
   const arc = 0.75;
   const fill = Math.max(0, Math.min(1, score)) * arc;
-  const color = ["var(--color-ok)", "var(--color-warn)", "var(--color-err)", "var(--color-halt)"][state];
+  const color = STATE_STROKE[Math.max(0, Math.min(3, state | 0))];
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-[225deg]" aria-hidden>
@@ -79,7 +83,7 @@ export function ScoreRing({ score, state, size = 120 }: { score: number; state: 
   );
 }
 
-/** Colour for a canary probability: neutral when quiet, gold then red as odds rise. */
+/** Fill for a canary probability: grayscale, denser as the odds rise. */
 export function heat(p: number): string {
   // Grayscale intensity: ink mixed into the page, capped so ink text stays AA.
   return `color-mix(in srgb, var(--ink) ${Math.round(4 + Math.min(1, p) * 32)}%, transparent)`;
@@ -136,13 +140,13 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function Spark({ values, width = 120, height = 32, tone = "info" }: { values: number[]; width?: number; height?: number; tone?: Tone }) {
+export function Spark({ values, width = 120, height = 32, tone = "info", className }: { values: number[]; width?: number; height?: number; tone?: Tone; className?: string }) {
   if (values.length < 2) return <svg width={width} height={height} />;
   const lo = Math.min(...values), hi = Math.max(...values);
   const span = hi - lo || 1;
   const d = values.map((v, k) => `${k ? "L" : "M"}${((k / (values.length - 1)) * width).toFixed(1)},${(height - 2 - ((v - lo) / span) * (height - 4)).toFixed(1)}`).join("");
   return (
-    <svg width={width} height={height} className={toneText[tone]} aria-hidden>
+    <svg width={width} height={height} className={className ?? toneText[tone]} aria-hidden>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );

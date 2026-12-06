@@ -5,7 +5,7 @@ import { Bird, Radar, SlidersHorizontal } from "lucide-react";
 import { useMarket } from "@/lib/live";
 import { loadReplay, HORIZONS, THRESHOLDS, horizonLabel, thresholdLabel, type Replay } from "@/lib/replay";
 import { optimizeHedge, perpLossCurve, money, pct } from "@/lib/math";
-import { STATE_ICON, StateBadge, heat } from "@/components/ui";
+import { STATE_FILL, STATE_ICON, StateBadge, heat } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
 import { Switch } from "@/components/ui-kit/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui-kit/tabs";
@@ -18,7 +18,6 @@ export const LADDER = [
   { name: "Critical", score: "50 to 80", effect: "Leverage steps down toward 3x. Limits shrink to 30%. Liquidations need extra confirmation." },
   { name: "Halted", score: "above 80", effect: "Reduce only. You can close or shrink positions but not open new risk." },
 ];
-const TONE = ["text-ok", "text-warn", "text-err", "text-halt"];
 
 /** Step 1 visual: a fanned stack of canary cards, darkest on top. */
 function CanaryStack() {
@@ -104,7 +103,8 @@ export function HowItWorks() {
           const Icon = STATE_ICON[i];
           return (
             <div key={l.name} role="listitem" className="bg-surface p-5">
-              <div className={`flex items-center gap-2 font-semibold ${TONE[i]}`}><Icon className="size-4" aria-hidden />{l.name}</div>
+              <div className={`mb-4 h-1 rounded-full ${STATE_FILL[i]}`} aria-hidden />
+              <div className="flex items-center gap-2 font-semibold"><Icon className="size-4" aria-hidden />{l.name}</div>
               <div className="mt-1 font-mono text-[11px] text-ink-3">risk score {l.score}</div>
               <p className="mt-3 text-sm leading-relaxed text-ink-2">{l.effect}</p>
             </div>
