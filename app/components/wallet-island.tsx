@@ -8,7 +8,7 @@ import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-ad
 import { BaseWalletMultiButton, WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { clusterApiUrl } from "@solana/web3.js";
 import { useReportConnected } from "./wallet";
-import "@solana/wallet-adapter-react-ui/styles.css";
+import "./wallet-adapter.css";
 
 // Plain labels in place of the adapter's defaults ("Select Wallet").
 const LABELS = {

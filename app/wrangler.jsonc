@@ -1,0 +1,13 @@
+// Cloudflare Workers static assets for the web app (Next.js static export).
+// Build first: `npm run build` writes ./out, including the _headers file.
+// Deploy: `npx wrangler deploy`. See ../cloudflare/README.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "canary-markets",
+  "compatibility_date": "2026-12-06",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}

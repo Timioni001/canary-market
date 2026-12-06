@@ -33,3 +33,6 @@ export const explorer = (id: string) => `https://explorer.solana.com/address/${i
 export const TESTS = { rust: 100, ts: 38, propertySuites: 4, fuzzTargets: "Trident targets pending" };
 
 export const REPO = "https://github.com/timioni001/canary-market";
+
+/** Public origin of the site, used for metadata, the sitemap and robots.txt. */
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://canary-markets.vercel.app";
