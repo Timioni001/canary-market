@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { CircleCheck, TriangleAlert, OctagonAlert, CircleSlash, type LucideIcon } from "lucide-react";
 import { STATES, THRESHOLDS, HORIZONS, horizonLabel, thresholdLabel } from "@/lib/replay";
