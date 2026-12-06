@@ -11,3 +11,4 @@ app/out/
 app/next-env.d.ts
 *.tsbuildinfo
 .agents/
+.canary/
