@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CircleCheck, TriangleAlert, OctagonAlert, CircleSlash, type LucideIcon } from "lucide-react";
 import { STATES, THRESHOLDS, HORIZONS, horizonLabel, thresholdLabel } from "@/lib/replay";
 
 export const STATE_TONE = ["ok", "warn", "err", "halt"] as const;
@@ -17,11 +18,17 @@ export function Chip({ tone = "muted", children, live = false }: { tone?: Tone; 
   );
 }
 
+/** Risk states never rely on colour alone: each has an icon and a label. */
+export const STATE_ICON: LucideIcon[] = [CircleCheck, TriangleAlert, OctagonAlert, CircleSlash];
+
 export function StateBadge({ state, live = false }: { state: number; live?: boolean }) {
+  const Icon = STATE_ICON[state] ?? CircleCheck;
+  const tone = STATE_TONE[state] ?? "muted";
   return (
-    <Chip tone={STATE_TONE[state] ?? "muted"} live={live}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] ${toneText[tone]} ${toneBg[tone]}`}>
+      <Icon className={`size-3.5 ${live ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden strokeWidth={2.2} />
       {STATES[state] ?? "Unknown"}
-    </Chip>
+    </span>
   );
 }
 
@@ -75,7 +82,7 @@ export function ScoreRing({ score, state, size = 120 }: { score: number; state: 
 /** Colour for a canary probability: neutral when quiet, gold then red as odds rise. */
 export function heat(p: number): string {
   if (p < 0.08) return `rgb(255 255 255 / ${0.03 + p})`;
-  if (p < 0.35) return `rgb(245 184 46 / ${0.14 + p * 0.8})`;
+  if (p < 0.35) return `rgb(251 146 60 / ${0.14 + p * 0.8})`;
   return `rgb(248 113 113 / ${Math.min(0.85, 0.25 + p * 0.65)})`;
 }
 

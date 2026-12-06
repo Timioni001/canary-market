@@ -125,7 +125,7 @@ function TradeInner() {
   const mark = m.now.trading * m.scale;
   return (
     <>
-      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toFixed(2) : mark.toFixed(4)}`} right={<div className="flex gap-2">{markets.map((x) => <a key={x.symbol} href={`/trade?m=${x.symbol}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x.symbol === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x.symbol}</a>)}</div>}>
+      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toFixed(2) : mark.toFixed(4)}`} right={<div className="flex gap-2">{markets.map((x) => <a key={x.symbol} href={`/app/trade?m=${x.symbol}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x.symbol === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x.symbol}</a>)}</div>}>
         Mark price tracks the trading feed. The grey line is the independent reference the canaries settle against.
       </PageHead>
       <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
