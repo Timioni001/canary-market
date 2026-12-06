@@ -20,9 +20,9 @@ export interface PythFeed {
 }
 
 /**
- * The feeds Pyth keeps updated on devnet, found by scanning every crypto/USD
- * feed's devnet account on 2026-12-06 (stablecoins left out). Every other coin
- * needs the API Worker's /prices route, which holds a Pyth API key.
+ * Classic coins whose feeds Pyth keeps updated on devnet, found by scanning
+ * every crypto/USD feed's devnet account on 2026-12-06. Every other coin needs
+ * the API Worker's /prices route, which holds a Pyth API key.
  */
 export const PYTH_FEEDS: Record<string, PythFeed> = {
   "SOL-PERP": { pair: "SOL/USD", name: "Solana", feedId: "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d", account: "7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE" },
@@ -31,10 +31,6 @@ export const PYTH_FEEDS: Record<string, PythFeed> = {
   "JUP-PERP": { pair: "JUP/USD", name: "Jupiter", feedId: "0a0408d619e9380abad35060f9192039ed5042fa6f82301d0e48bb52be830996", account: "7dbob1psH1iZBS7qPsm3Kwbf5DzSXK8Jyg31CTgTnxH5" },
   "PYTH-PERP": { pair: "PYTH/USD", name: "Pyth Network", feedId: "0bbf28e9a841a1cc788f6a361b17ca072d0ea3098a1e5df1c3922d06719579ff", account: "8vjchtMuJNY4oFQdTi8yCe6mhCaNBFaUbktT482TpLPS" },
   "RAY-PERP": { pair: "RAY/USD", name: "Raydium", feedId: "91568baa8beb53db23eb3fb7f22c6e8bd303d103919e19733f2bb642d3e7987a", account: "Hhipna3EoWR7u8pDruUg8RxhP5F6XLh6SEHMVDmZhWi8" },
-  "JITOSOL-PERP": { pair: "JITOSOL/USD", name: "Jito Staked SOL", feedId: "67be9f519b95cf24338801051f9a808eff0a578ccb388db73b7f6fe1de019ffb", account: "AxaxyeDT8JnWERSaTKvFXvPKkEdxnamKSqpWbsSjYg1g" },
-  "MSOL-PERP": { pair: "MSOL/USD", name: "Marinade Staked SOL", feedId: "c2289a6a43d2ce91c6f55caec370f4acc38a2ed477f58813334c6d03749ff2a4", account: "5CKzb9j4ChgLUt8Gfm5CNGLN6khXKiqMbnGAW4cgXgxK" },
-  "INF-PERP": { pair: "INF/USD", name: "Sanctum Infinity", feedId: "f51570985c642c49c2d6e50156390fdba80bb6d5f7fa389d2f012ced4f7d208f", account: "Ceg5oePJv1a6RR541qKeQaTepvERA3i8SvyueX9tT8Sq" },
-  "JLP-PERP": { pair: "JLP/USD", name: "Jupiter LP", feedId: "c811abc82b4bad1f9bd711a2773ccaa935b03ecef974236942cec5e0eb845a3a", account: "2TTGSRSezqFzeLUH8JwRUbtN66XLLaymfYsWRTMjfiMw" },
 };
 
 /**
@@ -49,10 +45,24 @@ export interface LivePrice {
   conf: number;
   /** Unix seconds. */
   publishTime: number;
+  /** Read from a devnet price account, or served by the API Worker from Pyth's Hermes API. */
+  via?: "devnet" | "api";
 }
 
 export function isFresh(p: LivePrice | undefined, nowSecs = Date.now() / 1000): p is LivePrice {
   return !!p && nowSecs - p.publishTime <= MAX_AGE_SECS;
+}
+
+/** Merges price sets, keeping the more recent price for each symbol. */
+export function mergePrices(...sets: Record<string, LivePrice>[]): Record<string, LivePrice> {
+  const out: Record<string, LivePrice> = {};
+  for (const set of sets) {
+    for (const [symbol, p] of Object.entries(set)) {
+      const have = out[symbol];
+      if (!have || p.publishTime > have.publishTime) out[symbol] = p;
+    }
+  }
+  return out;
 }
 
 /** Keeps only accounts the receiver owns, for the expected feed, with a positive price. */
@@ -62,7 +72,7 @@ export function readPrices(accounts: ({ owner: string; data: Uint8Array } | null
     const feed = PYTH_FEEDS[symbols[i]];
     if (!a || !feed || a.owner !== PYTH_RECEIVER) return;
     const p = parsePythPriceUpdate(a.data);
-    if (p && p.feedId === feed.feedId && p.price > 0) out[symbols[i]] = { price: p.price, conf: p.conf, publishTime: p.publishTime };
+    if (p && p.feedId === feed.feedId && p.price > 0) out[symbols[i]] = { price: p.price, conf: p.conf, publishTime: p.publishTime, via: "devnet" };
   });
   return out;
 }

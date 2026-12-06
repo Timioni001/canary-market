@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHUNK, HERMES_URL, TTL_MS, createQuoteCache, fetchQuotes, type CatalogEntry } from "./prices.ts";
+import { CHUNK, HERMES_URL, RECHECK_MS, TTL_MS, createQuoteCache, fetchQuotes, type CatalogEntry } from "./prices.ts";
 
 const entry = (i: number): CatalogEntry => ({ s: `C${i}`, n: `Coin ${i}`, id: i.toString(16).padStart(64, "0") });
 
@@ -51,4 +51,34 @@ test("the cache shares one request and refreshes after the TTL", async () => {
   now += 2;
   await cache(load);
   assert.equal(loads, 2);
+});
+
+test("feeds outside the key's plan are found, skipped, then re-checked later", async () => {
+  const catalog = Array.from({ length: 6 }, (_, i) => entry(i + 1));
+  const blocked = new Set([catalog[1].id, catalog[4].id]);
+  const calls: string[][] = [];
+  const stub = (async (url: string) => {
+    const ids = new URL(url).searchParams.getAll("ids[]");
+    calls.push(ids);
+    const bad = ids.find((id) => blocked.has(id));
+    if (bad) return new Response(`Not entitled: feed ${bad}`, { status: 403 });
+    return Response.json({ parsed: ids.map((id) => ({ id, price: { price: "100000000", conf: "0", expo: -8, publish_time: 1 } })) });
+  }) as typeof fetch;
+  const denied = new Map<string, number>();
+  const first = await fetchQuotes(catalog, "key", stub, denied, 1_000);
+  assert.deepEqual(Object.keys(first).sort(), ["C1", "C3", "C4", "C6"]);
+  assert.equal(calls.length, 1 + 6); // the refused batch, then one request per feed
+  assert.deepEqual([...denied.keys()].sort(), [...blocked].sort());
+
+  calls.length = 0;
+  const second = await fetchQuotes(catalog, "key", stub, denied, 2_000);
+  assert.equal(Object.keys(second).length, 4);
+  assert.equal(calls.length, 1); // steady state: one request without the refused feeds
+  assert.equal(calls[0].length, 4);
+
+  calls.length = 0;
+  blocked.clear(); // the plan was upgraded
+  const later = await fetchQuotes(catalog, "key", stub, denied, 1_000 + RECHECK_MS);
+  assert.equal(Object.keys(later).length, 6);
+  assert.equal(denied.size, 0);
 });

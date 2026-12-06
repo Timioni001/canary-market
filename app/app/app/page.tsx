@@ -14,7 +14,9 @@ import { matches } from "@/lib/catalog";
 import { fmtPrice } from "@/lib/format";
 
 /** Rows shown before "Show more", so a long catalog stays quick to render. */
-const PAGE = 20;
+const PAGE = 30;
+/** Short lists need no search. */
+const SEARCH_FROM = 13;
 
 /** Drift from the reference. Past 1% it is flagged with weight and an icon, not colour. */
 function Drift({ bps }: { bps: number }) {
@@ -29,8 +31,10 @@ function Drift({ bps }: { bps: number }) {
 
 export default function Markets() {
   const { catalog, idx, ready, scaleOf } = useLive();
-  const [query, setQuery] = useState("");
+  const [typed, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const searchable = catalog.length >= SEARCH_FROM;
+  const query = searchable ? typed : "";
   const found = useMemo(() => catalog.filter((m) => matches(m, query)), [catalog, query]);
   const rows = found.slice(0, limit).map((m) => {
     const s = m.replay.on.samples;
@@ -54,12 +58,14 @@ export default function Markets() {
       {ready && (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <label className="relative w-full sm:max-w-xs">
-              <span className="sr-only">Search markets</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-              <input type="search" className="field pl-9 font-sans" placeholder={`Search ${catalog.length} markets`} value={query}
-                onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} autoComplete="off" spellCheck={false} />
-            </label>
+            {searchable && (
+              <label className="relative w-full sm:max-w-xs">
+                <span className="sr-only">Search markets</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+                <input type="search" className="field pl-9 font-sans" placeholder={`Search ${catalog.length} markets`} value={typed}
+                  onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} autoComplete="off" spellCheck={false} />
+              </label>
+            )}
             <span className="font-mono text-xs text-ink-3" aria-live="polite">{query ? `${found.length} of ${catalog.length}` : `${catalog.length} markets`}</span>
           </div>
 

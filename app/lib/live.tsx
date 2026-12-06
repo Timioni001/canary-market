@@ -6,14 +6,14 @@
 // Rust protocol logic in canary-math.
 //
 // Four featured markets carry the protocol simulation and the devnet
-// programs. The catalog adds every other coin with a fresh Pyth price, for
-// paper trading. Those coins reuse the four replays, each starting at its own
+// programs. The catalog adds the other classic coins that have a fresh Pyth
+// price, for paper trading. Those coins reuse the four replays, each starting at its own
 // point, so their incidents do not move in step.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadReplay, type Replay, type Sample, type SimEvent } from "./replay";
-import { PYTH_FEEDS, fetchLivePrices, isFresh, type LivePrice } from "./pyth";
-import { apiHasPrices, fetchApiPrices, loadCatalog, perpSymbol } from "./catalog";
+import { fetchLivePrices, isFresh, mergePrices, type LivePrice } from "./pyth";
+import { CATALOG, apiHasPrices, fetchApiPrices, perpSymbol } from "./catalog";
 
 export interface MarketFeed {
   symbol: string;
@@ -25,9 +25,6 @@ export interface MarketFeed {
   offset: number;
   featured: boolean;
 }
-
-/** Where live prices come from: the API Worker (every coin) or Pyth's devnet accounts (a few coins). */
-export type PriceSourceKind = "api" | "devnet" | null;
 
 /** How often live prices are read. Pyth's sponsored devnet feeds update every few seconds. */
 const PRICE_POLL_MS = 5000;
@@ -52,7 +49,6 @@ interface LiveCtx {
   setSpeed: (s: number) => void;
   /** Live Pyth prices by market symbol. Only fresh ones are used. */
   prices: Record<string, LivePrice>;
-  priceSource: PriceSourceKind;
   /**
    * Multiplier from replay units to dollars at the live index. With a live
    * price, the reference equals the Pyth price and the trading feed sits at
@@ -75,8 +71,8 @@ const NONE: MarketFeed[] = [];
 /** Featured market symbols in display order, known before any data loads. */
 export const SYMBOLS = FEEDS.map(([s]) => s);
 
-/** Coins listed without the API Worker: the ones Pyth updates on devnet. */
-const DEVNET_ENTRIES = Object.entries(PYTH_FEEDS).map(([symbol, f]) => ({ symbol, name: f.name }));
+/** Every classic coin, in display order. Each is listed while it has a fresh price. */
+const ENTRIES = CATALOG.map((e) => ({ symbol: perpSymbol(e.s), name: e.n }));
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -136,61 +132,37 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   // Live prices. Markets stay hidden until the first read settles, so a
   // simulated price never flashes before the real one, or a slow RPC times out.
-  // The API Worker serves every coin once it holds a Pyth key (its /health
-  // says so). Otherwise the app reads Pyth's devnet accounts for the visit.
+  // Two sources are read side by side: the API Worker, for the coins its
+  // Pyth key covers (its /health says whether it holds one), and Pyth's devnet
+  // accounts, which need no key. Each coin keeps the more recent price.
   const [prices, setPrices] = useState<Record<string, LivePrice>>({});
-  const [priceSource, setPriceSource] = useState<PriceSourceKind>(null);
-  const [entries, setEntries] = useState(DEVNET_ENTRIES);
   const [pricesSettled, setPricesSettled] = useState(false);
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
-    let useApi: boolean | null = null;
-    let haveCatalog = false;
+    let useApi: Promise<boolean> | null = null;
     const wait = setTimeout(() => setPricesSettled(true), PRICE_WAIT_MS);
+    const fromApi = async (): Promise<Record<string, LivePrice>> => {
+      useApi ??= apiHasPrices();
+      if (!(await useApi)) return {};
+      const r = await fetchApiPrices();
+      if (r.kind === "offline") {
+        useApi = Promise.resolve(false);
+        return {};
+      }
+      return r.prices;
+    };
     const poll = async () => {
       if (busy) return;
       busy = true;
       clearTimeout(timer);
-      let next: Record<string, LivePrice> | null = null;
-      let source: PriceSourceKind = null;
-      useApi ??= await apiHasPrices();
-      if (useApi) {
-        try {
-          const r = await fetchApiPrices();
-          if (r.kind === "offline") useApi = false;
-          else {
-            next = r.prices;
-            source = "api";
-            if (!haveCatalog) {
-              // Load the names before the list settles, so it does not grow in place.
-              const all = await loadCatalog().catch(() => null);
-              if (all && alive) {
-                haveCatalog = true;
-                setEntries(all.map((e) => ({ symbol: perpSymbol(e.s), name: e.n })));
-              }
-            }
-          }
-        } catch {
-          /* the Worker is unreachable: read devnet this round */
-        }
-      }
-      if (!next) {
-        try {
-          next = await fetchLivePrices();
-          source = "devnet";
-        } catch {
-          /* keep the last prices; they are dropped once stale */
-        }
-      }
+      // A source that fails keeps its last prices; they are dropped once stale.
+      const got = await Promise.allSettled([fromApi(), fetchLivePrices()]);
+      const next = got.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       busy = false;
       if (!alive) return;
-      if (next) {
-        const fresh = next;
-        setPrices((prev) => ({ ...prev, ...fresh }));
-        setPriceSource(source);
-      }
+      if (next.length) setPrices((prev) => mergePrices(prev, ...next));
       setPricesSettled(true);
       clearTimeout(wait);
       // Hidden tabs stop polling; coming back reads again at once.
@@ -229,12 +201,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const extra = useMemo(() => {
     if (markets.length !== FEEDS.length) return NONE;
     const featured = new Set(SYMBOLS);
-    return entries.filter((e) => !featured.has(e.symbol)).map((e): MarketFeed => {
+    return ENTRIES.filter((e) => !featured.has(e.symbol)).map((e): MarketFeed => {
       const h = hash(e.symbol);
       const replay = markets[h % markets.length].replay;
       return { symbol: e.symbol, name: e.name, replay, scale: 0, offset: 1 + ((h >>> 8) % (replay.on.samples.length - 1)), featured: false };
     });
-  }, [markets, entries]);
+  }, [markets]);
 
   const catalog = useMemo(
     () => (all ? [...markets, ...extra.filter((m) => isFresh(prices[m.symbol]))] : NONE),
@@ -242,8 +214,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ ready: all, markets: all ? shown : NONE, loaded: shown, catalog, idx, playing, setPlaying, seek: setIdx, speed, setSpeed, prices, priceSource, scaleOf }),
-    [all, shown, catalog, idx, playing, speed, prices, priceSource, scaleOf],
+    () => ({ ready: all, markets: all ? shown : NONE, loaded: shown, catalog, idx, playing, setPlaying, seek: setIdx, speed, setSpeed, prices, scaleOf }),
+    [all, shown, catalog, idx, playing, speed, prices, scaleOf],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
