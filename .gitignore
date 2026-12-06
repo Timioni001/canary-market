@@ -10,3 +10,4 @@ test-ledger/
 app/out/
 app/next-env.d.ts
 *.tsbuildinfo
+.agents/
