@@ -1,143 +1,113 @@
 //! # perp_engine
 //!
-//! Oracle-priced perpetual futures with the LP vault as counterparty.
+//! Perpetual futures on a central limit order book with portfolio margin.
 //!
-//! - Live limits (max leverage, OI cap, account cap, margin multiplier,
-//!   reduce-only) are read from the risk controller's public `RiskMarket` on
-//!   every trade.
-//! - Prices come from the oracle aggregator. While the trading feed is
-//!   diverging (controller Critical or worse, or deviation above 2%), fills
-//!   and liquidations settle at the independent reference, liquidation
-//!   requires the account to be unhealthy under both feeds, and it needs a
-//!   number of confirmations in distinct slots that grows with the state.
-//! - Funding is skew-based and settled lazily.
-//! - Solvency: `lp_balance + insurance + trader_collateral` never exceeds the
-//!   vault's token balance; every handler checks it before returning.
+//! - **Order book**: zero-copy bid/ask slabs with price-time priority and a
+//!   fill event queue. Limit, market, post-only, IOC and reduce-only orders.
+//!   Takers settle in `place_order`; maker fills settle through the
+//!   permissionless `consume_events` crank.
+//! - **Portfolio margin**: one `MarginAccount` per user holds collateral and
+//!   up to 8 positions across markets. Initial margin counts resting orders
+//!   at their worst case. Per-market weights are tightened live by the risk
+//!   controller.
+//! - **Risk hooks**: every order and position change reads the market's live
+//!   limits (max leverage, OI cap, account cap, margin multiplier,
+//!   reduce-only) from the risk controller's `RiskMarket`.
+//! - **Reference failover**: while a market's trading feed is diverging, its
+//!   oracle index (and so the mark, the order price band and the liquidation
+//!   prices) is the independent reference; liquidation needs the account to
+//!   be unhealthy at both feeds, plus confirmations in distinct slots.
+//! - **Funding**: mark (EMA of book basis, bounded by oracle confidence)
+//!   versus index, clamped, accrued into a cumulative index and settled
+//!   lazily on position touch.
+//! - **Liquidation waterfall**: (1) partial close through the order book,
+//!   (2) liquidator takeover with a capped incentive, (3) insurance fund,
+//!   (4) auto-deleveraging of profitable positions.
+//! - **Solvency**: `total_collateral + insurance + fee_pool <= vault +
+//!   adl_deficit`, checked by every handler that moves value.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
-use canary_math::controller::RiskState;
 use canary_math::funding::{FundingParams, FundingState};
 use canary_math::margin::{LiquidationParams, Position};
+use canary_math::mark::{MarkParams, MarkState};
 use canary_math::{Fp, MathError};
 use oracle_aggregator::MarketFeed;
 use risk_controller::RiskMarket;
 
+pub mod book;
 pub mod engine;
-use engine::{MarketParams, PriceCtx, TradeReject};
+use book::{EventQueue, FillEvent, OrderBook, OrderSide, OrderType};
+use engine::{MarketView, PriceCtx, Slot, MAX_SLOTS};
 
 declare_id!("9wJukMuMTPekLpkk8hEaLByJgUceY1NxWHeuBjFpmAgm");
 
 pub const DECIMALS: u32 = 6;
 /// Aggregator prices have 9 decimals; Fp has 12.
 const PRICE_TO_FP: i128 = 1_000;
-/// Minimum LP value relative to open notional for LP withdrawals.
-const MIN_LP_COVER_BPS: i64 = 1_000;
 
 #[program]
 pub mod perp_engine {
     use super::*;
 
+    pub fn init_exchange(ctx: Context<InitExchange>, args: InitExchangeArgs) -> Result<()> {
+        require!(
+            (args.insurance_share_bps as u32 + args.protection_share_bps as u32 + args.keeper_share_bps as u32) <= 10_000,
+            PerpError::InvalidConfig
+        );
+        let e = &mut ctx.accounts.exchange;
+        e.admin = ctx.accounts.admin.key();
+        e.collateral_mint = ctx.accounts.collateral_mint.key();
+        e.vault = ctx.accounts.vault.key();
+        e.protection_fee_account = args.protection_fee_account;
+        e.keeper_fee_account = args.keeper_fee_account;
+        e.insurance_share_bps = args.insurance_share_bps;
+        e.protection_share_bps = args.protection_share_bps;
+        e.keeper_share_bps = args.keeper_share_bps;
+        e.bump = ctx.bumps.exchange;
+        Ok(())
+    }
+
     pub fn init_market(ctx: Context<InitMarket>, args: InitMarketArgs) -> Result<()> {
-        require!(args.im_bps > args.mm_bps && args.mm_bps > 0 && args.fee_bps <= 100, PerpError::InvalidConfig);
-        require!(args.max_price_age_secs > 0 && args.skew_scale > 0, PerpError::InvalidConfig);
+        require!(args.im_bps > args.mm_bps && args.mm_bps > 0, PerpError::InvalidConfig);
+        require!(args.taker_fee_bps <= 100 && args.band_bps > 0 && args.band_bps <= 2_000, PerpError::InvalidConfig);
+        require!(args.tick_size > 0 && args.lot_size > 0 && args.max_price_age_secs > 0, PerpError::InvalidConfig);
         require_keys_eq!(ctx.accounts.risk_market.feed, ctx.accounts.feed.key(), PerpError::InvalidConfig);
+        let e = &mut ctx.accounts.exchange;
         let m = &mut ctx.accounts.market;
-        m.admin = ctx.accounts.admin.key();
+        m.exchange = e.key();
+        m.index = e.n_markets;
         m.feed = ctx.accounts.feed.key();
         m.risk_market = ctx.accounts.risk_market.key();
-        m.collateral_mint = ctx.accounts.collateral_mint.key();
-        m.vault = ctx.accounts.vault.key();
-        m.hedge_authority = args.hedge_authority;
+        m.book = ctx.accounts.book.key();
+        m.event_queue = ctx.accounts.event_queue.key();
+        m.tick_size = args.tick_size;
+        m.lot_size = args.lot_size;
         m.im_weight = Fp::from_bps(args.im_bps as i64).raw();
         m.mm_weight = Fp::from_bps(args.mm_bps as i64).raw();
-        m.fee = Fp::from_bps(args.fee_bps as i64).raw();
-        m.skew_scale = Fp::from_int(args.skew_scale as i64).raw();
+        m.taker_fee = Fp::from_bps(args.taker_fee_bps as i64).raw();
+        m.band_bps = args.band_bps;
         m.max_price_age_secs = args.max_price_age_secs;
         m.funding_last_ts = Clock::get()?.unix_timestamp;
         m.bump = ctx.bumps.market;
+        ctx.accounts.book.load_init()?.market = m.key();
+        ctx.accounts.event_queue.load_init()?.market = m.key();
+        e.n_markets += 1;
+        emit!(MarketCreated { market: m.key(), index: m.index, feed: m.feed });
         Ok(())
     }
 
-    // ----- LP vault -----
+    // ----- Collateral -----
 
-    pub fn deposit_lp(ctx: Context<LpFlow>, amount: u64) -> Result<()> {
-        require!(amount > 0, PerpError::InvalidAmount);
-        let px = price_ctx(&ctx.accounts.feed, &ctx.accounts.risk_market, &ctx.accounts.market)?;
-        let m = &mut ctx.accounts.market;
-        let value = m.lp_value(px.settle_price()).map_err(math_err)?;
-        let amt = units(amount)?;
-        let shares = if m.lp_shares == 0 || value.raw() <= 0 {
-            amt
-        } else {
-            amt.mul_down(Fp(m.lp_shares)).map_err(math_err)?.div_down(value).map_err(math_err)?
-        };
-        token::transfer(
-            CpiContext::new(
-                ctx.accounts.token_program.key(),
-                Transfer {
-                    from: ctx.accounts.owner_collateral.to_account_info(),
-                    to: ctx.accounts.vault.to_account_info(),
-                    authority: ctx.accounts.owner.to_account_info(),
-                },
-            ),
-            amount,
-        )?;
-        let m = &mut ctx.accounts.market;
-        m.lp_balance = m.lp_balance.checked_add(amt.raw()).ok_or(error!(PerpError::MathOverflow))?;
-        m.lp_shares = m.lp_shares.checked_add(shares.raw()).ok_or(error!(PerpError::MathOverflow))?;
-        let lp = &mut ctx.accounts.lp;
-        lp.owner = ctx.accounts.owner.key();
-        lp.market = m.key();
-        lp.shares = lp.shares.checked_add(shares.raw()).ok_or(error!(PerpError::MathOverflow))?;
-        m.check_solvency(ctx.accounts.vault.amount.checked_add(amount).ok_or(error!(PerpError::MathOverflow))?)?;
-        emit!(LpDeposited { market: m.key(), owner: lp.owner, amount, shares: shares.raw() });
+    pub fn create_margin_account(ctx: Context<CreateMargin>) -> Result<()> {
+        let a = &mut ctx.accounts.margin;
+        a.owner = ctx.accounts.owner.key();
+        a.exchange = ctx.accounts.exchange.key();
+        a.bump = ctx.bumps.margin;
         Ok(())
     }
 
-    /// Withdrawals pause while the market is Critical or Halted, and must
-    /// leave the vault covering at least 10% of open notional.
-    pub fn withdraw_lp(ctx: Context<LpFlow>, shares: i128) -> Result<()> {
-        let px = price_ctx(&ctx.accounts.feed, &ctx.accounts.risk_market, &ctx.accounts.market)?;
-        require!(px.state < RiskState::Critical, PerpError::WithdrawalsPaused);
-        require!(shares > 0 && shares <= ctx.accounts.lp.shares, PerpError::InvalidAmount);
-        let m = &ctx.accounts.market;
-        let price = px.settle_price();
-        let value = m.lp_value(price).map_err(math_err)?;
-        let out = value.mul_down(Fp(shares)).map_err(math_err)?.div_down(Fp(m.lp_shares)).map_err(math_err)?;
-        let out = out.min(Fp(m.lp_balance));
-        let amount = out.to_units_down(DECIMALS).map_err(math_err)?;
-        let paid = units(amount)?;
-        let remaining = value.sub(paid).map_err(math_err)?;
-        let oi_notional = Fp(m.oi_long).max(Fp(m.oi_short)).mul_up(price).map_err(math_err)?;
-        require!(remaining >= oi_notional.mul_up(Fp::from_bps(MIN_LP_COVER_BPS)).map_err(math_err)?, PerpError::VaultUtilization);
-
-        let seeds = m.seeds();
-        let seeds: &[&[u8]] = &seeds.iter().map(|s| s.as_slice()).collect::<Vec<_>>();
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
-                Transfer {
-                    from: ctx.accounts.vault.to_account_info(),
-                    to: ctx.accounts.owner_collateral.to_account_info(),
-                    authority: ctx.accounts.market.to_account_info(),
-                },
-                &[seeds],
-            ),
-            amount,
-        )?;
-        let m = &mut ctx.accounts.market;
-        m.lp_balance -= paid.raw();
-        m.lp_shares -= shares;
-        ctx.accounts.lp.shares -= shares;
-        m.check_solvency(ctx.accounts.vault.amount - amount)?;
-        emit!(LpWithdrawn { market: m.key(), owner: ctx.accounts.owner.key(), amount, shares });
-        Ok(())
-    }
-
-    // ----- Trader collateral -----
-
-    pub fn deposit(ctx: Context<TraderFlow>, amount: u64) -> Result<()> {
+    pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         require!(amount > 0, PerpError::InvalidAmount);
         token::transfer(
             CpiContext::new(
@@ -150,217 +120,481 @@ pub mod perp_engine {
             ),
             amount,
         )?;
-        let amt = units(amount)?.raw();
-        let t = &mut ctx.accounts.trader;
-        t.owner = ctx.accounts.owner.key();
-        t.market = ctx.accounts.market.key();
-        t.collateral = t.collateral.checked_add(amt).ok_or(error!(PerpError::MathOverflow))?;
-        let m = &mut ctx.accounts.market;
-        m.trader_collateral = m.trader_collateral.checked_add(amt).ok_or(error!(PerpError::MathOverflow))?;
-        m.check_solvency(ctx.accounts.vault.amount + amount)?;
-        emit!(CollateralMoved { market: m.key(), owner: t.owner, amount: amt });
+        let amt = units(amount)?;
+        let a = &mut ctx.accounts.margin;
+        a.collateral = add(a.collateral, amt)?;
+        let e = &mut ctx.accounts.exchange;
+        e.total_collateral = add(e.total_collateral, amt)?;
+        e.check_solvency(ctx.accounts.vault.amount + amount)?;
+        emit!(CollateralMoved { account: a.key(), amount: amt.raw() });
         Ok(())
     }
 
-    pub fn withdraw(ctx: Context<TraderFlow>, amount: u64) -> Result<()> {
-        let px = price_ctx(&ctx.accounts.feed, &ctx.accounts.risk_market, &ctx.accounts.market)?;
-        let mut m = ctx.accounts.market.params(&ctx.accounts.risk_market);
-        accrue(&mut ctx.accounts.market, &px)?;
-        m.cum_funding = Fp(ctx.accounts.market.cum_funding);
-        let t = &ctx.accounts.trader;
+    /// Remaining accounts: (PerpMarket, MarketFeed, RiskMarket) for every
+    /// market the account holds a position or orders in.
+    pub fn withdraw<'info>(ctx: Context<'info, Withdraw<'info>>, amount: u64) -> Result<()> {
         let amt = units(amount)?;
-        let new_coll = Fp(t.collateral).sub(amt).map_err(math_err)?;
+        let views = load_views(ctx.accounts.exchange.key(), None, ctx.remaining_accounts)?;
+        let a = &ctx.accounts.margin;
+        let new_coll = Fp(a.collateral).sub(amt).map_err(math_err)?;
         require!(!new_coll.is_neg(), PerpError::InsufficientCollateral);
-        // Conservative: free collateral must hold at both prices.
-        for price in [px.trading, px.reference] {
-            let h = engine::account_health(new_coll, &t.position(), &m, price).map_err(math_err)?;
-            require!(!h.free_collateral().map_err(math_err)?.is_neg(), PerpError::InsufficientCollateral);
+        let slots = a.slots();
+        require!(engine::initial_ok(new_coll, &slots, &views).map_err(views_err)?, PerpError::InsufficientCollateral);
+        // While diverging, also hold initial margin at both feeds.
+        for k in [engine::PriceKind::Trading, engine::PriceKind::Reference] {
+            let h = engine::health(new_coll, &slots, &views, k).map_err(views_err)?;
+            require!(h.equity >= h.maintenance, PerpError::InsufficientCollateral);
         }
-        let seeds = ctx.accounts.market.seeds();
-        let seeds: &[&[u8]] = &seeds.iter().map(|s| s.as_slice()).collect::<Vec<_>>();
+        let e = &ctx.accounts.exchange;
+        let seeds: &[&[u8]] = &[b"exchange", &[e.bump]];
         token::transfer(
             CpiContext::new_with_signer(
                 ctx.accounts.token_program.key(),
                 Transfer {
                     from: ctx.accounts.vault.to_account_info(),
                     to: ctx.accounts.owner_collateral.to_account_info(),
-                    authority: ctx.accounts.market.to_account_info(),
+                    authority: ctx.accounts.exchange.to_account_info(),
                 },
                 &[seeds],
             ),
             amount,
         )?;
-        ctx.accounts.trader.collateral = new_coll.raw();
-        let mk = &mut ctx.accounts.market;
-        mk.trader_collateral -= amt.raw();
-        mk.check_solvency(ctx.accounts.vault.amount - amount)?;
-        emit!(CollateralMoved { market: mk.key(), owner: ctx.accounts.owner.key(), amount: -amt.raw() });
+        ctx.accounts.margin.collateral = new_coll.raw();
+        let e = &mut ctx.accounts.exchange;
+        e.total_collateral = Fp(e.total_collateral).sub(amt).map_err(math_err)?.raw();
+        e.check_solvency(ctx.accounts.vault.amount - amount)?;
+        emit!(CollateralMoved { account: ctx.accounts.margin.key(), amount: -amt.raw() });
         Ok(())
     }
 
-    // ----- Trading -----
+    // ----- Orders -----
 
-    /// Trade signed `size` (base, raw 1e12 fixed point) with a price limit
-    /// (raw 1e12): max price for buys, min price for sells.
-    pub fn trade(ctx: Context<TradeCtx>, size: i128, limit_price: i128) -> Result<()> {
-        let px = price_ctx(&ctx.accounts.feed, &ctx.accounts.risk_market, &ctx.accounts.market)?;
-        accrue(&mut ctx.accounts.market, &px)?;
-        let mut mp = ctx.accounts.market.params(&ctx.accounts.risk_market);
-        mp.cum_funding = Fp(ctx.accounts.market.cum_funding);
-        let t = &ctx.accounts.trader;
-        let old = t.position();
-        let m = &ctx.accounts.market;
-        let r = engine::trade(Fp(t.collateral), &old, Fp(size), Fp(limit_price), &mp, &px, Fp(m.oi_long), Fp(m.oi_short))
-            .map_err(math_err)?
-            .map_err(reject_err)?;
+    /// Remaining accounts: (PerpMarket, MarketFeed, RiskMarket) for every
+    /// other market the account holds a position or orders in.
+    pub fn place_order<'info>(mut ctx: Context<'info, PlaceOrder<'info>>, args: PlaceArgs) -> Result<()> {
+        let side = OrderSide::from_u8(args.side).ok_or(error!(PerpError::InvalidOrder))?;
+        let otype = match args.order_type {
+            0 => OrderType::Limit,
+            1 => OrderType::Market,
+            2 => OrderType::PostOnly,
+            3 => OrderType::Ioc,
+            _ => return err!(PerpError::InvalidOrder),
+        };
+        require!(args.size > 0 && args.price > 0, PerpError::InvalidOrder);
+        let a = &mut ctx.accounts;
+        refresh_market(&mut a.market, &a.feed, &a.risk_market, &a.book)?;
+        let this = market_view(&a.market, &a.feed, &a.risk_market)?;
+        let mut views = load_views(a.exchange.key(), Some(this.index), ctx.remaining_accounts)?;
+        views.push(this);
 
-        let m = &mut ctx.accounts.market;
-        m.apply_trade(&old, &r).map_err(math_err)?;
-        m.volume = m.volume.saturating_add(Fp(size).abs().map_err(math_err)?.mul_down(r.price).map_err(math_err)?.raw() as u128);
-        let t = &mut ctx.accounts.trader;
-        t.set_position(&r.position, r.collateral);
-        t.liq_count = 0;
-        m.check_solvency(ctx.accounts.vault.amount)?;
-        emit!(Traded {
+        let m = &a.market;
+        let lot = Fp(m.lot_size);
+        let price = Fp(m.tick_size).mul_int(args.price as i128).map_err(math_err)?;
+        let size = lot.mul_int(args.size as i128).map_err(math_err)?;
+        require!(engine::within_band(price, &this.px, m.band_bps).map_err(math_err)?, PerpError::OutsideBand);
+
+        let margin_key = a.margin.key();
+        let si = a.margin.slot_index(m.index)?;
+        let old = a.margin.slots[si].to_slot();
+        let signed = size.mul_int(side.sign() as i128).map_err(math_err)?;
+        let reducing = !old.pos.base.is_zero() && (old.pos.base.raw() > 0) != (signed.raw() > 0) && size <= old.pos.base.abs().map_err(math_err)?;
+        if args.reduce_only || this.reduce_only {
+            require!(reducing, PerpError::ReduceOnly);
+        }
+
+        let mut book = a.book.load_mut()?;
+        let mut queue = a.event_queue.load_mut()?;
+        if otype == OrderType::PostOnly {
+            require!(!book.would_cross(side, args.price), PerpError::WouldCross);
+        }
+        let mut coll = Fp(a.margin.collateral);
+        let mut slot = old;
+        let mut fees = Fp::ZERO;
+        let mut filled = 0u64;
+        if otype != OrderType::PostOnly {
+            require!(queue.free() >= book::MAX_MATCHES, PerpError::QueueFull);
+            let r = book.match_taker(margin_key, side, args.price, args.size);
+            for (s, q) in &r.self_cancelled {
+                let q = lot.mul_int(*q as i128).map_err(math_err)?;
+                match s {
+                    OrderSide::Bid => slot.open_bids = slot.open_bids.sub(q).map_err(math_err)?.max(Fp::ZERO),
+                    OrderSide::Ask => slot.open_asks = slot.open_asks.sub(q).map_err(math_err)?.max(Fp::ZERO),
+                }
+            }
+            for f in &r.fills {
+                let fp = Fp(m.tick_size).mul_int(f.price as i128).map_err(math_err)?;
+                let q = lot.mul_int(f.size as i128).map_err(math_err)?;
+                let delta = engine::fill(&mut slot.pos, q.mul_int(side.sign() as i128).map_err(math_err)?, fp, this.cum_funding).map_err(math_err)?;
+                let fee = q.mul_up(fp).and_then(|n| n.mul_up(Fp(m.taker_fee))).map_err(math_err)?;
+                coll = coll.add(delta).and_then(|c| c.sub(fee)).map_err(math_err)?;
+                fees = fees.add(fee).map_err(math_err)?;
+                queue.push(FillEvent {
+                    maker: f.maker,
+                    taker: margin_key,
+                    maker_order_id: f.maker_order_id,
+                    price: f.price,
+                    size: f.size,
+                    seq: 0,
+                    taker_side: args.side,
+                    _pad: [0; 7],
+                });
+                emit!(Fill { market: m.key(), maker: f.maker, taker: margin_key, price: f.price, size: f.size, taker_side: args.side });
+            }
+            filled = r.filled;
+            if r.remaining > 0 && otype == OrderType::Limit {
+                rest(&mut book, &mut slot, side, margin_key, &args, r.remaining, lot)?;
+            }
+        } else {
+            rest(&mut book, &mut slot, side, margin_key, &args, args.size, lot)?;
+        }
+        drop(book);
+        drop(queue);
+
+        // Risk hooks on exposure-increasing orders.
+        let worst_new = slot.pos.base.add(slot.open_bids).map_err(math_err)?.abs().map_err(math_err)?.max(slot.pos.base.sub(slot.open_asks).map_err(math_err)?.abs().map_err(math_err)?);
+        let worst_old = old.pos.base.add(old.open_bids).map_err(math_err)?.abs().map_err(math_err)?.max(old.pos.base.sub(old.open_asks).map_err(math_err)?.abs().map_err(math_err)?);
+        let m = &mut a.market;
+        m.apply_oi(&old.pos, &slot.pos).map_err(math_err)?;
+        if worst_new > worst_old {
+            let resting = worst_new.sub(slot.pos.base.abs().map_err(math_err)?).map_err(math_err)?;
+            let oi_after = Fp(m.oi_long).max(Fp(m.oi_short)).add(resting).map_err(math_err)?;
+            engine::check_limits(&this, worst_new, oi_after).map_err(|r| match r {
+                engine::LimitReject::ReduceOnly => error!(PerpError::ReduceOnly),
+                engine::LimitReject::OiCap => error!(PerpError::OiCap),
+                engine::LimitReject::AccountCap => error!(PerpError::AccountCap),
+            })?;
+            let mut slots = a.margin.slots();
+            slots[si] = slot;
+            require!(engine::initial_ok(coll, &slots, &views).map_err(views_err)?, PerpError::InsufficientCollateral);
+        }
+        let delta_coll = coll.sub(Fp(a.margin.collateral)).map_err(math_err)?;
+        a.margin.slots[si].store(&slot);
+        a.margin.collateral = coll.raw();
+        a.margin.liq_count = 0;
+        let e = &mut a.exchange;
+        e.total_collateral = Fp(e.total_collateral).add(delta_coll).map_err(math_err)?.raw();
+        e.fee_pool = Fp(e.fee_pool).add(fees).map_err(math_err)?.raw();
+        m.volume = m.volume.saturating_add(filled as u128);
+        e.check_solvency(a.vault.amount)?;
+        emit!(OrderPlaced {
             market: m.key(),
-            owner: t.owner,
-            size,
-            price: r.price.raw(),
-            fee: r.fee.raw(),
-            base_after: t.base,
-            settled_at_reference: px.diverging(),
+            account: margin_key,
+            side: args.side,
+            order_type: args.order_type,
+            price: args.price,
+            size: args.size,
+            filled,
+            client_id: args.client_id,
+            index_is_reference: this.px.diverging(),
         });
         Ok(())
     }
 
-    /// Permissionless. Each call in a new slot while the account is unhealthy
-    /// adds a confirmation; once the market's required count is reached the
-    /// liquidation executes. A healthy check resets the count.
-    pub fn liquidate(ctx: Context<Liquidate>) -> Result<()> {
-        let slot = Clock::get()?.slot;
-        let px = price_ctx(&ctx.accounts.feed, &ctx.accounts.risk_market, &ctx.accounts.market)?;
-        accrue(&mut ctx.accounts.market, &px)?;
-        let mut mp = ctx.accounts.market.params(&ctx.accounts.risk_market);
-        mp.cum_funding = Fp(ctx.accounts.market.cum_funding);
-        let t = &mut ctx.accounts.trader;
-        let pos = t.position();
-        require!(!pos.base.is_zero(), PerpError::NothingToLiquidate);
-        if !engine::is_liquidatable(Fp(t.collateral), &pos, &mp, &px).map_err(math_err)? {
-            t.liq_count = 0;
-            emit!(LiquidationCheck { market: t.market, owner: t.owner, confirmations: 0, required: px.liq_confirmations(), healthy: true });
+    pub fn cancel_order(mut ctx: Context<CancelOrder>, side: u8, order_id: u64) -> Result<()> {
+        let side = OrderSide::from_u8(side).ok_or(error!(PerpError::InvalidOrder))?;
+        let a = &mut ctx.accounts;
+        let o = a.book.load_mut()?.cancel(side, order_id, a.margin.key()).map_err(|_| error!(PerpError::OrderNotFound))?;
+        let lot = Fp(a.market.lot_size);
+        let si = a.margin.slot_index(a.market.index)?;
+        let mut s = a.margin.slots[si].to_slot();
+        let q = lot.mul_int(o.size as i128).map_err(math_err)?;
+        match side {
+            OrderSide::Bid => s.open_bids = s.open_bids.sub(q).map_err(math_err)?.max(Fp::ZERO),
+            OrderSide::Ask => s.open_asks = s.open_asks.sub(q).map_err(math_err)?.max(Fp::ZERO),
+        }
+        a.margin.slots[si].store(&s);
+        emit!(OrderCancelled { market: a.market.key(), account: a.margin.key(), order_id });
+        Ok(())
+    }
+
+    /// Permissionless crank: apply queued maker fills. Remaining accounts:
+    /// the maker margin accounts of the next events, in order (each distinct
+    /// account once is enough).
+    pub fn consume_events<'info>(ctx: Context<'info, ConsumeEvents<'info>>, limit: u8) -> Result<()> {
+        let m = &mut ctx.accounts.market;
+        let lot = Fp(m.lot_size);
+        let tick = Fp(m.tick_size);
+        let cum = Fp(m.cum_funding);
+        let mut queue = ctx.accounts.event_queue.load_mut()?;
+        let mut makers: Vec<Account<'info, MarginAccount>> = Vec::new();
+        for ai in ctx.remaining_accounts.iter() {
+            let acc = Account::<MarginAccount>::try_from(ai)?;
+            require_keys_eq!(acc.exchange, m.exchange, PerpError::WrongExchange);
+            makers.push(acc);
+        }
+        let mut delta_total = Fp::ZERO;
+        let mut done = 0u8;
+        while done < limit {
+            let Some(e) = queue.peek().copied() else { break };
+            let Some(acc) = makers.iter_mut().find(|a| a.key() == e.maker) else { break };
+            let si = acc.slot_index(m.index)?;
+            let mut s = acc.slots[si].to_slot();
+            let old = s.pos;
+            let q = lot.mul_int(e.size as i128).map_err(math_err)?;
+            // Maker trades the opposite side of the taker.
+            let maker_sign: i128 = if e.taker_side == 0 { -1 } else { 1 };
+            let delta = engine::fill(&mut s.pos, q.mul_int(maker_sign).map_err(math_err)?, tick.mul_int(e.price as i128).map_err(math_err)?, cum).map_err(math_err)?;
+            if maker_sign < 0 {
+                s.open_asks = s.open_asks.sub(q).map_err(math_err)?.max(Fp::ZERO);
+            } else {
+                s.open_bids = s.open_bids.sub(q).map_err(math_err)?.max(Fp::ZERO);
+            }
+            m.apply_oi(&old, &s.pos).map_err(math_err)?;
+            acc.slots[si].store(&s);
+            acc.collateral = Fp(acc.collateral).add(delta).map_err(math_err)?.raw();
+            delta_total = delta_total.add(delta).map_err(math_err)?;
+            queue.pop();
+            done += 1;
+        }
+        drop(queue);
+        for acc in makers.iter() {
+            acc.exit(&crate::ID)?;
+        }
+        let e = &mut ctx.accounts.exchange;
+        e.total_collateral = Fp(e.total_collateral).add(delta_total).map_err(math_err)?.raw();
+        e.check_solvency(ctx.accounts.vault.amount)?;
+        emit!(EventsConsumed { market: m.key(), count: done });
+        Ok(())
+    }
+
+    /// Permissionless: refresh the mark (EMA of book basis around the
+    /// index, bounded by oracle confidence) and accrue funding.
+    pub fn update_mark_funding(mut ctx: Context<Crank>) -> Result<()> {
+        let a = &mut ctx.accounts;
+        refresh_market(&mut a.market, &a.feed, &a.risk_market, &a.book)?;
+        emit!(MarkUpdated { market: a.market.key(), mark: a.market.mark, cum_funding: a.market.cum_funding });
+        Ok(())
+    }
+
+    // ----- Liquidation waterfall -----
+
+    /// Permissionless. Each call in a new slot while the target is
+    /// unhealthy adds a confirmation; once the required count is reached:
+    /// cancel the target's orders in this market, (1) close the needed size
+    /// through the book within the price band, (2) let the liquidator take
+    /// over any remainder at the index less a capped incentive, then
+    /// (3) cover a bankrupt account from insurance and queue any rest for
+    /// auto-deleveraging. Remaining accounts: (PerpMarket, MarketFeed,
+    /// RiskMarket) for every other market either account is in.
+    pub fn liquidate<'info>(mut ctx: Context<'info, Liquidate<'info>>, max_lots: u64) -> Result<()> {
+        let slot_now = Clock::get()?.slot;
+        let a = &mut ctx.accounts;
+        require_keys_neq!(a.target.key(), a.liquidator_margin.key(), PerpError::SelfLiquidation);
+        refresh_market(&mut a.market, &a.feed, &a.risk_market, &a.book)?;
+        let this = market_view(&a.market, &a.feed, &a.risk_market)?;
+        let mut views = load_views(a.exchange.key(), Some(this.index), ctx.remaining_accounts)?;
+        views.push(this);
+        let target_key = a.target.key();
+        {
+            let q = a.event_queue.load()?;
+            let pending = (0..q.count as usize).any(|i| q.events[(q.head as usize + i) % book::QUEUE_LEN].maker == target_key);
+            require!(!pending, PerpError::PendingFills);
+        }
+
+        let coll = Fp(a.target.collateral);
+        let slots = a.target.slots();
+        if !engine::is_liquidatable(coll, &slots, &views).map_err(views_err)? {
+            a.target.liq_count = 0;
+            emit!(LiquidationCheck { account: target_key, confirmations: 0, required: 0, healthy: true });
             return Ok(());
         }
-        let need = px.liq_confirmations();
-        if t.liq_count < need {
-            if slot > t.liq_last_slot {
-                t.liq_count += 1;
-                t.liq_last_slot = slot;
+        let need = engine::liq_confirmations(&slots, &views);
+        if a.target.liq_count < need {
+            if slot_now > a.target.liq_last_slot {
+                a.target.liq_count += 1;
+                a.target.liq_last_slot = slot_now;
             }
-            emit!(LiquidationCheck { market: t.market, owner: t.owner, confirmations: t.liq_count, required: need, healthy: false });
-            if t.liq_count < need {
+            emit!(LiquidationCheck { account: target_key, confirmations: a.target.liq_count, required: need, healthy: false });
+            if a.target.liq_count < need {
                 return Ok(());
             }
         }
 
-        let r = engine::liquidate(Fp(t.collateral), &pos, &mp, &px, &LiquidationParams::default()).map_err(math_err)?;
-        let m = &mut ctx.accounts.market;
-        let (reward, uncovered) = m.apply_liquidation(&pos, Fp(t.collateral), &r).map_err(math_err)?;
-        t.set_position(&r.position, r.collateral);
-        t.liq_count = 0;
+        let m = &a.market;
+        let lot = Fp(m.lot_size);
+        let tick = Fp(m.tick_size);
+        let lp = LiquidationParams::default();
+        let si = a.target.slot_index(m.index)?;
+        let mut ts = a.target.slots[si].to_slot();
+        require!(!ts.pos.base.is_zero(), PerpError::NothingToLiquidate);
 
-        if reward > 0 {
-            let seeds = m.seeds();
-            let seeds: &[&[u8]] = &seeds.iter().map(|s| s.as_slice()).collect::<Vec<_>>();
-            token::transfer(
-                CpiContext::new_with_signer(
-                    ctx.accounts.token_program.key(),
-                    Transfer {
-                        from: ctx.accounts.vault.to_account_info(),
-                        to: ctx.accounts.liquidator_collateral.to_account_info(),
-                        authority: m.to_account_info(),
-                    },
-                    &[seeds],
-                ),
-                reward,
-            )?;
+        // Free the target's margin: cancel its resting orders here.
+        let mut book = a.book.load_mut()?;
+        for side in [OrderSide::Bid, OrderSide::Ask] {
+            let ids: Vec<u64> = book.orders(side).iter().filter(|o| o.owner == target_key).map(|o| o.id).collect();
+            for id in ids {
+                let _ = book.cancel(side, id, target_key);
+            }
         }
-        m.check_solvency(ctx.accounts.vault.amount - reward)?;
+        ts.open_bids = Fp::ZERO;
+        ts.open_asks = Fp::ZERO;
+
+        let size = engine::liquidation_size(coll, &slots, &views, m.index, &lp).map_err(views_err)?;
+        let mut lots = ceil_lots(size, lot)?.min(lots_of(ts.pos.base.abs().map_err(math_err)?, lot)?);
+        if max_lots > 0 {
+            lots = lots.min(max_lots);
+        }
+        let sign: i128 = if ts.pos.base.raw() > 0 { 1 } else { -1 };
+        let close_side = if sign > 0 { OrderSide::Ask } else { OrderSide::Bid };
+        let band = this.px.index().mul_up(Fp::from_bps(m.band_bps as i64)).map_err(math_err)?;
+        let limit_fp = if sign > 0 { this.px.index().sub(band) } else { this.px.index().add(band) }.map_err(math_err)?;
+        let limit_ticks = (limit_fp.raw() / tick.raw()).max(1) as u64;
+
+        // (1) Through the book.
+        let mut queue = a.event_queue.load_mut()?;
+        require!(queue.free() >= book::MAX_MATCHES, PerpError::QueueFull);
+        let r = book.match_taker(target_key, close_side, limit_ticks, lots);
+        let old_pos = ts.pos;
+        let mut tcoll = coll;
+        let mut book_notional = Fp::ZERO;
+        for f in &r.fills {
+            let fp = tick.mul_int(f.price as i128).map_err(math_err)?;
+            let q = lot.mul_int(f.size as i128).map_err(math_err)?;
+            let d = engine::fill(&mut ts.pos, q.mul_int(-sign).map_err(math_err)?, fp, this.cum_funding).map_err(math_err)?;
+            tcoll = tcoll.add(d).map_err(math_err)?;
+            book_notional = book_notional.add(q.mul_up(fp).map_err(math_err)?).map_err(math_err)?;
+            queue.push(FillEvent {
+                maker: f.maker,
+                taker: target_key,
+                maker_order_id: f.maker_order_id,
+                price: f.price,
+                size: f.size,
+                seq: 0,
+                taker_side: close_side as u8,
+                _pad: [0; 7],
+            });
+        }
+        drop(queue);
+        drop(book);
+        let (fee_liq, fee_ins) = canary_math::margin::liquidation_fee_split(book_notional, &lp).map_err(math_err)?;
+        tcoll = tcoll.sub(fee_liq).and_then(|c| c.sub(fee_ins)).map_err(math_err)?;
+
+        // (2) Liquidator takeover of the remainder.
+        let mut lcoll = Fp(a.liquidator_margin.collateral);
+        let mut taken = 0u64;
+        if r.remaining > 0 {
+            let q = lot.mul_int(r.remaining as i128).map_err(math_err)?;
+            let tp = engine::takeover_price(&this.px, sign, &lp, q).map_err(math_err)?;
+            let d = engine::fill(&mut ts.pos, q.mul_int(-sign).map_err(math_err)?, tp, this.cum_funding).map_err(math_err)?;
+            tcoll = tcoll.add(d).map_err(math_err)?;
+            let li = a.liquidator_margin.slot_index(m.index)?;
+            let mut ls = a.liquidator_margin.slots[li].to_slot();
+            let lold = ls.pos;
+            let ld = engine::fill(&mut ls.pos, q.mul_int(sign).map_err(math_err)?, tp, this.cum_funding).map_err(math_err)?;
+            lcoll = lcoll.add(ld).map_err(math_err)?;
+            let mut lslots = a.liquidator_margin.slots();
+            lslots[li] = ls;
+            require!(engine::initial_ok(lcoll.add(fee_liq).map_err(math_err)?, &lslots, &views).map_err(views_err)?, PerpError::InsufficientCollateral);
+            a.market.apply_oi(&lold, &ls.pos).map_err(math_err)?;
+            a.liquidator_margin.slots[li].store(&ls);
+            taken = r.remaining;
+        }
+        lcoll = lcoll.add(fee_liq).map_err(math_err)?;
+        a.market.apply_oi(&old_pos, &ts.pos).map_err(math_err)?;
+        a.target.slots[si].store(&ts);
+
+        // (3) Insurance for a bankrupt account with nothing left to close.
+        let e = &mut a.exchange;
+        let mut insurance = Fp(e.insurance).add(fee_ins).map_err(math_err)?;
+        let flat = a.target.slots.iter().all(|s| s.active == 0 || s.base == 0);
+        let (mut used, mut rest) = (Fp::ZERO, Fp::ZERO);
+        if flat && tcoll.is_neg() {
+            (used, rest) = engine::absorb(tcoll, &mut insurance).map_err(math_err)?;
+            tcoll = Fp::ZERO;
+            e.adl_deficit = Fp(e.adl_deficit).add(rest).map_err(math_err)?.raw();
+        }
+        // total_collateral moves by both accounts' changes; fees and the
+        // insurance top-up are internal transfers.
+        let d_target = tcoll.sub(coll).map_err(math_err)?;
+        let d_liq = lcoll.sub(Fp(a.liquidator_margin.collateral)).map_err(math_err)?;
+        e.total_collateral = Fp(e.total_collateral).add(d_target).and_then(|x| x.add(d_liq)).map_err(math_err)?.raw();
+        e.insurance = insurance.raw();
+        a.target.collateral = tcoll.raw();
+        a.target.liq_count = 0;
+        a.liquidator_margin.collateral = lcoll.raw();
+        e.check_solvency(a.vault.amount)?;
         emit!(Liquidated {
-            market: m.key(),
-            owner: t.owner,
-            liquidator: ctx.accounts.liquidator.key(),
-            fraction: r.fraction.raw(),
-            price: r.price.raw(),
-            reward,
-            insurance_fee: r.to_insurance.raw(),
-            bad_debt: r.bad_debt.raw(),
-            uncovered: uncovered.raw(),
-            settled_at_reference: px.diverging(),
+            account: target_key,
+            liquidator: a.liquidator_margin.key(),
+            market: a.market.key(),
+            via_book: r.filled,
+            taken_over: taken,
+            liquidator_fee: fee_liq.raw(),
+            insurance_fee: fee_ins.raw(),
+            insurance_used: used.raw(),
+            adl_deficit_added: rest.raw(),
+            index_is_reference: this.px.diverging(),
         });
         Ok(())
     }
 
-    /// Permissionless funding accrual.
-    pub fn update_funding(ctx: Context<Crank>) -> Result<()> {
-        let px = price_ctx(&ctx.accounts.feed, &ctx.accounts.risk_market, &ctx.accounts.market)?;
-        accrue(&mut ctx.accounts.market, &px)
-    }
-
-    // ----- Vault hedging (protection program) -----
-
-    /// The protection program's PDA draws LP funds to buy canary protection
-    /// for the vault. Drawn funds stay on the LP's books at cost.
-    pub fn hedge_draw(ctx: Context<Hedge>, amount: u64) -> Result<()> {
-        let m = &ctx.accounts.market;
-        let amt = units(amount)?;
-        require!(amt <= Fp(m.lp_balance), PerpError::InsufficientCollateral);
-        let seeds = m.seeds();
-        let seeds: &[&[u8]] = &seeds.iter().map(|s| s.as_slice()).collect::<Vec<_>>();
-        token::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
-                Transfer {
-                    from: ctx.accounts.vault.to_account_info(),
-                    to: ctx.accounts.hedge_collateral.to_account_info(),
-                    authority: ctx.accounts.market.to_account_info(),
-                },
-                &[seeds],
-            ),
-            amount,
-        )?;
-        let m = &mut ctx.accounts.market;
-        m.lp_balance -= amt.raw();
-        m.hedge_outstanding += amt.raw();
-        m.check_solvency(ctx.accounts.vault.amount - amount)?;
-        emit!(HedgeFlow { market: m.key(), amount: amt.raw(), outstanding: m.hedge_outstanding });
+    /// (4) Auto-deleveraging, only once insurance is exhausted: haircut the
+    /// unrealized profit of a profitable position by up to the outstanding
+    /// deficit. The keeper picks the highest `adl_score` (profit x leverage);
+    /// scores are emitted so anyone can audit the ranking.
+    pub fn auto_deleverage<'info>(mut ctx: Context<'info, Adl<'info>>) -> Result<()> {
+        let a = &mut ctx.accounts;
+        let e = &a.exchange;
+        require!(e.adl_deficit > 0 && e.insurance == 0, PerpError::AdlNotNeeded);
+        let this = market_view(&a.market, &a.feed, &a.risk_market)?;
+        let mut views = load_views(e.key(), Some(this.index), ctx.remaining_accounts)?;
+        views.push(this);
+        let si = a.counterparty.slot_index(a.market.index)?;
+        let mut s = a.counterparty.slots[si].to_slot();
+        let upnl = s.pos.upnl(this.px.mark).map_err(math_err)?;
+        require!(upnl.raw() > 0, PerpError::AdlNotNeeded);
+        let h = engine::health(Fp(a.counterparty.collateral), &a.counterparty.slots(), &views, engine::PriceKind::Mark).map_err(views_err)?;
+        let score = canary_math::margin::adl_score(&s.pos, this.px.mark, h.equity).map_err(math_err)?;
+        let cut = upnl.min(Fp(e.adl_deficit));
+        // Raising the cost basis by `cut` lowers the position's PnL by `cut`.
+        s.pos.quote = s.pos.quote.add(cut).map_err(math_err)?;
+        a.counterparty.slots[si].store(&s);
+        let e = &mut a.exchange;
+        e.adl_deficit = Fp(e.adl_deficit).sub(cut).map_err(math_err)?.raw();
+        emit!(Deleveraged { account: a.counterparty.key(), market: a.market.key(), haircut: cut.raw(), adl_score: score.raw(), deficit_left: e.adl_deficit });
         Ok(())
     }
 
-    /// Return hedge proceeds (payouts or unwinds) to the LP vault.
-    pub fn hedge_return(ctx: Context<Hedge>, amount: u64) -> Result<()> {
-        token::transfer(
-            CpiContext::new(
-                ctx.accounts.token_program.key(),
-                Transfer {
-                    from: ctx.accounts.hedge_collateral.to_account_info(),
-                    to: ctx.accounts.vault.to_account_info(),
-                    authority: ctx.accounts.hedge_authority.to_account_info(),
-                },
-            ),
-            amount,
-        )?;
-        let amt = units(amount)?.raw();
-        let m = &mut ctx.accounts.market;
-        m.lp_balance += amt;
-        m.hedge_outstanding = (m.hedge_outstanding - amt).max(0);
-        m.check_solvency(ctx.accounts.vault.amount + amount)?;
-        emit!(HedgeFlow { market: m.key(), amount: -amt, outstanding: m.hedge_outstanding });
+    /// Permissionless: split accumulated trading fees between the insurance
+    /// fund, the protection vault (auto-hedging budget) and keeper rewards.
+    pub fn distribute_fees(ctx: Context<DistributeFees>) -> Result<()> {
+        let e = &ctx.accounts.exchange;
+        let pool = Fp(e.fee_pool);
+        let part = |bps: u16| pool.mul_down(Fp::from_bps(bps as i64)).and_then(|x| x.to_units_down(DECIMALS));
+        let to_prot = part(e.protection_share_bps).map_err(math_err)?;
+        let to_keep = part(e.keeper_share_bps).map_err(math_err)?;
+        let to_ins = pool.mul_down(Fp::from_bps(e.insurance_share_bps as i64)).map_err(math_err)?;
+        let seeds: &[&[u8]] = &[b"exchange", &[e.bump]];
+        for (to, amt) in [(&ctx.accounts.protection_fee_account, to_prot), (&ctx.accounts.keeper_fee_account, to_keep)] {
+            if amt > 0 {
+                token::transfer(
+                    CpiContext::new_with_signer(
+                        ctx.accounts.token_program.key(),
+                        Transfer { from: ctx.accounts.vault.to_account_info(), to: to.to_account_info(), authority: ctx.accounts.exchange.to_account_info() },
+                        &[seeds],
+                    ),
+                    amt,
+                )?;
+            }
+        }
+        let e = &mut ctx.accounts.exchange;
+        let out = units(to_prot)?.add(units(to_keep)?).map_err(math_err)?;
+        e.fee_pool = pool.sub(out).and_then(|x| x.sub(to_ins)).map_err(math_err)?.raw();
+        e.insurance = Fp(e.insurance).add(to_ins).map_err(math_err)?.raw();
+        e.check_solvency(ctx.accounts.vault.amount - to_prot - to_keep)?;
+        emit!(FeesDistributed { insurance: to_ins.raw(), protection: to_prot, keepers: to_keep });
         Ok(())
     }
 }
 
+// ----- Helpers -----
+
 fn units(amount: u64) -> Result<Fp> {
     Fp::from_units(amount, DECIMALS).map_err(math_err)
+}
+
+fn add(a: i128, b: Fp) -> Result<i128> {
+    a.checked_add(b.raw()).ok_or(error!(PerpError::MathOverflow))
 }
 
 fn math_err(e: MathError) -> Error {
@@ -370,202 +604,298 @@ fn math_err(e: MathError) -> Error {
     }
 }
 
-fn reject_err(r: TradeReject) -> Error {
-    match r {
-        TradeReject::ReduceOnly => error!(PerpError::ReduceOnly),
-        TradeReject::OiCap => error!(PerpError::OiCap),
-        TradeReject::AccountCap => error!(PerpError::AccountCap),
-        TradeReject::Margin => error!(PerpError::InsufficientCollateral),
-        TradeReject::Slippage => error!(PerpError::Slippage),
+/// Health functions return InvalidInput when a held market's view is missing.
+fn views_err(e: MathError) -> Error {
+    match e {
+        MathError::InvalidInput => error!(PerpError::MissingMarketAccounts),
+        e => math_err(e),
     }
 }
 
-fn price_ctx(feed: &AccountLoader<MarketFeed>, risk: &RiskMarket, market: &PerpMarket) -> Result<PriceCtx> {
+fn lots_of(base: Fp, lot: Fp) -> Result<u64> {
+    Ok((base.raw() / lot.raw()).max(0) as u64)
+}
+
+fn ceil_lots(base: Fp, lot: Fp) -> Result<u64> {
+    Ok(canary_math::fixed::ceil_div(base.raw(), lot.raw()).max(0) as u64)
+}
+
+fn rest(book: &mut OrderBook, slot: &mut Slot, side: OrderSide, owner: Pubkey, args: &PlaceArgs, lots: u64, lot: Fp) -> Result<()> {
+    book.insert(side, owner, args.price, lots, args.client_id, args.reduce_only).map_err(|e| match e {
+        book::BookError::Full => error!(PerpError::BookFull),
+        book::BookError::WouldCross => error!(PerpError::WouldCross),
+        book::BookError::NotFound => error!(PerpError::OrderNotFound),
+    })?;
+    let q = lot.mul_int(lots as i128).map_err(math_err)?;
+    match side {
+        OrderSide::Bid => slot.open_bids = slot.open_bids.add(q).map_err(math_err)?,
+        OrderSide::Ask => slot.open_asks = slot.open_asks.add(q).map_err(math_err)?,
+    }
+    Ok(())
+}
+
+fn price_ctx(market: &PerpMarket, feed: &MarketFeed, risk: &RiskMarket) -> Result<(PriceCtx, Fp)> {
     let now = Clock::get()?.unix_timestamp;
-    let f = feed.load()?;
-    let h = &f.health;
+    let h = &feed.health;
     require!(h.last_ts > 0 && now - h.last_ts <= market.max_price_age_secs, PerpError::StalePrice);
     require!(h.trading > 0 && h.reference > 0, PerpError::StalePrice);
-    Ok(PriceCtx {
+    let mut px = PriceCtx {
         trading: Fp(h.trading as i128 * PRICE_TO_FP),
         reference: Fp(h.reference as i128 * PRICE_TO_FP),
         deviation_bps: h.deviation_bps,
         state: risk.risk_state(),
+        mark: Fp::ZERO,
+    };
+    let conf = px.trading.mul_up(Fp::from_bps(h.conf_bps as i64)).map_err(math_err)?;
+    // Mark = current index + smoothed book basis, bounded by confidence, so
+    // it is always anchored on the (failover-aware) index.
+    let p = MarkParams::default();
+    let band = conf.mul_down(p.conf_mult).map_err(math_err)?.max(px.index().mul_down(p.min_band).map_err(math_err)?);
+    let idx = px.index();
+    px.mark = idx
+        .add(Fp(market.ema_basis))
+        .map_err(math_err)?
+        .clamp(idx.sub(band).map_err(math_err)?, idx.add(band).map_err(math_err)?);
+    Ok((px, conf))
+}
+
+fn market_view(market: &PerpMarket, feed: &AccountLoader<MarketFeed>, risk: &RiskMarket) -> Result<MarketView> {
+    let f = feed.load()?;
+    let (px, _) = price_ctx(market, &f, risk)?;
+    let l = risk.raw_limits();
+    Ok(MarketView {
+        index: market.index,
+        px,
+        im_weight: Fp(market.im_weight),
+        mm_weight: Fp(market.mm_weight),
+        max_leverage: Fp(l.max_leverage),
+        margin_mult: Fp(l.margin_mult),
+        oi_cap: Fp(l.oi_cap),
+        account_cap: Fp(l.account_cap),
+        reduce_only: l.reduce_only,
+        cum_funding: Fp(market.cum_funding),
     })
 }
 
-fn accrue(m: &mut PerpMarket, px: &PriceCtx) -> Result<()> {
+/// Update the mark's book basis and accrue funding for one market.
+fn refresh_market(m: &mut PerpMarket, feed: &AccountLoader<MarketFeed>, risk: &RiskMarket, book: &AccountLoader<OrderBook>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
-    let index = px.settle_price();
-    let mark = engine::skew_mark(index, Fp(m.oi_long), Fp(m.oi_short), Fp(m.skew_scale)).map_err(math_err)?;
+    let (px, conf) = {
+        let f = feed.load()?;
+        price_ctx(m, &f, risk)?
+    };
+    let mid = book.load()?.mid().map(|t| Fp(m.tick_size).mul_int(t as i128)).transpose().map_err(math_err)?;
+    let mut ms = MarkState { ema_basis: Fp(m.ema_basis), mark: Fp(m.mark) };
+    let index = px.index();
+    let mark = ms.update(index, conf, mid, &MarkParams::default()).map_err(math_err)?;
     let mut fs = FundingState { cumulative: Fp(m.cum_funding), last_ts: m.funding_last_ts };
     fs.accrue(mark, index, now, &FundingParams::default()).map_err(math_err)?;
+    m.ema_basis = ms.ema_basis.raw();
+    m.mark = mark.raw();
     m.cum_funding = fs.cumulative.raw();
     m.funding_last_ts = fs.last_ts;
     Ok(())
 }
 
+/// Parse (PerpMarket, MarketFeed, RiskMarket) triples.
+fn load_views<'info>(exchange: Pubkey, skip: Option<u16>, rem: &'info [AccountInfo<'info>]) -> Result<Vec<MarketView>> {
+    require!(rem.len() % 3 == 0, PerpError::MissingMarketAccounts);
+    let mut out = Vec::with_capacity(rem.len() / 3);
+    for c in rem.chunks(3) {
+        let market = Account::<PerpMarket>::try_from(&c[0])?;
+        require_keys_eq!(market.exchange, exchange, PerpError::WrongExchange);
+        if Some(market.index) == skip {
+            continue;
+        }
+        require_keys_eq!(c[1].key(), market.feed, PerpError::MissingMarketAccounts);
+        require_keys_eq!(c[2].key(), market.risk_market, PerpError::MissingMarketAccounts);
+        let feed = AccountLoader::<MarketFeed>::try_from(&c[1])?;
+        let risk = Account::<RiskMarket>::try_from(&c[2])?;
+        out.push(market_view(&market, &feed, &risk)?);
+    }
+    Ok(out)
+}
+
+// ----- Accounts -----
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone)]
+pub struct InitExchangeArgs {
+    pub protection_fee_account: Pubkey,
+    pub keeper_fee_account: Pubkey,
+    pub insurance_share_bps: u16,
+    pub protection_share_bps: u16,
+    pub keeper_share_bps: u16,
+}
+
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct InitMarketArgs {
-    pub market_id: [u8; 16],
+    /// Price tick, raw 1e12 fixed point quote per base.
+    pub tick_size: i128,
+    /// Size lot, raw 1e12 fixed point base.
+    pub lot_size: i128,
     pub im_bps: u32,
     pub mm_bps: u32,
-    pub fee_bps: u32,
-    /// Skew (base units) at which the funding premium reaches 100%.
-    pub skew_scale: u64,
+    pub taker_fee_bps: u32,
+    /// Orders must be within this distance of the oracle index.
+    pub band_bps: u32,
     pub max_price_age_secs: i64,
-    pub hedge_authority: Pubkey,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone)]
+pub struct PlaceArgs {
+    /// 0 bid, 1 ask.
+    pub side: u8,
+    /// 0 limit, 1 market, 2 post-only, 3 IOC.
+    pub order_type: u8,
+    /// Limit price in ticks (worst acceptable price for market orders).
+    pub price: u64,
+    /// Size in lots.
+    pub size: u64,
+    pub client_id: u64,
+    pub reduce_only: bool,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Exchange {
+    pub admin: Pubkey,
+    pub collateral_mint: Pubkey,
+    pub vault: Pubkey,
+    pub protection_fee_account: Pubkey,
+    pub keeper_fee_account: Pubkey,
+    pub insurance: i128,
+    pub fee_pool: i128,
+    /// Algebraic sum of all margin account collateral.
+    pub total_collateral: i128,
+    /// Bad debt beyond the insurance fund, awaiting auto-deleveraging.
+    pub adl_deficit: i128,
+    pub n_markets: u16,
+    pub insurance_share_bps: u16,
+    pub protection_share_bps: u16,
+    pub keeper_share_bps: u16,
+    pub bump: u8,
+}
+
+impl Exchange {
+    /// Claims on the vault never exceed its balance (plus the recorded
+    /// deficit that auto-deleveraging is removing from profitable PnL).
+    pub fn check_solvency(&self, vault_amount: u64) -> Result<()> {
+        let held = units(vault_amount)?.add(Fp(self.adl_deficit)).map_err(math_err)?;
+        let owed = Fp(self.total_collateral).add(Fp(self.insurance)).and_then(|x| x.add(Fp(self.fee_pool))).map_err(math_err)?;
+        require!(owed <= held && self.insurance >= 0 && self.fee_pool >= 0 && self.adl_deficit >= 0, PerpError::Insolvent);
+        Ok(())
+    }
 }
 
 #[account]
 #[derive(InitSpace)]
 pub struct PerpMarket {
-    pub admin: Pubkey,
+    pub exchange: Pubkey,
     pub feed: Pubkey,
     pub risk_market: Pubkey,
-    pub collateral_mint: Pubkey,
-    pub vault: Pubkey,
-    pub hedge_authority: Pubkey,
-    pub market_id: [u8; 16],
+    pub book: Pubkey,
+    pub event_queue: Pubkey,
+    pub index: u16,
+    pub tick_size: i128,
+    pub lot_size: i128,
     pub im_weight: i128,
     pub mm_weight: i128,
-    pub fee: i128,
-    pub skew_scale: i128,
+    pub taker_fee: i128,
+    pub band_bps: u32,
     pub max_price_age_secs: i64,
+    pub ema_basis: i128,
+    pub mark: i128,
     pub cum_funding: i128,
     pub funding_last_ts: i64,
     pub oi_long: i128,
     pub oi_short: i128,
-    /// Sum of all positions' quote cost basis (signed).
-    pub net_quote: i128,
-    pub lp_balance: i128,
-    pub lp_shares: i128,
-    pub hedge_outstanding: i128,
-    pub insurance: i128,
-    pub trader_collateral: i128,
-    pub bad_debt_total: i128,
     pub volume: u128,
     pub bump: u8,
 }
 
 impl PerpMarket {
-    pub fn seeds(&self) -> [Vec<u8>; 3] {
-        [b"market".to_vec(), self.feed.to_bytes().to_vec(), vec![self.bump]]
-    }
-
-    pub fn params(&self, r: &RiskMarket) -> MarketParams {
-        let l = r.raw_limits();
-        MarketParams {
-            im_weight: Fp(self.im_weight),
-            mm_weight: Fp(self.mm_weight),
-            fee: Fp(self.fee),
-            max_leverage: Fp(l.max_leverage),
-            margin_mult: Fp(l.margin_mult),
-            oi_cap: Fp(l.oi_cap),
-            account_cap: Fp(l.account_cap),
-            reduce_only: l.reduce_only,
-            cum_funding: Fp(self.cum_funding),
-        }
-    }
-
-    /// LP equity: balance plus hedges at cost, minus traders' net unrealized
-    /// PnL at `price` (the vault holds the other side of every position).
-    pub fn lp_value(&self, price: Fp) -> canary_math::MResult<Fp> {
-        let net_base = Fp(self.oi_long).sub(Fp(self.oi_short))?;
-        let trader_upnl = net_base.mul_down(price)?.sub(Fp(self.net_quote))?;
-        Fp(self.lp_balance).add(Fp(self.hedge_outstanding))?.sub(trader_upnl)
-    }
-
-    pub fn apply_position_change(&mut self, old: &Position, new: &Position) -> canary_math::MResult<()> {
+    /// OI = sum of long bases and sum of short bases.
+    pub fn apply_oi(&mut self, old: &Position, new: &Position) -> canary_math::MResult<()> {
         let (mut l, mut s) = (Fp(self.oi_long), Fp(self.oi_short));
         if old.base.raw() > 0 { l = l.sub(old.base)?; } else { s = s.add(old.base)?; }
         if new.base.raw() > 0 { l = l.add(new.base)?; } else { s = s.sub(new.base)?; }
         self.oi_long = l.raw();
         self.oi_short = s.raw();
-        self.net_quote = Fp(self.net_quote).sub(old.quote)?.add(new.quote)?.raw();
-        Ok(())
-    }
-
-    /// Ledger update for a validated trade.
-    pub fn apply_trade(&mut self, old: &Position, r: &engine::TradeResult) -> canary_math::MResult<()> {
-        self.apply_position_change(old, &r.position)?;
-        self.lp_balance = Fp(self.lp_balance).add(r.to_lp)?.raw();
-        self.trader_collateral = Fp(self.trader_collateral).sub(r.to_lp)?.raw();
-        Ok(())
-    }
-
-    /// Ledger update for a liquidation. Returns the liquidator reward in
-    /// token base units (to transfer out of the vault) and the loss the
-    /// insurance fund could not cover (borne by the LP vault).
-    pub fn apply_liquidation(&mut self, old: &Position, old_coll: Fp, r: &engine::LiquidationResult) -> canary_math::MResult<(u64, Fp)> {
-        let reward = r.to_liquidator.to_units_down(DECIMALS)?;
-        let reward_dust = r.to_liquidator.sub(Fp::from_units(reward, DECIMALS)?)?;
-        self.apply_position_change(old, &r.position)?;
-        let mut insurance = Fp(self.insurance).add(r.to_insurance)?.add(reward_dust)?;
-        let uncovered = canary_math::solvency::absorb_with_insurance(&mut insurance, r.bad_debt)?;
-        self.insurance = insurance.raw();
-        // LP collects the PnL the trader could pay; insurance covers the rest
-        // up to its balance; anything left is a loss to the LP vault.
-        self.lp_balance = Fp(self.lp_balance).add(r.to_lp)?.sub(uncovered)?.raw();
-        self.bad_debt_total = self.bad_debt_total.saturating_add(uncovered.raw());
-        self.trader_collateral = Fp(self.trader_collateral).sub(old_coll.sub(r.collateral)?)?.raw();
-        Ok((reward, uncovered))
-    }
-
-    /// Internal claims on the vault never exceed its token balance.
-    pub fn check_solvency(&self, vault_amount: u64) -> Result<()> {
-        let held = units(vault_amount)?;
-        let owed = Fp(self.lp_balance)
-            .add(Fp(self.insurance))
-            .and_then(|x| x.add(Fp(self.trader_collateral)))
-            .map_err(math_err)?;
-        require!(owed <= held && self.lp_balance >= 0 && self.insurance >= 0 && self.trader_collateral >= 0, PerpError::Insolvent);
         Ok(())
     }
 }
 
-#[account]
-#[derive(InitSpace)]
-pub struct Trader {
-    pub owner: Pubkey,
-    pub market: Pubkey,
-    pub collateral: i128,
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Default, InitSpace)]
+pub struct SlotData {
+    pub market: u16,
+    pub active: u8,
     pub base: i128,
     pub quote: i128,
     pub last_cum_funding: i128,
-    pub liq_count: u8,
-    pub liq_last_slot: u64,
+    pub open_bids: i128,
+    pub open_asks: i128,
 }
 
-impl Trader {
-    pub fn position(&self) -> Position {
-        Position { market: 0, base: Fp(self.base), quote: Fp(self.quote), last_cum_funding: Fp(self.last_cum_funding) }
+impl SlotData {
+    pub fn to_slot(&self) -> Slot {
+        Slot {
+            market: self.market,
+            active: self.active == 1,
+            pos: Position { market: self.market, base: Fp(self.base), quote: Fp(self.quote), last_cum_funding: Fp(self.last_cum_funding) },
+            open_bids: Fp(self.open_bids),
+            open_asks: Fp(self.open_asks),
+        }
     }
 
-    pub fn set_position(&mut self, p: &Position, collateral: Fp) {
-        self.base = p.base.raw();
-        self.quote = p.quote.raw();
-        self.last_cum_funding = p.last_cum_funding.raw();
-        self.collateral = collateral.raw();
+    pub fn store(&mut self, s: &Slot) {
+        self.base = s.pos.base.raw();
+        self.quote = s.pos.quote.raw();
+        self.last_cum_funding = s.pos.last_cum_funding.raw();
+        self.open_bids = s.open_bids.raw();
+        self.open_asks = s.open_asks.raw();
+        // Free the slot once flat with no orders.
+        self.active = (self.base != 0 || self.open_bids != 0 || self.open_asks != 0) as u8;
     }
 }
 
 #[account]
 #[derive(InitSpace)]
-pub struct LpAccount {
+pub struct MarginAccount {
     pub owner: Pubkey,
-    pub market: Pubkey,
-    pub shares: i128,
+    pub exchange: Pubkey,
+    pub collateral: i128,
+    pub slots: [SlotData; MAX_SLOTS],
+    pub liq_count: u8,
+    pub liq_last_slot: u64,
+    pub bump: u8,
+}
+
+impl MarginAccount {
+    pub fn slots(&self) -> [Slot; MAX_SLOTS] {
+        let mut out = [Slot::default(); MAX_SLOTS];
+        for (o, s) in out.iter_mut().zip(self.slots.iter()) {
+            *o = s.to_slot();
+        }
+        out
+    }
+
+    /// The slot for `market`, allocating a free one if needed.
+    pub fn slot_index(&mut self, market: u16) -> Result<usize> {
+        if let Some(i) = self.slots.iter().position(|s| s.active == 1 && s.market == market) {
+            return Ok(i);
+        }
+        let i = self.slots.iter().position(|s| s.active == 0).ok_or(error!(PerpError::TooManyMarkets))?;
+        self.slots[i] = SlotData { market, active: 1, ..Default::default() };
+        Ok(i)
+    }
 }
 
 #[derive(Accounts)]
-pub struct InitMarket<'info> {
-    #[account(init, payer = admin, space = 8 + PerpMarket::INIT_SPACE, seeds = [b"market", feed.key().as_ref()], bump)]
-    pub market: Box<Account<'info, PerpMarket>>,
-    pub feed: AccountLoader<'info, MarketFeed>,
-    pub risk_market: Box<Account<'info, RiskMarket>>,
+pub struct InitExchange<'info> {
+    #[account(init, payer = admin, space = 8 + Exchange::INIT_SPACE, seeds = [b"exchange"], bump)]
+    pub exchange: Box<Account<'info, Exchange>>,
     pub collateral_mint: Box<Account<'info, Mint>>,
-    #[account(init, payer = admin, seeds = [b"vault", market.key().as_ref()], bump, token::mint = collateral_mint, token::authority = market)]
+    #[account(init, payer = admin, seeds = [b"vault", exchange.key().as_ref()], bump, token::mint = collateral_mint, token::authority = exchange)]
     pub vault: Box<Account<'info, TokenAccount>>,
     #[account(mut)]
     pub admin: Signer<'info>,
@@ -574,127 +904,217 @@ pub struct InitMarket<'info> {
 }
 
 #[derive(Accounts)]
-pub struct LpFlow<'info> {
-    #[account(mut, has_one = feed, has_one = risk_market, has_one = vault)]
+pub struct InitMarket<'info> {
+    #[account(mut, has_one = admin)]
+    pub exchange: Box<Account<'info, Exchange>>,
+    #[account(init, payer = admin, space = 8 + PerpMarket::INIT_SPACE, seeds = [b"market", exchange.n_markets.to_le_bytes().as_ref()], bump)]
     pub market: Box<Account<'info, PerpMarket>>,
     pub feed: AccountLoader<'info, MarketFeed>,
     pub risk_market: Box<Account<'info, RiskMarket>>,
+    /// Pre-allocated by the client (too large for CPI init).
+    #[account(zero)]
+    pub book: AccountLoader<'info, OrderBook>,
+    #[account(zero)]
+    pub event_queue: AccountLoader<'info, EventQueue>,
     #[account(mut)]
-    pub vault: Box<Account<'info, TokenAccount>>,
-    #[account(init_if_needed, payer = owner, space = 8 + LpAccount::INIT_SPACE, seeds = [b"lp", market.key().as_ref(), owner.key().as_ref()], bump)]
-    pub lp: Box<Account<'info, LpAccount>>,
-    #[account(mut, token::mint = market.collateral_mint, token::authority = owner)]
-    pub owner_collateral: Box<Account<'info, TokenAccount>>,
-    #[account(mut)]
-    pub owner: Signer<'info>,
-    pub token_program: Program<'info, Token>,
+    pub admin: Signer<'info>,
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-pub struct TraderFlow<'info> {
-    #[account(mut, has_one = feed, has_one = risk_market, has_one = vault)]
-    pub market: Box<Account<'info, PerpMarket>>,
-    pub feed: AccountLoader<'info, MarketFeed>,
-    pub risk_market: Box<Account<'info, RiskMarket>>,
-    #[account(mut)]
-    pub vault: Box<Account<'info, TokenAccount>>,
-    #[account(init_if_needed, payer = owner, space = 8 + Trader::INIT_SPACE, seeds = [b"trader", market.key().as_ref(), owner.key().as_ref()], bump)]
-    pub trader: Box<Account<'info, Trader>>,
-    #[account(mut, token::mint = market.collateral_mint, token::authority = owner)]
-    pub owner_collateral: Box<Account<'info, TokenAccount>>,
+pub struct CreateMargin<'info> {
+    pub exchange: Box<Account<'info, Exchange>>,
+    #[account(init, payer = owner, space = 8 + MarginAccount::INIT_SPACE, seeds = [b"margin", exchange.key().as_ref(), owner.key().as_ref()], bump)]
+    pub margin: Box<Account<'info, MarginAccount>>,
     #[account(mut)]
     pub owner: Signer<'info>,
-    pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
-pub struct TradeCtx<'info> {
-    #[account(mut, has_one = feed, has_one = risk_market, has_one = vault)]
-    pub market: Box<Account<'info, PerpMarket>>,
-    pub feed: AccountLoader<'info, MarketFeed>,
-    pub risk_market: Box<Account<'info, RiskMarket>>,
+pub struct Deposit<'info> {
+    #[account(mut, has_one = vault)]
+    pub exchange: Box<Account<'info, Exchange>>,
+    #[account(mut)]
     pub vault: Box<Account<'info, TokenAccount>>,
-    #[account(mut, seeds = [b"trader", market.key().as_ref(), owner.key().as_ref()], bump, has_one = owner)]
-    pub trader: Box<Account<'info, Trader>>,
+    #[account(mut, has_one = exchange, seeds = [b"margin", exchange.key().as_ref(), margin.owner.as_ref()], bump = margin.bump)]
+    pub margin: Box<Account<'info, MarginAccount>>,
+    #[account(mut, token::mint = exchange.collateral_mint, token::authority = owner)]
+    pub owner_collateral: Box<Account<'info, TokenAccount>>,
+    /// Anyone may top up any account.
     pub owner: Signer<'info>,
+    pub token_program: Program<'info, Token>,
 }
 
 #[derive(Accounts)]
-pub struct Liquidate<'info> {
-    #[account(mut, has_one = feed, has_one = risk_market, has_one = vault)]
+pub struct Withdraw<'info> {
+    #[account(mut, has_one = vault)]
+    pub exchange: Box<Account<'info, Exchange>>,
+    #[account(mut)]
+    pub vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, has_one = exchange, has_one = owner)]
+    pub margin: Box<Account<'info, MarginAccount>>,
+    #[account(mut, token::mint = exchange.collateral_mint)]
+    pub owner_collateral: Box<Account<'info, TokenAccount>>,
+    pub owner: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct PlaceOrder<'info> {
+    #[account(mut, has_one = vault)]
+    pub exchange: Box<Account<'info, Exchange>>,
+    pub vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, has_one = exchange, has_one = feed, has_one = risk_market, has_one = book, has_one = event_queue)]
     pub market: Box<Account<'info, PerpMarket>>,
     pub feed: AccountLoader<'info, MarketFeed>,
     pub risk_market: Box<Account<'info, RiskMarket>>,
     #[account(mut)]
+    pub book: AccountLoader<'info, OrderBook>,
+    #[account(mut)]
+    pub event_queue: AccountLoader<'info, EventQueue>,
+    #[account(mut, has_one = exchange, has_one = owner)]
+    pub margin: Box<Account<'info, MarginAccount>>,
+    pub owner: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct CancelOrder<'info> {
+    #[account(has_one = book)]
+    pub market: Box<Account<'info, PerpMarket>>,
+    #[account(mut)]
+    pub book: AccountLoader<'info, OrderBook>,
+    #[account(mut, has_one = owner, constraint = margin.exchange == market.exchange)]
+    pub margin: Box<Account<'info, MarginAccount>>,
+    pub owner: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct ConsumeEvents<'info> {
+    #[account(mut, has_one = vault)]
+    pub exchange: Box<Account<'info, Exchange>>,
     pub vault: Box<Account<'info, TokenAccount>>,
-    #[account(mut, constraint = trader.market == market.key())]
-    pub trader: Box<Account<'info, Trader>>,
-    #[account(mut, token::mint = market.collateral_mint)]
-    pub liquidator_collateral: Box<Account<'info, TokenAccount>>,
-    pub liquidator: Signer<'info>,
-    pub token_program: Program<'info, Token>,
+    #[account(mut, has_one = exchange, has_one = event_queue)]
+    pub market: Box<Account<'info, PerpMarket>>,
+    #[account(mut)]
+    pub event_queue: AccountLoader<'info, EventQueue>,
 }
 
 #[derive(Accounts)]
 pub struct Crank<'info> {
-    #[account(mut, has_one = feed, has_one = risk_market)]
+    #[account(mut, has_one = feed, has_one = risk_market, has_one = book)]
     pub market: Box<Account<'info, PerpMarket>>,
     pub feed: AccountLoader<'info, MarketFeed>,
     pub risk_market: Box<Account<'info, RiskMarket>>,
+    pub book: AccountLoader<'info, OrderBook>,
 }
 
 #[derive(Accounts)]
-pub struct Hedge<'info> {
-    #[account(mut, has_one = vault, has_one = hedge_authority)]
+pub struct Liquidate<'info> {
+    #[account(mut, has_one = vault)]
+    pub exchange: Box<Account<'info, Exchange>>,
+    pub vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, has_one = exchange, has_one = feed, has_one = risk_market, has_one = book, has_one = event_queue)]
     pub market: Box<Account<'info, PerpMarket>>,
+    pub feed: AccountLoader<'info, MarketFeed>,
+    pub risk_market: Box<Account<'info, RiskMarket>>,
+    #[account(mut)]
+    pub book: AccountLoader<'info, OrderBook>,
+    #[account(mut)]
+    pub event_queue: AccountLoader<'info, EventQueue>,
+    #[account(mut, has_one = exchange)]
+    pub target: Box<Account<'info, MarginAccount>>,
+    #[account(mut, has_one = exchange, constraint = liquidator_margin.owner == liquidator.key())]
+    pub liquidator_margin: Box<Account<'info, MarginAccount>>,
+    pub liquidator: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Adl<'info> {
+    #[account(mut)]
+    pub exchange: Box<Account<'info, Exchange>>,
+    #[account(has_one = exchange, has_one = feed, has_one = risk_market)]
+    pub market: Box<Account<'info, PerpMarket>>,
+    pub feed: AccountLoader<'info, MarketFeed>,
+    pub risk_market: Box<Account<'info, RiskMarket>>,
+    #[account(mut, has_one = exchange)]
+    pub counterparty: Box<Account<'info, MarginAccount>>,
+}
+
+#[derive(Accounts)]
+pub struct DistributeFees<'info> {
+    #[account(mut, has_one = vault, has_one = protection_fee_account, has_one = keeper_fee_account)]
+    pub exchange: Box<Account<'info, Exchange>>,
     #[account(mut)]
     pub vault: Box<Account<'info, TokenAccount>>,
-    #[account(mut, token::mint = market.collateral_mint, token::authority = hedge_authority)]
-    pub hedge_collateral: Box<Account<'info, TokenAccount>>,
-    pub hedge_authority: Signer<'info>,
+    #[account(mut)]
+    pub protection_fee_account: Box<Account<'info, TokenAccount>>,
+    #[account(mut)]
+    pub keeper_fee_account: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
 }
 
-#[event]
-pub struct LpDeposited {
-    pub market: Pubkey,
-    pub owner: Pubkey,
-    pub amount: u64,
-    pub shares: i128,
-}
+// ----- Events -----
 
 #[event]
-pub struct LpWithdrawn {
+pub struct MarketCreated {
     pub market: Pubkey,
-    pub owner: Pubkey,
-    pub amount: u64,
-    pub shares: i128,
+    pub index: u16,
+    pub feed: Pubkey,
 }
 
 #[event]
 pub struct CollateralMoved {
-    pub market: Pubkey,
-    pub owner: Pubkey,
+    pub account: Pubkey,
     pub amount: i128,
 }
 
 #[event]
-pub struct Traded {
+pub struct OrderPlaced {
     pub market: Pubkey,
-    pub owner: Pubkey,
-    pub size: i128,
-    pub price: i128,
-    pub fee: i128,
-    pub base_after: i128,
-    pub settled_at_reference: bool,
+    pub account: Pubkey,
+    pub side: u8,
+    pub order_type: u8,
+    pub price: u64,
+    pub size: u64,
+    pub filled: u64,
+    pub client_id: u64,
+    pub index_is_reference: bool,
+}
+
+#[event]
+pub struct Fill {
+    pub market: Pubkey,
+    pub maker: Pubkey,
+    pub taker: Pubkey,
+    pub price: u64,
+    pub size: u64,
+    pub taker_side: u8,
+}
+
+#[event]
+pub struct OrderCancelled {
+    pub market: Pubkey,
+    pub account: Pubkey,
+    pub order_id: u64,
+}
+
+#[event]
+pub struct EventsConsumed {
+    pub market: Pubkey,
+    pub count: u8,
+}
+
+#[event]
+pub struct MarkUpdated {
+    pub market: Pubkey,
+    pub mark: i128,
+    pub cum_funding: i128,
 }
 
 #[event]
 pub struct LiquidationCheck {
-    pub market: Pubkey,
-    pub owner: Pubkey,
+    pub account: Pubkey,
     pub confirmations: u8,
     pub required: u8,
     pub healthy: bool,
@@ -702,34 +1122,47 @@ pub struct LiquidationCheck {
 
 #[event]
 pub struct Liquidated {
-    pub market: Pubkey,
-    pub owner: Pubkey,
+    pub account: Pubkey,
     pub liquidator: Pubkey,
-    pub fraction: i128,
-    pub price: i128,
-    pub reward: u64,
+    pub market: Pubkey,
+    pub via_book: u64,
+    pub taken_over: u64,
+    pub liquidator_fee: i128,
     pub insurance_fee: i128,
-    pub bad_debt: i128,
-    pub uncovered: i128,
-    pub settled_at_reference: bool,
+    pub insurance_used: i128,
+    pub adl_deficit_added: i128,
+    pub index_is_reference: bool,
 }
 
 #[event]
-pub struct HedgeFlow {
+pub struct Deleveraged {
+    pub account: Pubkey,
     pub market: Pubkey,
-    pub amount: i128,
-    pub outstanding: i128,
+    pub haircut: i128,
+    pub adl_score: i128,
+    pub deficit_left: i128,
+}
+
+#[event]
+pub struct FeesDistributed {
+    pub insurance: i128,
+    pub protection: u64,
+    pub keepers: u64,
 }
 
 #[error_code]
 pub enum PerpError {
     #[msg("Invalid configuration")]
     InvalidConfig,
-    #[msg("Amount must be positive and within balance")]
+    #[msg("Amount must be positive")]
     InvalidAmount,
+    #[msg("Invalid order")]
+    InvalidOrder,
     #[msg("Oracle price is stale")]
     StalePrice,
-    #[msg("Market is reduce-only")]
+    #[msg("Order price outside the oracle band")]
+    OutsideBand,
+    #[msg("Reduce-only")]
     ReduceOnly,
     #[msg("Open interest cap reached")]
     OiCap,
@@ -737,14 +1170,28 @@ pub enum PerpError {
     AccountCap,
     #[msg("Insufficient collateral")]
     InsufficientCollateral,
-    #[msg("Price outside limit")]
-    Slippage,
+    #[msg("Post-only order would cross")]
+    WouldCross,
+    #[msg("Order book side is full")]
+    BookFull,
+    #[msg("Event queue is full; crank consume_events")]
+    QueueFull,
+    #[msg("Order not found")]
+    OrderNotFound,
+    #[msg("Too many markets for one margin account")]
+    TooManyMarkets,
+    #[msg("Market accounts for a held position are missing")]
+    MissingMarketAccounts,
+    #[msg("Account belongs to another exchange")]
+    WrongExchange,
+    #[msg("Target has unprocessed fills; crank first")]
+    PendingFills,
     #[msg("No position to liquidate")]
     NothingToLiquidate,
-    #[msg("LP withdrawals are paused while the market is Critical or Halted")]
-    WithdrawalsPaused,
-    #[msg("Withdrawal would leave the vault under-covering open interest")]
-    VaultUtilization,
+    #[msg("Cannot liquidate yourself")]
+    SelfLiquidation,
+    #[msg("Auto-deleveraging not needed or not applicable")]
+    AdlNotNeeded,
     #[msg("Solvency check failed")]
     Insolvent,
     #[msg("Arithmetic overflow")]
