@@ -5,11 +5,12 @@
   "type": "module",
   "description": "Canary Markets keeper network, agent traders, indexer/API and devnet demo",
   "scripts": {
-    "test": "node --test --experimental-strip-types client/*.test.ts keeper/*.test.ts keeper/agents/*.test.ts indexer/*.test.ts",
+    "test": "node --test --experimental-strip-types client/*.test.ts keeper/*.test.ts keeper/agents/*.test.ts indexer/*.test.ts scripts/lib/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "keeper": "node --experimental-strip-types keeper/main.ts",
     "agents": "node --experimental-strip-types keeper/agents/main.ts",
     "indexer": "node --experimental-strip-types indexer/main.ts",
+    "setup": "node --experimental-strip-types scripts/setup.ts",
     "demo": "node --experimental-strip-types scripts/demo.ts"
   },
   "dependencies": {
