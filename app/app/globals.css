@@ -150,7 +150,7 @@
   .pill-line { @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors border border-line-2 text-ink hover:border-ink; }
   .seg { @apply inline-flex rounded-full border border-line bg-surface-2 p-1; }
   .seg > button { @apply rounded-full px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors; }
-  .seg > button[aria-pressed="true"] { @apply bg-surface-3 text-ink; }
+  .seg > button[aria-pressed="true"], .seg > button[aria-selected="true"] { @apply bg-surface-3 text-ink; }
   .field { @apply h-11 w-full rounded-xl border border-line bg-surface-2 px-3 font-mono text-sm text-ink outline-none focus:border-line-2; }
   .num { font-variant-numeric: tabular-nums; }
   .dot-grid {

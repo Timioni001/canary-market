@@ -148,7 +148,7 @@ export function SurfaceExplorer() {
                     <button key={k} onClick={() => setPick(k)} onMouseEnter={() => setPick(k)} aria-pressed={pick === k}
                       className={`min-w-0 rounded-xl border px-2 py-4 text-left transition-colors md:px-3 md:py-5 ${pick === k ? "border-ink" : "border-transparent hover:border-line-2"}`} style={{ background: heat(s.surface[k]) }}>
                       <div className="font-display text-lg font-semibold num md:text-2xl">{(s.surface[k] * 100).toFixed(1)}%</div>
-                      <div className="font-mono text-[10px] text-ink-2">depth ${Math.round(s.depth[k] / 1000)}k</div>
+                      <div className="font-mono text-[10px] text-ink">depth ${Math.round(s.depth[k] / 1000)}k</div>
                       <span className="sr-only">chance of a {thresholdLabel(t)} drift within {horizonLabel(HORIZONS[j])}</span>
                     </button>
                   );
