@@ -25,3 +25,20 @@ export function explain(now: Sample): string[] {
   if (now.state >= 2 || Math.abs(now.deviation_bps) > 200) out.push("Liquidations need confirmation and must also be underwater on the reference price, so prints that never really happened can't liquidate you.");
   return out;
 }
+
+/** One plain sentence on the most recent limit change in a history, or null. */
+export function whyChanged(history: Sample[]): { text: string; t: number } | null {
+  for (let i = history.length - 1; i > 0; i--) {
+    const a = history[i - 1], b = history[i];
+    if (Math.abs(a.max_leverage - b.max_leverage) < 0.05 && a.state === b.state && a.reduce_only === b.reduce_only) continue;
+    const tighter = b.max_leverage < a.max_leverage;
+    const hot = hottest(b);
+    const lev = `Max leverage went from ${a.max_leverage.toFixed(1)}x to ${b.max_leverage.toFixed(1)}x`;
+    if (b.state !== a.state) {
+      return { t: b.t, text: `${lev} because the risk score ${b.state > a.state ? "rose" : "fell"} to ${Math.round(b.ema * 100)} and the market moved from ${STATES[a.state]} to ${STATES[b.state]}.` };
+    }
+    if (tighter) return { t: b.t, text: `${lev} because canary traders now price a ${Math.round(hot.p * 100)}% chance of a ${hot.label}.` };
+    return { t: b.t, text: `${lev}. Risk has stayed lower, so limits loosen step by step, at most 1x per window.` };
+  }
+  return null;
+}

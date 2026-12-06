@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, Stat } from "@/components/ui";
+import { Card, Chip, Stat, PageSkeleton } from "@/components/ui";
 import { THRESHOLDS, thresholdLabel } from "@/lib/replay";
+import { ConfirmButton } from "@/components/confirm";
 import { money, optimizeHedge, perpLossCurve, pct } from "@/lib/math";
 
 const DRIFTS = [0, 200, 500, 750, 1000, 2000];
@@ -26,8 +27,12 @@ export default function Protect() {
     return { plan: optimizeHedge(curve, offers, cover, 2000), offers, curve };
   }, [m, equity, lev, cover, horizon]);
 
-  if (!m || !plan) return null;
+  if (!m || !plan) return <PageSkeleton />;
   const { plan: p, offers } = plan;
+  const maxPay = p.shares.reduce((a, b) => a + b, 0);
+  const payout = p.cost > 0
+    ? <>You pay <b>{money(p.cost, 0)}</b> once. If the feed drifts 10% or more from the reference within {["15 minutes", "1 hour", "4 hours"][horizon]}, you receive up to <b className="text-ok">{money(maxPay, 0)}</b>. If it stays calm, the canaries settle NO and you receive nothing.</>
+    : <>At these settings there is nothing to cover.</>;
   return (
     <>
       <PageHead tag="Protect" title="One tap against a broken feed.">
@@ -95,9 +100,16 @@ export default function Protect() {
             <p className="mt-4 text-xs leading-relaxed text-ink-3">
               The basket is a staircase: each canary pays in every drift above its threshold, so the optimizer buys each step of your loss at the cheapest threshold that still covers it. The program re-checks every coverage constraint and executes atomically with a max-cost bound.
             </p>
-            <button className="pill-ink mt-5 w-full" disabled={!connected} onClick={() => setDone(true)}>
-              {connected ? (done ? "Protected (paper)" : `Protect for ${money(p.cost, 0)}`) : "Connect a wallet to protect"}
-            </button>
+            <div className="mt-5">
+              {connected ? (
+                <ConfirmButton label={done ? "Protect again" : `Protect for ${money(p.cost, 0)}`} disabled={p.cost <= 0} payout={payout} onPreview={() => setDone(true)} />
+              ) : (
+                <>
+                  <div className="rounded-xl border border-line bg-surface-2 p-3 text-sm leading-relaxed">{payout}</div>
+                  <p className="mt-3 text-center text-sm text-ink-3">Connect a wallet (top right) to protect.</p>
+                </>
+              )}
+            </div>
           </div>
         </Card>
       </div>

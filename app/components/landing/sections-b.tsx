@@ -66,19 +66,19 @@ export function SurfaceExplorer() {
   return (
     <Section eyebrow="Risk surface" title="Every cell is a live market." intro="Together they show how the market sees feed risk right now. Pick a cell to see the canary behind it.">
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <div className="card p-5">
+        <div className="card min-w-0 p-4 md:p-5">
           <div className="grid grid-cols-[auto_repeat(3,1fr)] gap-2" role="grid" aria-label="Canary odds: drift threshold by time window">
             <div />
             {HORIZONS.map((x) => <div key={x} className="tag-plain pb-1 text-center">within {horizonLabel(x)}</div>)}
             {THRESHOLDS.map((t, i) => (
               <div key={t} role="row" className="contents">
-                <div className="tag-plain flex items-center pr-2">drift &gt; {thresholdLabel(t)}</div>
+                <div className="tag-plain flex items-center pr-1 md:pr-2"><span className="hidden md:inline">drift &gt;&nbsp;</span>{thresholdLabel(t)}</div>
                 {HORIZONS.map((_, j) => {
                   const k = i * 3 + j;
                   return (
                     <button key={k} role="gridcell" onClick={() => setPick(k)} onMouseEnter={() => setPick(k)} aria-pressed={pick === k} aria-label={`${thresholdLabel(t)} within ${horizonLabel(HORIZONS[j])}: ${(s.surface[k] * 100).toFixed(1)} percent`}
-                      className={`rounded-xl border px-3 py-5 text-left transition-colors ${pick === k ? "border-canary" : "border-transparent hover:border-line-2"}`} style={{ background: heat(s.surface[k]) }}>
-                      <div className="font-display text-2xl font-semibold num">{(s.surface[k] * 100).toFixed(1)}%</div>
+                      className={`min-w-0 rounded-xl border px-2 py-4 text-left transition-colors md:px-3 md:py-5 ${pick === k ? "border-canary" : "border-transparent hover:border-line-2"}`} style={{ background: heat(s.surface[k]) }}>
+                      <div className="font-display text-lg font-semibold num md:text-2xl">{(s.surface[k] * 100).toFixed(1)}%</div>
                       <div className="font-mono text-[10px] text-ink-2">depth ${Math.round(s.depth[k] / 1000)}k</div>
                     </button>
                   );
@@ -87,7 +87,7 @@ export function SurfaceExplorer() {
             ))}
           </div>
         </div>
-        <div className="card flex flex-col p-6" aria-live="polite">
+        <div className="card flex min-w-0 flex-col p-6" aria-live="polite">
           <div className="tag-plain">Selected canary</div>
           <h3 className="mt-2 font-display text-2xl font-semibold">Will SOL-PERP's feed drift more than {thresholdLabel(th)} within {horizonLabel(h)}?</h3>
           <div className="mt-4 font-display text-5xl font-semibold text-canary">{Math.round(p * 100)}% chance</div>

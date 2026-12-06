@@ -10,7 +10,7 @@ import { INDEXER_URL } from "@/lib/indexer";
 
 const KEY = "canary.riskAccepted.v1";
 
-export function ConfirmButton({ label, payout, disabled, onConfirm, className = "" }: { label: string; payout: ReactNode; disabled?: boolean; onConfirm?: () => Promise<string | void>; className?: string }) {
+export function ConfirmButton({ label, payout, disabled, onConfirm, onPreview, className = "" }: { label: string; payout: ReactNode; disabled?: boolean; onConfirm?: () => Promise<string | void>; onPreview?: () => void; className?: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -18,6 +18,7 @@ export function ConfirmButton({ label, payout, disabled, onConfirm, className = 
     setBusy(true);
     try {
       if (!onConfirm || !INDEXER_URL) {
+        onPreview?.();
         toast.info("Preview only", { description: "The programs are not deployed to devnet yet, so nothing was sent. Your wallet was not charged." });
       } else {
         const sig = await onConfirm();

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, Heatmap, Stat } from "@/components/ui";
+import { Card, Chip, Heatmap, Stat, PageSkeleton } from "@/components/ui";
 import { TimeChart } from "@/components/chart";
 import { ConfirmButton } from "@/components/confirm";
 import { THRESHOLDS, HORIZONS, horizonLabel, thresholdLabel } from "@/lib/replay";
@@ -24,7 +24,7 @@ export default function Canaries() {
     return [{ id: `c${pick}`, points: hist.map((s) => ({ t: s.t, v: s.surface[pick] })), color: "#fb923c", kind: "area" as const }];
   }, [m, pick]);
 
-  if (!m) return null;
+  if (!m) return <PageSkeleton />;
   const p = m.now.surface[pick];
   // Effective liquidity implied by the cell's depth (cost to move 5 points),
   // which is what the pm-AMM preview needs.
