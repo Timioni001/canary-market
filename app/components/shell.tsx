@@ -4,22 +4,75 @@ import { WalletButton } from "@/components/wallet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { LayoutGrid, CandlestickChart, Bird, ShieldCheck, Landmark, Activity, History, type LucideIcon } from "lucide-react";
+import { LayoutGrid, CandlestickChart, Bird, ShieldCheck, Landmark, Activity, History, Wallet, Ellipsis, ChartNoAxesColumn, Gauge, BookOpen, ChevronDown, type LucideIcon } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { BalancePill } from "./onboarding";
 import { useLive, useMarket } from "@/lib/live";
 import { useChainLive } from "@/lib/indexer";
 import { Chip, StateBadge } from "./ui";
 import { ThemeToggle } from "./theme";
 
 
-export const NAV: { href: string; label: string; short: string; icon: LucideIcon }[] = [
-  { href: "/app", label: "Markets", short: "Markets", icon: LayoutGrid },
-  { href: "/app/trade", label: "Trade", short: "Trade", icon: CandlestickChart },
-  { href: "/app/canaries", label: "Canaries", short: "Canaries", icon: Bird },
-  { href: "/app/protect", label: "Protect", short: "Protect", icon: ShieldCheck },
-  { href: "/app/vault", label: "Vault", short: "Vault", icon: Landmark },
-  { href: "/app/risk", label: "Risk Feed", short: "Risk", icon: Activity },
-  { href: "/app/replay", label: "Replay Lab", short: "Replay", icon: History },
+type Item = { href: string; label: string; icon: LucideIcon; mobile?: boolean };
+
+/** Primary pages. On phones the ones marked mobile sit in the bottom bar. */
+export const NAV: Item[] = [
+  { href: "/app", label: "Markets", icon: LayoutGrid, mobile: true },
+  { href: "/app/trade", label: "Trade", icon: CandlestickChart, mobile: true },
+  { href: "/app/canaries", label: "Canaries", icon: Bird },
+  { href: "/app/protect", label: "Protect", icon: ShieldCheck, mobile: true },
+  { href: "/app/vault", label: "Vault", icon: Landmark },
+  { href: "/app/portfolio", label: "Portfolio", icon: Wallet, mobile: true },
 ];
+
+/** Everything else, behind a More menu. */
+export const MORE: Item[] = [
+  { href: "/app/risk", label: "Risk Feed", icon: Activity },
+  { href: "/app/replay", label: "Replay Lab", icon: History },
+  { href: "/app/metrics", label: "Metrics", icon: ChartNoAxesColumn },
+  { href: "/app/status", label: "Status", icon: Gauge },
+  { href: "/docs", label: "Docs", icon: BookOpen },
+];
+
+/** The More menu. Same items on desktop (top bar) and phones (bottom bar). */
+function MoreMenu({ path, mobile = false }: { path: string; mobile?: boolean }) {
+  const active = MORE.find((n) => isOn(path, n.href));
+  const extra = mobile ? NAV.filter((n) => !n.mobile) : [];
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        {mobile ? (
+          <button type="button" className={`flex flex-col items-center gap-1 py-2.5 text-[10px] outline-none ${active || extra.some((n) => isOn(path, n.href)) ? "font-medium text-ink" : "text-ink-3"}`}>
+            <Ellipsis className="size-5" aria-hidden strokeWidth={1.8} />
+            More
+          </button>
+        ) : (
+          <button type="button" className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] transition-colors data-[state=open]:bg-surface-3 data-[state=open]:text-ink ${active ? "bg-surface-3 font-medium text-ink" : "text-ink-2 hover:text-ink"}`}>
+            {active?.label ?? "More"}
+            <ChevronDown className="size-3.5" aria-hidden />
+          </button>
+        )}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content side={mobile ? "top" : "bottom"} align={mobile ? "end" : "center"} sideOffset={8} collisionPadding={12}
+          className="z-50 min-w-52 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_40px_rgb(0_0_0/0.18)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
+          {[...extra, ...MORE].map((n) => {
+            const Icon = n.icon;
+            const on = isOn(path, n.href);
+            return (
+              <DropdownMenu.Item key={n.href} asChild>
+                <Link href={n.href} aria-current={on ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm outline-none data-[highlighted]:bg-surface-3 ${on ? "font-medium text-ink" : "text-ink-2"}`}>
+                  <Icon className="size-4" aria-hidden strokeWidth={1.8} />
+                  {n.label}
+                </Link>
+              </DropdownMenu.Item>
+            );
+          })}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 const isOn = (path: string, href: string) => (href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href));
 
@@ -78,10 +131,12 @@ export function Shell({ children }: { children: ReactNode }) {
                 </Link>
               );
             })}
+            <MoreMenu path={path} />
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
             <span className="hidden xl:inline-flex"><SourceChip /></span>
             <RiskTicker />
+            <BalancePill />
             <ThemeToggle />
             <WalletButton />
           </div>
@@ -96,17 +151,18 @@ export function Shell({ children }: { children: ReactNode }) {
         </p>
       </main>
       {/* Mobile: bottom navigation, reachable one-handed. */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary mobile">
-        {NAV.map((n) => {
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Primary mobile">
+        {NAV.filter((n) => n.mobile).map((n) => {
           const on = isOn(path, n.href);
           const Icon = n.icon;
           return (
             <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`flex flex-col items-center gap-1 py-2.5 text-[10px] ${on ? "font-medium text-ink" : "text-ink-3"}`}>
               <Icon className="size-5" aria-hidden strokeWidth={on ? 2.2 : 1.8} />
-              {n.short}
+              {n.label}
             </Link>
           );
         })}
+        <MoreMenu path={path} mobile />
       </nav>
     </div>
   );

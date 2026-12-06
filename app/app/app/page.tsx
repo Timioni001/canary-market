@@ -5,6 +5,7 @@ import { useLive } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, Heatmap, ScoreRing, Spark, StateBadge, STATE_TEXT } from "@/components/ui";
 import { TriangleAlert } from "lucide-react";
+import { FirstTradeGuide } from "@/components/onboarding";
 import { money, pct } from "@/lib/math";
 import { hottest } from "@/lib/explain";
 
@@ -30,6 +31,7 @@ export default function Markets() {
       <PageHead tag="Markets" title="Perps that price their own oracle risk.">
         Every market is paired with canaries: prediction markets on whether its price feed drifts away from the real market. Their odds set leverage, caps and liquidation rules live.
       </PageHead>
+      <FirstTradeGuide />
 
       {!ready && (
         <div className="grid gap-4 md:grid-cols-2" role="status" aria-busy="true" aria-label="Loading markets">

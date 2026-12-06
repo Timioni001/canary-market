@@ -13,12 +13,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui-kit/too
 import { CircleHelp } from "lucide-react";
 import { money } from "@/lib/math";
 import { INDEXER_URL } from "@/lib/indexer";
+import { useAccount } from "@/lib/account";
+import { toast } from "sonner";
 
 const px = (v: number) => (v >= 100 ? v.toFixed(2) : v.toFixed(4));
 
 type OrderType = "limit" | "market" | "post-only" | "ioc";
 
-interface PaperPos { id: number; side: "long" | "short"; size: number; entry: number; lev: number }
 
 function book(mid: number, seed: number) {
   const rnd = (k: number) => {
@@ -56,8 +57,10 @@ function OrderBook({ m }: { m: MarketView }) {
   );
 }
 
-function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => void }) {
+function OrderEntry({ m }: { m: MarketView }) {
   const { connected } = useWallet();
+  const { open, account } = useAccount();
+  const first = !account.history.some((h) => h.kind === "open");
   const [side, setSide] = useState<"long" | "short">("long");
   const [type, setType] = useState<OrderType>("market");
   const [size, setSize] = useState("1000");
@@ -115,7 +118,12 @@ function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => voi
             label={blocked ? "Market is reduce-only" : `${connected ? "Place" : "Paper trade:"} ${type} ${side}`}
             disabled={blocked || notional <= 0}
             payout={payout}
-            onPreview={() => onFill({ id: Date.now(), side, size: notional, entry: mark, lev: effLev })}
+            onPreview={() => open({ market: m.symbol, side, size: notional, entry: mark, lev: effLev })}
+            done={{
+              title: `Paper ${side} opened`,
+              description: `${money(notional)} ${m.symbol} at ${effLev.toFixed(1)}x. Simulation: nothing was sent on-chain.`,
+              next: first ? { label: "Protect it", href: `/app/protect?m=${m.symbol}` } : undefined,
+            }}
           />
         ) : (
           <>
@@ -184,7 +192,8 @@ function TradeSkeleton() {
 function TradeInner() {
   const q = useSearchParams();
   const m = useMarket(q.get("m") ?? "SOL-PERP");
-  const [paper, setPaper] = useState<PaperPos[]>([]);
+  const { account, close } = useAccount();
+  const paper = account.positions.filter((p) => p.market === (m?.symbol ?? ""));
   const series = useMemo(() => {
     if (!m) return [];
     const h = m.history.slice(-240);
@@ -212,16 +221,17 @@ function TradeInner() {
           <LimitsPanel m={m} />
           <Card title="Positions">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="tag-plain"><tr className="[&>th]:pb-2 [&>th]:font-normal"><th scope="col">Side</th><th scope="col">Notional</th><th scope="col">Entry</th><th scope="col">Lev</th><th scope="col" className="text-right">uPnL</th></tr></thead>
+              <thead className="tag-plain"><tr className="[&>th]:pb-2 [&>th]:font-normal"><th scope="col">Side</th><th scope="col">Notional</th><th scope="col">Entry</th><th scope="col">Lev</th><th scope="col" className="text-right">uPnL</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {paper.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-ink-3">No positions. Place a paper order to see live margin.</td></tr>}
+                {paper.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-ink-3">No open positions in {m.symbol}. Place an order to see live margin.</td></tr>}
                 {paper.map((p) => {
                   const pnl = (p.side === "long" ? 1 : -1) * p.size * (mark / p.entry - 1);
                   return (
                     <tr key={p.id} className="border-t border-line">
                       <td className={`py-2 capitalize ${p.side === "long" ? "text-ok" : "text-err"}`}>{p.side}</td>
                       <td>{money(p.size)}</td><td>{p.entry.toFixed(3)}</td><td>{p.lev.toFixed(1)}x</td>
-                      <td className={`text-right ${pnl >= 0 ? "text-ok" : "text-err"}`}>{money(pnl)}</td>
+                      <td className={`text-right ${pnl >= 0 ? "text-ok" : "text-err"}`}>{pnl >= 0 ? "+" : ""}{money(pnl)}</td>
+                      <td className="text-right"><button type="button" onClick={() => { const r = close(p.id, mark); toast.success("Position closed", { description: `Realized ${r >= 0 ? "+" : ""}${money(r)}.` }); }} className="rounded-full border border-line px-3 py-1 text-[11px] text-ink-2 hover:border-ink hover:text-ink">Close</button></td>
                     </tr>
                   );
                 })}
@@ -230,7 +240,7 @@ function TradeInner() {
           </Card>
         </div>
         <div className="order-3 xl:order-none"><OrderBook m={m} /></div>
-        <div className="order-2 xl:order-none"><OrderEntry m={m} onFill={(p) => setPaper((x) => [p, ...x])} /></div>
+        <div className="order-2 xl:order-none"><OrderEntry m={m} /></div>
       </div>
     </>
   );

@@ -143,6 +143,7 @@ export function perpLossCurve(notional: number, equity: number, mmWeight: number
 
 export function money(v: number, digits = 1): string {
   const a = Math.abs(v), s = v < 0 ? "-" : "";
+  if (a === 0) return "$0";
   if (a >= 1e9) return `${s}$${(a / 1e9).toFixed(2)}B`;
   if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(2)}M`;
   if (a >= 1e4) return `${s}$${(a / 1e3).toFixed(digits)}k`;
