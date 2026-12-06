@@ -3,7 +3,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useWallet } from "@/components/wallet";
-import { SYMBOLS, useMarket, type MarketView } from "@/lib/live";
+import { useMarket, type MarketView } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, StateBadge, Stat } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
@@ -16,8 +16,10 @@ import { INDEXER_URL } from "@/lib/indexer";
 import { useAccount } from "@/lib/account";
 import { toast } from "sonner";
 import { PriceSource } from "@/components/price-source";
+import { MarketPicker } from "@/components/market-picker";
+import { priceDecimals } from "@/lib/format";
 
-const px = (v: number) => (v >= 100 ? v.toFixed(2) : v.toFixed(4));
+const px = (v: number) => v.toFixed(priceDecimals(v));
 
 type OrderType = "limit" | "market" | "post-only" | "ioc";
 
@@ -37,7 +39,7 @@ function OrderBook({ m }: { m: MarketView }) {
   const mid = m.now.trading * m.scale;
   const { asks, bids } = useMemo(() => book(mid, Math.round(m.now.t)), [mid, m.now.t]);
   const max = Math.max(...asks.map((a) => a.sz), ...bids.map((b) => b.sz));
-  const fmt = (v: number) => (v >= 1000 ? v.toFixed(1) : v >= 10 ? v.toFixed(3) : v.toFixed(5));
+  const fmt = (v: number) => (v >= 1000 ? v.toFixed(1) : v >= 10 ? v.toFixed(3) : v >= 1 ? v.toFixed(5) : v.toFixed(priceDecimals(v) + 1));
   const Row = ({ px, sz, side }: { px: number; sz: number; side: "ask" | "bid" }) => (
     <div className="relative grid grid-cols-2 px-2 py-[3px] font-mono text-xs">
       <div className={`absolute inset-y-0 right-0 ${side === "ask" ? "bg-err-bg" : "bg-ok-bg"}`} style={{ width: `${(sz / max) * 100}%` }} />
@@ -49,9 +51,9 @@ function OrderBook({ m }: { m: MarketView }) {
     <Card title="Order book" right={<span className="tag-plain" title="Book levels are generated around the mark until devnet programs are live">simulated depth</span>}>
       <div className="grid grid-cols-2 px-2 pb-1 tag-plain"><span>Price</span><span className="text-right">Size</span></div>
       {[...asks].reverse().map((a, k) => <Row key={`a${k}`} {...a} side="ask" />)}
-      <div className="my-1 flex items-center justify-between border-y border-line px-2 py-2">
+      <div className="my-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-y border-line px-2 py-2">
         <span className="font-display text-lg font-semibold num">{fmt(mid)}</span>
-        <span className="font-mono text-[11px] text-ink-3">mark · ref {fmt(m.now.reference * m.scale)}</span>
+        <span className="ml-auto text-right font-mono text-[11px] text-ink-3">mark · ref {fmt(m.now.reference * m.scale)}</span>
       </div>
       {bids.map((b, k) => <Row key={`b${k}`} {...b} side="bid" />)}
     </Card>
@@ -198,16 +200,17 @@ function TradeInner() {
   const series = useMemo(() => {
     if (!m) return [];
     const h = m.history.slice(-240);
+    const precision = priceDecimals(m.now.trading * m.scale);
     return [
-      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "--ink-3", width: 1 as const, dashed: true, lastValue: false },
-      { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "--ink", width: 2 as const },
+      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "--ink-3", width: 1 as const, dashed: true, lastValue: false, precision },
+      { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "--ink", width: 2 as const, precision },
     ];
   }, [m]);
   if (!m) return <TradeSkeleton />;
   const mark = m.now.trading * m.scale;
   return (
     <>
-      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : mark.toFixed(4)}`} right={<div className="flex flex-wrap gap-2">{SYMBOLS.map((x) => <a key={x} href={`/app/trade?m=${x}`} className={`rounded-full border px-3 py-1.5 font-mono text-xs ${x === m.symbol ? "border-ink text-ink" : "border-line text-ink-2"}`}>{x}</a>)}</div>}>
+      <PageHead tag={`Trade · ${m.symbol}`} title={`$${mark >= 100 ? mark.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : mark.toFixed(priceDecimals(mark))}`} right={<MarketPicker current={m.symbol} />}>
         {DESC}
       </PageHead>
       <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
@@ -231,7 +234,7 @@ function TradeInner() {
                   return (
                     <tr key={p.id} className="border-t border-line">
                       <td className={`py-2 capitalize ${p.side === "long" ? "text-ok" : "text-err"}`}>{p.side}</td>
-                      <td>{money(p.size)}</td><td>{p.entry.toFixed(3)}</td><td>{p.lev.toFixed(1)}x</td>
+                      <td>{money(p.size)}</td><td>{p.entry >= 1 ? p.entry.toFixed(3) : p.entry.toFixed(priceDecimals(p.entry))}</td><td>{p.lev.toFixed(1)}x</td>
                       <td className={`text-right ${pnl >= 0 ? "text-ok" : "text-err"}`}>{pnl >= 0 ? "+" : ""}{money(pnl)}</td>
                       <td className="text-right"><button type="button" onClick={() => { const r = close(p.id, mark); toast.success("Position closed", { description: `Realized ${r >= 0 ? "+" : ""}${money(r)}.` }); }} className="rounded-full border border-line px-3 py-1 text-[11px] text-ink-2 hover:border-ink hover:text-ink">Close</button></td>
                     </tr>

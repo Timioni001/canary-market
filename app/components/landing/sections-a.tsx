@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { useLive } from "@/lib/live";
+import { sampleAt, useLive } from "@/lib/live";
 import { useChainLive, fp } from "@/lib/indexer";
 import { StateBadge } from "@/components/ui";
 import { money } from "@/lib/math";
 import { PriceSource } from "@/components/price-source";
 
-const price = (v: number) => (v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : v >= 10 ? v.toFixed(2) : v.toFixed(4));
+import { fmtPrice as price } from "@/lib/format";
+
+/** Rows on the landing page; the rest are one click away. */
+const ROWS = 6;
 
 /** Market, mark, 1h feed risk, state, max leverage, OI used, canary volume. */
 export function MarketsTable() {
-  const { markets, idx, scaleOf } = useLive();
+  const { catalog, idx, scaleOf } = useLive();
   const { doc } = useChainLive();
   const rows = doc
     ? doc.markets.map((m) => {
@@ -21,9 +24,8 @@ export function MarketsTable() {
         const oi = fp(m.oiLong) * fp(m.mark);
         return { symbol: m.symbol, mark: fp(m.mark), risk1h: oneHour, state: m.risk?.state ?? 0, lev: fp(m.risk?.maxLeverage), oiUsed: m.risk ? oi / Math.max(1, fp(m.risk.oiCap)) : 0, vol: cells.flat().reduce((a, c) => a + Number(c?.volume ?? 0) / 1e6, 0) };
       })
-    : markets.map((m) => {
-        const s = m.replay.on.samples;
-        const now = s[Math.min(idx, s.length - 1)];
+    : catalog.slice(0, ROWS).map((m) => {
+        const now = sampleAt(m, idx);
         return {
           symbol: m.symbol, mark: now.trading * scaleOf(m), risk1h: now.surface[4], state: now.state, lev: now.max_leverage,
           // The simulator models odds and depth, not trade volume.
@@ -34,7 +36,7 @@ export function MarketsTable() {
     <section className="mx-auto max-w-[1200px] px-5 py-14" aria-labelledby="markets-h">
       <div className="mb-5 flex items-end justify-between gap-4">
         <h2 id="markets-h" className="font-display text-2xl font-semibold tracking-tight">Live markets</h2>
-        <Link href="/app" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">View all markets <ArrowRight className="size-4" aria-hidden /></Link>
+        <Link href="/app" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">{catalog.length > ROWS ? `View all ${catalog.length} markets` : "View all markets"} <ArrowRight className="size-4" aria-hidden /></Link>
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
@@ -47,7 +49,7 @@ export function MarketsTable() {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && Array.from({ length: 4 }, (_, i) => (
+            {rows.length === 0 && Array.from({ length: ROWS }, (_, i) => (
               <tr key={i} className="border-b border-line last:border-0"><td colSpan={7} className="px-5 py-4"><div className="h-5 animate-pulse rounded bg-surface-3" /></td></tr>
             ))}
             {rows.map((r) => (

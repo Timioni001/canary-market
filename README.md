@@ -119,8 +119,8 @@ Requirements: Node 22+, Rust stable. For the programs: Solana CLI (Agave) and An
 npm install && (cd app && npm install) && (cd cloudflare/api && npm install)
 cargo test --workspace          # 100 Rust tests: math, programs (host-checked logic), simulator
 npm test                        # 35 TypeScript tests: client, keeper, agents, indexer, scripts
-(cd app && npm test)            # 3 app math tests
-(cd cloudflare/api && npm test) # 10 API Worker tests: faucet, waitlist, Turnstile, drip transaction
+(cd app && npm test)            # 12 app tests: pm-AMM math, Pyth accounts, market catalog, price format
+(cd cloudflare/api && npm test) # 14 API Worker tests: faucet, waitlist, Turnstile, drip transaction, prices
 npm run typecheck
 ```
 

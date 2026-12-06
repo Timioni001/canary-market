@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useLive } from "@/lib/live";
+import { useMemo, useState } from "react";
+import { sampleIndex, useLive } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Heatmap, ScoreRing, Spark, StateBadge, STATE_TEXT } from "@/components/ui";
-import { TriangleAlert } from "lucide-react";
+import { Card, Spark, StateBadge, STATE_TEXT } from "@/components/ui";
+import { Search, TriangleAlert } from "lucide-react";
 import { FirstTradeGuide } from "@/components/onboarding";
 import { money, pct } from "@/lib/math";
 import { hottest } from "@/lib/explain";
 import { PriceSource } from "@/components/price-source";
+import { matches } from "@/lib/catalog";
+import { fmtPrice } from "@/lib/format";
 
-function fmtPrice(v: number) {
-  return v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : v >= 10 ? v.toFixed(2) : v.toFixed(4);
-}
+/** Rows shown before "Show more", so a long catalog stays quick to render. */
+const PAGE = 20;
 
 /** Drift from the reference. Past 1% it is flagged with weight and an icon, not colour. */
 function Drift({ bps }: { bps: number }) {
@@ -26,7 +28,15 @@ function Drift({ bps }: { bps: number }) {
 }
 
 export default function Markets() {
-  const { markets, idx, ready, scaleOf } = useLive();
+  const { catalog, idx, ready, scaleOf } = useLive();
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const found = useMemo(() => catalog.filter((m) => matches(m, query)), [catalog, query]);
+  const rows = found.slice(0, limit).map((m) => {
+    const s = m.replay.on.samples;
+    const i = sampleIndex(m, idx);
+    return { m, now: s[i], hist: s.slice(Math.max(0, i - 60), i + 1), scale: scaleOf(m) };
+  });
   return (
     <>
       <PageHead tag="Markets" title="Perps that price their own oracle risk.">
@@ -35,90 +45,94 @@ export default function Markets() {
       <FirstTradeGuide />
 
       {!ready && (
-        <div className="grid gap-4 md:grid-cols-2" role="status" aria-busy="true" aria-label="Loading markets">
-          {Array.from({ length: 4 }, (_, k) => <div key={k} className="h-56 animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none" />)}
+        <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading markets">
+          <div className="h-11 w-full max-w-xs animate-pulse rounded-xl bg-surface-2 motion-reduce:animate-none" />
+          <div className="h-96 animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none" />
         </div>
       )}
 
       {ready && (
-        <div className="card hidden overflow-x-auto lg:block">
-          <table className="w-full text-sm">
-            <caption className="sr-only">Perpetual markets with feed risk and live limits</caption>
-            <thead>
-              <tr className="border-b border-line text-left">
-                {["Market", "Mark", "Drift vs reference", "Risk state", "Score", "Hottest canary", "Max leverage", "OI cap", "Trend"].map((h, i) => (
-                  <th key={h} scope="col" className={`px-4 py-3 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-ink-3 ${[1, 2, 4, 6, 7].includes(i) ? "text-right" : ""}`}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {markets.map((m) => {
-                const s = m.replay.on.samples;
-                const now = s[Math.min(idx, s.length - 1)];
-                const hist = s.slice(Math.max(0, idx - 60), idx + 1);
-                const hot = hottest(now);
-                return (
-                  <tr key={m.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">
-                    <th scope="row" className="px-4 py-4 text-left font-display font-semibold"><Link href={`/app/trade?m=${m.symbol}`} className="hover:text-ink">{m.symbol}</Link></th>
-                    <td className="px-4 py-4 text-right font-mono">${fmtPrice(now.trading * scaleOf(m))}</td>
-                    <td className="px-4 py-4 text-right font-mono"><Drift bps={now.deviation_bps} /></td>
-                    <td className="px-4 py-4"><StateBadge state={now.state} /></td>
-                    <td className="px-4 py-4 text-right font-mono">{Math.round(now.ema * 100)}</td>
-                    <td className="px-4 py-4 text-ink-2"><span className="font-mono text-ink">{pct(hot.p, 0)}</span> {hot.label}</td>
-                    <td className="px-4 py-4 text-right font-mono">{now.max_leverage.toFixed(1)}x</td>
-                    <td className="px-4 py-4 text-right font-mono">{money(now.oi_cap)}</td>
-                    <td className="px-4 py-4"><Spark values={hist.map((x) => x.ema)} className={STATE_TEXT[now.state]} width={110} height={26} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <label className="relative w-full sm:max-w-xs">
+              <span className="sr-only">Search markets</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+              <input type="search" className="field pl-9 font-sans" placeholder={`Search ${catalog.length} markets`} value={query}
+                onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} autoComplete="off" spellCheck={false} />
+            </label>
+            <span className="font-mono text-xs text-ink-3" aria-live="polite">{query ? `${found.length} of ${catalog.length}` : `${catalog.length} markets`}</span>
+          </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:hidden">
-        {markets.map((m) => {
-          const s = m.replay.on.samples;
-          const now = s[Math.min(idx, s.length - 1)];
-          const hist = s.slice(Math.max(0, idx - 60), idx + 1);
-          const hot = hottest(now);
-          return (
-            <Link key={m.symbol} href={`/app/trade?m=${m.symbol}`} className="card group block p-5 transition-colors hover:border-line-2 animate-rise">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <h2 className="font-display text-xl font-semibold tracking-tight">{m.symbol}</h2>
+          {found.length === 0 && (
+            <div className="card px-5 py-10 text-center text-sm text-ink-2">No market matches &ldquo;{query.trim()}&rdquo;. Try a ticker like SOL or a name like Bitcoin.</div>
+          )}
+
+          {found.length > 0 && (
+            <div className="card hidden overflow-x-auto lg:block">
+              <table className="w-full text-sm">
+                <caption className="sr-only">Perpetual markets with feed risk and live limits</caption>
+                <thead>
+                  <tr className="border-b border-line text-left">
+                    {["Market", "Mark", "Drift vs reference", "Risk state", "Score", "Hottest canary", "Max leverage", "OI cap", "Trend"].map((h, i) => (
+                      <th key={h} scope="col" className={`px-4 py-3 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-ink-3 ${[1, 2, 4, 6, 7].includes(i) ? "text-right" : ""}`}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ m, now, hist, scale }) => {
+                    const hot = hottest(now);
+                    return (
+                      <tr key={m.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">
+                        <th scope="row" className="px-4 py-3 text-left font-normal">
+                          <Link href={`/app/trade?m=${m.symbol}`} className="block hover:text-ink">
+                            <span className="block font-display font-semibold">{m.symbol}</span>
+                            <span className="block max-w-[160px] truncate text-xs text-ink-3">{m.name}</span>
+                          </Link>
+                        </th>
+                        <td className="px-4 py-3 text-right font-mono">${fmtPrice(now.trading * scale)}</td>
+                        <td className="px-4 py-3 text-right font-mono"><Drift bps={now.deviation_bps} /></td>
+                        <td className="px-4 py-3"><StateBadge state={now.state} /></td>
+                        <td className="px-4 py-3 text-right font-mono">{Math.round(now.ema * 100)}</td>
+                        <td className="px-4 py-3 text-ink-2"><span className="font-mono text-ink">{pct(hot.p, 0)}</span> {hot.label}</td>
+                        <td className="px-4 py-3 text-right font-mono">{now.max_leverage.toFixed(1)}x</td>
+                        <td className="px-4 py-3 text-right font-mono">{money(now.oi_cap)}</td>
+                        <td className="px-4 py-3"><Spark values={hist.map((x) => x.ema)} className={STATE_TEXT[now.state]} width={110} height={26} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {found.length > 0 && (
+            <ul className="card divide-y divide-line lg:hidden" aria-label="Markets">
+              {rows.map(({ m, now, scale }) => (
+                <li key={m.symbol}>
+                  <Link href={`/app/trade?m=${m.symbol}`} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2">
+                    <span className="min-w-0">
+                      <span className="block font-display font-semibold">{m.symbol}</span>
+                      <span className="block truncate text-xs text-ink-3">{m.name}</span>
+                    </span>
                     <StateBadge state={now.state} />
-                  </div>
-                  <div className="mt-3 font-display text-3xl font-semibold num">${fmtPrice(now.trading * scaleOf(m))}</div>
-                  <div className="mt-1 font-mono text-xs text-ink-3">
-                    ref ${fmtPrice(now.reference * scaleOf(m))} · drift{" "}
-                    <Drift bps={now.deviation_bps} />
-                  </div>
-                </div>
-                <ScoreRing score={now.ema} state={now.state} size={104} />
-              </div>
-              <div className="mt-5 grid grid-cols-[auto_1fr_auto] items-end gap-5 border-t border-line pt-4">
-                <div>
-                  <div className="tag-plain mb-2">Surface</div>
-                  <Heatmap surface={now.surface} compact />
-                </div>
-                <div className="min-w-0">
-                  <div className="tag-plain">Hottest canary</div>
-                  <div className="mt-1 truncate text-sm text-ink-2">{hot.label}</div>
-                  <div className="font-mono text-sm">{pct(hot.p, 0)}</div>
-                </div>
-                <div className="text-right">
-                  <div className="tag-plain">Max lev · OI cap</div>
-                  <div className="mt-1 font-mono text-sm">{now.max_leverage.toFixed(1)}x · {money(now.oi_cap)}</div>
-                  <Spark values={hist.map((x) => x.ema)} className={STATE_TEXT[now.state]} width={110} height={26} />
-                </div>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-      {ready && <PriceSource className="mt-3" />}
+                    <span className="min-w-[88px] text-right">
+                      <span className="block font-mono text-sm">${fmtPrice(now.trading * scale)}</span>
+                      <span className="block font-mono text-xs"><Drift bps={now.deviation_bps} /></span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {found.length > limit && (
+            <div className="mt-4 flex justify-center">
+              <button type="button" className="pill-line" onClick={() => setLimit((l) => l + 40)}>Show more · {found.length - limit} left</button>
+            </div>
+          )}
+          <PriceSource className="mt-3" />
+        </>
+      )}
 
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {[

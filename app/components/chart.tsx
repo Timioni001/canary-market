@@ -17,6 +17,8 @@ export interface SeriesSpec {
   dashed?: boolean;
   /** Show the latest value on the price axis. Default true. */
   lastValue?: boolean;
+  /** Decimal places on the price axis. Default 2. */
+  precision?: number;
 }
 
 /** Resolve "--token" to the current theme's value; canvas charts can't read CSS vars. */
@@ -90,6 +92,8 @@ export function TimeChart({ series, height = 280, percent = false }: { series: S
             : c.addSeries(LineSeries, { ...common, color: css(s.color) });
         handles.current.set(s.id, h);
       }
+      // Applied on every update: the same series can switch to a coin of another size.
+      if (s.precision !== undefined) h.applyOptions({ priceFormat: { type: "price", precision: s.precision, minMove: 10 ** -s.precision } });
       h.setData(s.points.map((p) => ({ time: (EPOCH + Math.round(p.t)) as UTCTimestamp, value: p.v })));
     }
     c.timeScale().fitContent();
