@@ -20,6 +20,60 @@ export const LADDER = [
 ];
 const TONE = ["text-ok", "text-warn", "text-err", "text-halt"];
 
+/** Step 1 visual: a fanned stack of canary cards, darkest on top. */
+function CanaryStack() {
+  const cards = [
+    { q: "> 10% in 4h", p: "4%", bg: "bg-surface-3 text-ink", rot: "-rotate-3", x: "translate-x-3" },
+    { q: "> 5% in 1h", p: "26%", bg: "bg-line-2 text-ink", rot: "rotate-2", x: "-translate-x-2" },
+    { q: "> 2% in 1h", p: "37%", bg: "bg-ink-3 text-bg", rot: "-rotate-1", x: "translate-x-1" },
+    { q: "> 2% in 15m", p: "6%", bg: "bg-ink text-bg", rot: "rotate-2", x: "-translate-x-1" },
+  ];
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center px-8">
+      {cards.map((c, k) => (
+        <div key={c.q} className={`-mt-6 first:mt-0 w-full max-w-[260px] rounded-2xl px-4 py-3 shadow-[0_6px_20px_rgb(0_0_0/0.12)] ${c.bg} ${c.rot} ${c.x}`} style={{ zIndex: k }}>
+          <div className="flex items-baseline justify-between">
+            <span className="font-display text-lg font-semibold">{c.p}</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider opacity-80">YES</span>
+          </div>
+          <div className="font-mono text-[11px] opacity-80">{c.q}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Step 2 visual: surface cells feeding one score. */
+function ScoreVisual() {
+  const cells = [0.06, 0.37, 0.65, 0.01, 0.03, 0.26, 0.01, 0.02, 0.04];
+  return (
+    <div className="absolute inset-0 flex items-center justify-center gap-6 px-6">
+      <div className="grid grid-cols-3 gap-1.5">
+        {cells.map((p, k) => <div key={k} className="size-9 rounded-lg border border-line" style={{ background: heat(p) }} />)}
+      </div>
+      <svg width="40" height="12" viewBox="0 0 40 12" className="text-ink-3"><path d="M0 6h34m-5-5 6 5-6 5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+      <div className="grid size-24 place-items-center rounded-full border-[6px] border-ink bg-bg text-center">
+        <div><div className="font-display text-2xl font-semibold leading-none">31</div><div className="mt-1 font-mono text-[9px] uppercase tracking-wider text-ink-3">score</div></div>
+      </div>
+    </div>
+  );
+}
+
+/** Step 3 visual: max leverage stepping down through the states. */
+function LeverageSteps() {
+  const bars = [20, 18, 15, 12, 8, 6, 3, 2];
+  return (
+    <div className="absolute inset-x-6 bottom-6 top-8 flex items-end gap-2">
+      {bars.map((v, k) => (
+        <div key={k} className="flex flex-1 flex-col items-center gap-1.5">
+          <span className="font-mono text-[10px] text-ink-3">{v}x</span>
+          <div className={`w-full rounded-md ${k < 2 ? "bg-line-2" : k < 5 ? "bg-ink-3" : "bg-ink"}`} style={{ height: `${v * 6}px` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function HowItWorks() {
   const steps = [
     { icon: Bird, title: "Canaries price feed risk.", body: "Each perp market has a grid of canaries. Each asks whether the price feed will drift beyond a threshold within a time window, for example 5% within one hour." },
@@ -27,16 +81,21 @@ export function HowItWorks() {
     { icon: SlidersHorizontal, title: "Limits adjust automatically.", body: "As the score rises, max leverage and position limits tighten through four states. Changes are smoothed and rate capped so traders are never whipsawed." },
   ];
   return (
-    <Section id="how" eyebrow="How it works" title="Let the market price the risk. Let the exchange act on it.">
+    <Section id="how" eyebrow="How it works" title="Let the market price the risk.| Let the exchange act on it.">
       <ol className="grid gap-5 md:grid-cols-3">
         {steps.map((s, i) => (
-          <li key={s.title} className="card p-6">
-            <div className="flex items-center justify-between">
-              <s.icon className="size-6 text-ink" aria-hidden strokeWidth={1.7} />
-              <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
+          <li key={s.title} className="card overflow-hidden">
+            <div className="relative h-52 overflow-hidden border-b border-line bg-surface-2" aria-hidden>
+              {i === 0 ? <CanaryStack /> : i === 1 ? <ScoreVisual /> : <LeverageSteps />}
             </div>
-            <h3 className="mt-6 font-display text-xl font-semibold">{s.title}</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{s.body}</p>
+            <div className="p-6">
+              <div className="flex items-center justify-between">
+                <s.icon className="size-5 text-ink" aria-hidden strokeWidth={1.7} />
+                <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
+              </div>
+              <h3 className="mt-4 font-display text-xl font-semibold">{s.title}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{s.body}</p>
+            </div>
           </li>
         ))}
       </ol>
@@ -74,7 +133,7 @@ export function SurfaceExplorer() {
   const th = THRESHOLDS[Math.floor(pick / 3)], h = HORIZONS[pick % 3];
   const p = s.surface[pick], depth = s.depth[pick];
   return (
-    <Section eyebrow="Risk surface" title="Every cell is a live market." intro="Together they show how the market sees feed risk right now. Pick a cell to see the canary behind it.">
+    <Section eyebrow="Risk surface" title="Every cell| is a live market." intro="Together they show how the market sees feed risk right now. Pick a cell to see the canary behind it.">
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="card min-w-0 p-4 md:p-5">
           <div className="grid grid-cols-[auto_repeat(3,1fr)] gap-2" role="group" aria-label="Canary odds: drift threshold by time window">
@@ -134,7 +193,7 @@ export function ReplaySection() {
     ["Vault drawdown", money(r.off.summary.vault_drawdown), money(r.on.summary.vault_drawdown)],
   ] : [];
   return (
-    <Section eyebrow="Replay" title="The same incident, with and without Canary Markets." intro={r?.summary}>
+    <Section eyebrow="Replay" title="The same incident,| with and without Canary Markets." intro={r?.summary}>
       <div className="card p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <label className="flex items-center gap-3 text-sm">
@@ -201,7 +260,7 @@ export function ProtectCalc() {
   );
 
   return (
-    <Section id="protect" eyebrow="Protection" title="Every position carries risk you cannot control. Cover it in one tap." intro="The optimizer picks the cheapest set of canaries that pays out when your position would be hurt by a broken feed. The program re-checks the coverage on-chain.">
+    <Section id="protect" eyebrow="Protection" title="Every position carries risk you cannot control.| Cover it in one tap." intro="The optimizer picks the cheapest set of canaries that pays out when your position would be hurt by a broken feed. The program re-checks the coverage on-chain.">
       <Tabs defaultValue="trader" className="card p-6">
         <TabsList aria-label="Who is buying protection">
           <TabsTrigger value="trader">Traders</TabsTrigger>
@@ -223,7 +282,7 @@ export function ProtectCalc() {
               <input className="field mt-1.5" type="number" min={100} step={100} value={size} onChange={(e) => setSize(Math.max(100, Number(e.target.value) || 100))} />
             </label>
             <label className="block text-sm text-ink-2">Leverage: <span className="font-mono text-ink">{lev}x</span>
-              <input className="mt-2 w-full accent-[var(--color-canary)]" type="range" min={1} max={20} value={lev} onChange={(e) => setLev(Number(e.target.value))} />
+              <input className="mt-2 w-full accent-[var(--color-ink)]" type="range" min={1} max={20} value={lev} onChange={(e) => setLev(Number(e.target.value))} />
             </label>
             <p className="text-xs text-ink-3">A broken feed costs you even when it cannot liquidate you: limits tighten, margin rises and fills can land at distorted prices. Margin used: {money(t.equity)}.</p>
           </div>

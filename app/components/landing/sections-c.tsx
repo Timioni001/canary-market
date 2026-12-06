@@ -1,36 +1,134 @@
 "use client";
 
 import Link from "next/link";
+import { useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Bird, CandlestickChart, Check, History, Landmark, Minus, ShieldCheck, Activity, X } from "lucide-react";
 import { useLive, useMarket } from "@/lib/live";
 import { useChainLive, useRows, fp, INDEXER_URL } from "@/lib/indexer";
+import { StateBadge, heat } from "@/components/ui";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui-kit/accordion";
-import { Mark } from "@/components/shell";
 import { money, clock } from "@/lib/math";
 import { PROGRAMS, REPO, SOURCES, TESTS, explorer } from "@/lib/site";
 import { Section } from "./sections-a";
 
-export function Products() {
-  const items = [
-    { icon: CandlestickChart, name: "Trade", line: "Perpetuals with risk limits that respond in real time", href: "/app/trade" },
-    { icon: Bird, name: "Canaries", line: "Trade the probability of feed failure", href: "/app/canaries" },
-    { icon: ShieldCheck, name: "Protect", line: "One tap hedges sized to your exposure", href: "/app/protect" },
-    { icon: Landmark, name: "Vault", line: "Senior and junior tranches with automatic protection", href: "/app/vault" },
-    { icon: Activity, name: "Risk Feed", line: "Every score change and limit change, public and timestamped", href: "/app/risk" },
-    { icon: History, name: "Replay Lab", line: "Run historical incident patterns and compare outcomes", href: "/app/replay" },
-  ];
-  return (
-    <Section eyebrow="Products" title="One risk loop, six ways to use it.">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((p) => (
-          <Link key={p.name} href={p.href} className="card group flex items-start gap-4 p-5 transition-colors hover:border-line-2">
-            <p.icon className="mt-0.5 size-6 shrink-0 text-ink" aria-hidden strokeWidth={1.7} />
-            <div>
-              <h3 className="flex items-center gap-1 font-semibold">{p.name} <ArrowRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden /></h3>
-              <p className="mt-1 text-sm text-ink-2">{p.line}</p>
-            </div>
-          </Link>
+const PRODUCTS = [
+  { id: "trade", icon: CandlestickChart, name: "Trade", title: "Perps with limits that move first.", href: "/app/trade",
+    points: ["Order book with crank-matched fills", "Max leverage set live by the risk engine", "A plain reason every time a limit changes", "Liquidation only when the reference agrees"] },
+  { id: "canaries", icon: Bird, name: "Canaries", title: "Trade the odds of a broken feed.", href: "/app/canaries",
+    points: ["Nine markets per perp: 2, 5 and 10% drift", "Windows of 15 minutes, 1 hour and 4 hours", "Settles on an independent reference", "A data gap settles void at 0.50"] },
+  { id: "protect", icon: ShieldCheck, name: "Protect", title: "Cover your position in one tap.", href: "/app/protect",
+    points: ["Prices your loss if the feed breaks", "Buys the cheapest basket that covers it", "Re-checked by the program on-chain", "A plain payout line before you confirm"] },
+  { id: "vault", icon: Landmark, name: "Vault", title: "Liquidity that protects itself.", href: "/app/vault",
+    points: ["Senior and junior tranches", "Buys canaries when risk climbs", "Budget capped per epoch", "Insurance fund holds canaries too"] },
+  { id: "risk", icon: Activity, name: "Risk Feed", title: "Every decision, in public.", href: "/app/risk",
+    points: ["Score, state and limit changes", "Each entry links to its transaction", "Streamed live from the indexer", "Nothing about the engine is hidden"] },
+  { id: "replay", icon: History, name: "Replay Lab", title: "Rerun the incidents.", href: "/app/replay",
+    points: ["Four incident patterns", "Same seed, Canary off and on", "Bad debt, false liquidations, drawdown", "Charts you can scrub"] },
+] as const;
+
+type ProductId = (typeof PRODUCTS)[number]["id"];
+
+/** A phone frame with a small, real-data preview of each product. */
+function Phone({ id }: { id: ProductId }) {
+  const m = useMarket("SOL-PERP");
+  const now = m?.now;
+  const mark = now ? now.trading * m!.scale : 0;
+  const row = (l: string, r: ReactNode, k?: string) => (
+    <div key={k ?? l} className="flex items-center justify-between border-b border-line py-2.5 text-[13px] last:border-0"><span className="text-ink-2">{l}</span><span className="font-mono">{r}</span></div>
+  );
+  let body: ReactNode = <div className="h-40 animate-pulse rounded-xl bg-surface-3 motion-reduce:animate-none" />;
+  if (now) {
+    if (id === "trade") body = (
+      <>
+        <div className="text-[11px] text-ink-3">SOL-PERP</div>
+        <div className="font-display text-3xl font-semibold">${mark.toFixed(2)}</div>
+        <div className="mt-2"><StateBadge state={now.state} /></div>
+        <div className="mt-4">{row("Max leverage", `${now.max_leverage.toFixed(1)}x`)}{row("Margin", `${now.margin_mult.toFixed(2)}x`)}{row("Mode", now.reduce_only ? "Reduce-only" : "Open")}</div>
+        <div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-full bg-ink py-2 text-center text-[13px] font-semibold text-bg">Long</div><div className="rounded-full border border-line-2 py-2 text-center text-[13px] font-semibold">Short</div></div>
+      </>
+    );
+    if (id === "canaries") body = (
+      <>
+        <div className="text-[13px] text-ink-2">Will the feed drift more than 5% within 1h?</div>
+        <div className="mt-2 font-display text-4xl font-semibold">{Math.round(now.surface[4] * 100)}% chance</div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-ink p-3 text-bg"><div className="text-[10px] uppercase opacity-70">Yes</div><div className="font-mono text-sm">{(now.surface[4] * 100).toFixed(1)}¢</div></div>
+          <div className="rounded-xl border border-line-2 p-3"><div className="text-[10px] uppercase text-ink-3">No</div><div className="font-mono text-sm">{((1 - now.surface[4]) * 100).toFixed(1)}¢</div></div>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-1">{now.surface.map((p, k) => <div key={k} className="h-6 rounded-md" style={{ background: heat(p) }} />)}</div>
+      </>
+    );
+    if (id === "protect") body = (
+      <>
+        <div className="text-[11px] text-ink-3">10x long · $20,000</div>
+        <div className="mt-1 font-display text-2xl font-semibold leading-tight">Lose about $1,000 if the feed breaks.</div>
+        <div className="mt-1 text-[13px] text-ink-2">Cover 80% of it.</div>
+        <div className="mt-4">{row("2% · 1h", `${(now.surface[1] * 100).toFixed(0)}%`)}{row("5% · 1h", `${(now.surface[4] * 100).toFixed(0)}%`)}{row("10% · 1h", `${(now.surface[7] * 100).toFixed(0)}%`)}</div>
+        <div className="mt-4 rounded-full bg-ink py-2.5 text-center text-[13px] font-semibold text-bg">Protect</div>
+      </>
+    );
+    if (id === "vault") body = (
+      <>
+        <div className="text-[11px] text-ink-3">Protection vault</div>
+        <div className="font-display text-3xl font-semibold">{money(now.vault_equity, 0)}</div>
+        <div className="mt-4">{row("Senior tranche", "first paid")}{row("Junior tranche", "first loss")}{row("Insurance", money(now.insurance, 0))}{row("Auto-protect", now.state >= 1 ? "active" : "standby")}</div>
+      </>
+    );
+    if (id === "risk") body = (
+      <ol className="relative ml-1 border-l border-line">
+        {(m!.events.slice(-4).reverse()).map((e, k) => (
+          <li key={k} className="relative ml-4 py-2"><span className="absolute -left-[21px] top-3.5 size-2 rounded-full bg-ink" /><div className="font-mono text-[10px] text-ink-3">{clock(e.t)}</div><div className="text-[12px] leading-snug text-ink-2">{e.text}</div></li>
         ))}
+        {m!.events.length === 0 && <li className="ml-4 py-2 text-[12px] text-ink-3">No events yet.</li>}
+      </ol>
+    );
+    if (id === "replay") body = (
+      <>
+        <div className="text-[11px] text-ink-3">Single bad print</div>
+        <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+          <div className="rounded-xl border border-line-2 p-3"><div className="text-[10px] uppercase text-ink-3">Off</div><div className="font-display text-xl font-semibold">151</div><div className="text-[10px] text-ink-3">false liqs</div></div>
+          <div className="rounded-xl bg-ink p-3 text-bg"><div className="text-[10px] uppercase opacity-70">On</div><div className="font-display text-xl font-semibold">0</div><div className="text-[10px] opacity-70">false liqs</div></div>
+        </div>
+        <div className="mt-3">{row("Bad debt off", "$1.70M")}{row("Bad debt on", "$0")}</div>
+      </>
+    );
+  }
+  return (
+    <div className="mx-auto w-[260px] rounded-[2.6rem] border-[7px] border-ink bg-bg p-1.5 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.35)]">
+      <div className="relative h-[480px] overflow-hidden rounded-[2rem] bg-bg px-4 pt-9">
+        <div className="absolute left-1/2 top-2 h-5 w-20 -translate-x-1/2 rounded-full bg-ink" />
+        <div className="absolute inset-x-4 top-2.5 flex justify-between font-mono text-[10px] font-semibold"><span>9:41</span><span>5G</span></div>
+        <div className="mt-3">{body}</div>
+        <div className="absolute bottom-2 left-1/2 h-1 w-24 -translate-x-1/2 rounded-full bg-ink/80" />
+      </div>
+    </div>
+  );
+}
+
+export function Products() {
+  const [tab, setTab] = useState<ProductId>("protect");
+  const p = PRODUCTS.find((x) => x.id === tab)!;
+  return (
+    <Section eyebrow="Products" title="One risk loop,| six ways to use it.">
+      <div className="flex justify-center">
+        <div className="seg max-w-full overflow-x-auto" role="tablist" aria-label="Products">
+          {PRODUCTS.map((x) => (
+            <button key={x.id} role="tab" id={`tab-${x.id}`} aria-controls="product-panel" aria-selected={tab === x.id} aria-pressed={tab === x.id} onClick={() => setTab(x.id)} className="whitespace-nowrap !px-4 !py-2 !text-sm">{x.name}</button>
+          ))}
+        </div>
+      </div>
+      <div id="product-panel" role="tabpanel" aria-labelledby={`tab-${p.id}`} className="card mt-8 grid items-center gap-10 overflow-hidden p-8 md:grid-cols-[1fr_auto] md:p-12">
+        <div>
+          <p.icon className="size-7" aria-hidden strokeWidth={1.6} />
+          <h3 className="mt-5 max-w-md font-display text-3xl font-semibold tracking-tight md:text-4xl">{p.title}</h3>
+          <ul className="mt-6 space-y-3">
+            {p.points.map((t) => (
+              <li key={t} className="flex items-center gap-3 text-[15px] text-ink-2"><Check className="size-4 shrink-0 text-ink" aria-hidden />{t}</li>
+            ))}
+          </ul>
+          <Link href={p.href} className="pill-ink mt-8">Open {p.name} <ArrowRight className="size-4" aria-hidden /></Link>
+        </div>
+        <Phone id={p.id} />
       </div>
     </Section>
   );
@@ -43,14 +141,14 @@ export function Architecture() {
   const sub = "fill-[var(--color-ink-3)] text-[10px]";
   const B = ({ x, y, w = 190, t, s, accent = false }: { x: number; y: number; w?: number; t: string; s: string; accent?: boolean }) => (
     <g>
-      <rect x={x} y={y} width={w} height={54} rx={12} className={accent ? "fill-[var(--color-canary-bg)] stroke-[var(--color-canary)]" : box} />
-      <text x={x + 14} y={y + 23} className={label}>{t}</text>
-      <text x={x + 14} y={y + 40} className={sub}>{s}</text>
+      <rect x={x} y={y} width={w} height={54} rx={12} className={accent ? "fill-[var(--color-ink)] stroke-[var(--color-ink)]" : box} />
+      <text x={x + 14} y={y + 23} className={accent ? "fill-[var(--color-bg)] text-[13px] font-semibold" : label}>{t}</text>
+      <text x={x + 14} y={y + 40} className={accent ? "fill-[var(--color-bg)] text-[10px] opacity-75" : sub}>{s}</text>
     </g>
   );
   const A = ({ d }: { d: string }) => <path d={d} className="fill-none stroke-[var(--color-ink-3)]" strokeWidth={1.3} markerEnd="url(#arr)" />;
   return (
-    <Section id="architecture" eyebrow="Architecture" title="Six programs. One risk loop.">
+    <Section id="architecture" eyebrow="Architecture" title="Six programs.| One risk loop.">
       <div className="card overflow-x-auto p-6">
         <svg viewBox="0 0 900 400" className="min-w-[760px]" role="img" aria-labelledby="arch-t arch-d">
           <title id="arch-t">Canary Markets architecture</title>
@@ -101,7 +199,7 @@ export function Principles() {
     ["Permissionless", "Anyone can run keepers and get paid for honest work."],
   ];
   return (
-    <Section eyebrow="Design principles" title="Five rules the protocol does not bend.">
+    <Section eyebrow="Design principles" title="Five rules| the protocol does not bend.">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {items.map(([t, d], i) => (
           <div key={t} className="card p-5">
@@ -117,9 +215,9 @@ export function Principles() {
 
 type Mk = "yes" | "no" | "part";
 const MARK: Record<Mk, { icon: typeof Check; cls: string; sr: string }> = {
-  yes: { icon: Check, cls: "text-ok", sr: "Yes" },
+  yes: { icon: Check, cls: "text-ink", sr: "Yes" },
   no: { icon: X, cls: "text-ink-3", sr: "No" },
-  part: { icon: Minus, cls: "text-warn", sr: "Partly" },
+  part: { icon: Minus, cls: "text-ink-2", sr: "Partly" },
 };
 
 export function Comparison() {
@@ -255,7 +353,7 @@ const FAQ = [
 
 export function Faq() {
   return (
-    <Section id="faq" eyebrow="FAQ" title="The hard questions first.">
+    <Section id="faq" eyebrow="FAQ" title="The hard questions| first.">
       <Accordion type="single" collapsible className="card px-6">
         {FAQ.map(([q, a]) => (
           <AccordionItem key={q} value={q}>
@@ -288,9 +386,13 @@ export function Reading() {
 
 export function ClosingCta() {
   return (
-    <section className="border-t border-line">
-      <div className="mx-auto max-w-[1200px] px-5 py-24 text-center">
-        <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Risk you can see. Protection you can buy.</h2>
+    <section className="relative overflow-hidden border-t border-line">
+      <div className="dot-matrix pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_10%,transparent_70%)]" aria-hidden />
+      <div className="relative mx-auto max-w-[1200px] px-5 py-32 text-center">
+        <p className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-bg px-3 py-1 text-xs text-ink-2">
+          <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-bg">Devnet</span> Try it with test tokens
+        </p>
+        <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Risk you can see.<br /><span className="text-ink-3">Protection you can buy.</span></h2>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
           <a href={`${REPO}#readme`} target="_blank" rel="noreferrer" className="pill-line h-12 px-6 text-[15px]">Read the docs</a>
@@ -300,21 +402,4 @@ export function ClosingCta() {
   );
 }
 
-export function Footer() {
-  return (
-    <footer className="border-t border-line">
-      <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-12 md:grid-cols-[1.5fr_1fr]">
-        <div>
-          <div className="flex items-center gap-2.5"><Mark className="size-7" /><span className="font-display font-semibold">Canary Markets</span></div>
-          <p className="mt-4 max-w-md text-xs leading-relaxed text-ink-3">Perpetuals and prediction markets carry risk of loss. Nothing here is financial advice. Canary Markets runs on Solana devnet with test tokens only; no real funds are at risk. Built for the Solana Perps and Prediction Markets hackathon.</p>
-          <p className="mt-2 text-xs text-ink-3">Price charts use <a href="https://www.tradingview.com/" className="underline hover:text-ink" target="_blank" rel="noreferrer">TradingView</a> Lightweight Charts.</p>
-        </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-2 text-sm text-ink-2">
-          <Link href="/app" className="hover:text-ink">Product</Link>
-          <a href={`${REPO}#readme`} className="hover:text-ink" target="_blank" rel="noreferrer">Docs</a>
-          <a href={REPO} className="hover:text-ink" target="_blank" rel="noreferrer">GitHub</a>
-        </nav>
-      </div>
-    </footer>
-  );
-}
+export { Footer } from "@/components/footer";

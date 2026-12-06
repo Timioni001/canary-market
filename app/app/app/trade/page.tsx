@@ -92,14 +92,14 @@ function OrderEntry({ m, onFill }: { m: MarketView; onFill: (p: PaperPos) => voi
       </label>
       <label className="mt-4 block">
         <span className="flex justify-between tag-plain"><span>Leverage</span><span className="text-ink">{effLev.toFixed(1)}x</span></span>
-        <input type="range" min={1} max={20} step={0.5} value={lev} onChange={(e) => setLev(Number(e.target.value))} className="mt-2 w-full accent-white" aria-label="Leverage" />
+        <input type="range" min={1} max={20} step={0.5} value={lev} onChange={(e) => setLev(Number(e.target.value))} className="mt-2 w-full accent-[var(--color-ink)]" aria-label="Leverage" />
         <div className="relative mt-1 h-1 rounded-full bg-surface-3">
           <div className="absolute inset-y-0 left-0 rounded-full bg-warn" style={{ width: `${(maxLev / 20) * 100}%` }} />
         </div>
         {lev > maxLev && <p className="mt-2 text-xs text-warn">Capped at the live limit of {maxLev.toFixed(1)}x.</p>}
       </label>
       <label className="mt-4 flex items-center gap-2 text-sm text-ink-2">
-        <input type="checkbox" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} className="accent-white" /> Reduce-only
+        <input type="checkbox" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} className="accent-[var(--color-ink)]" /> Reduce-only
       </label>
       <dl className="mt-4 space-y-1.5 border-t border-line pt-4 font-mono text-xs">
         <div className="flex justify-between"><dt className="text-ink-3">Initial margin</dt><dd>{money(im)}</dd></div>
