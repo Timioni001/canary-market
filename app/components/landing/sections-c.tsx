@@ -306,6 +306,7 @@ export function Footer() {
         <div>
           <div className="flex items-center gap-2.5"><Mark className="size-7" /><span className="font-display font-semibold">Canary Markets</span></div>
           <p className="mt-4 max-w-md text-xs leading-relaxed text-ink-3">Perpetuals and prediction markets carry risk of loss. Nothing here is financial advice. Canary Markets runs on Solana devnet with test tokens only; no real funds are at risk. Built for the Solana Perps and Prediction Markets hackathon.</p>
+          <p className="mt-2 text-xs text-ink-3">Price charts use <a href="https://www.tradingview.com/" className="underline hover:text-ink" target="_blank" rel="noreferrer">TradingView</a> Lightweight Charts.</p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-2 text-sm text-ink-2">
           <Link href="/app" className="hover:text-ink">Product</Link>

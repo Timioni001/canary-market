@@ -84,6 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="mt-auto space-y-3 px-2">
           <SourceChip />
           <p className="text-xs leading-relaxed text-ink-3">Devnet only. No real funds. Until the indexer is connected, screens stream the protocol simulator and say so.</p>
+          <p className="mt-2 text-xs text-ink-3">Charts by <a href="https://www.tradingview.com/" className="underline hover:text-ink" target="_blank" rel="noreferrer">TradingView</a>.</p>
         </div>
       </aside>
       <div className="min-w-0 pb-20 lg:pb-0">

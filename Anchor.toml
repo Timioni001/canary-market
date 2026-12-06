@@ -30,5 +30,5 @@ cluster = "devnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
-test = "node --test --experimental-strip-types tests/*.test.ts"
+test = "npm test && cargo test --workspace"
 demo = "node --experimental-strip-types scripts/demo.ts"
