@@ -182,7 +182,7 @@ export function Architecture() {
           ))}
         </div>
         <div className="mt-6 flex flex-wrap gap-4 text-sm">
-          <a href={`${REPO}#readme`} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink" target="_blank" rel="noreferrer">Read the technical docs <ArrowUpRight className="size-4" aria-hidden /></a>
+          <Link href="/docs/architecture" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink">Read the technical docs <ArrowUpRight className="size-4" aria-hidden /></Link>
           <a href={REPO} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink" target="_blank" rel="noreferrer">View the source on GitHub <ArrowUpRight className="size-4" aria-hidden /></a>
         </div>
       </div>
@@ -395,7 +395,7 @@ export function ClosingCta() {
         <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Risk you can see.<br /><span className="text-ink-3">Protection you can buy.</span></h2>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
-          <a href={`${REPO}#readme`} target="_blank" rel="noreferrer" className="pill-line h-12 px-6 text-[15px]">Read the docs</a>
+          <Link href="/docs" className="pill-line h-12 px-6 text-[15px]">Read the docs</Link>
         </div>
       </div>
     </section>
