@@ -37,6 +37,12 @@ use crate::{Fp, MResult, MathError};
 /// defined right up to the trading freeze before expiry.
 pub const MIN_LIQUIDITY_SHARE: Fp = Fp(20_000_000_000); // 2%
 
+/// Rounding margin per unit of liquidity, charged on buys and withheld on
+/// sells. The normal cdf is accurate to about 1e-12 per evaluation; scaled by
+/// `L` that noise could otherwise make a round trip profitable by a few raw
+/// units. 8e-12 * L is about 4e-8 collateral on a 5,000-liquidity pool.
+pub const ROUNDING_MARGIN: Fp = Fp(8);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PmAmm {
@@ -115,7 +121,11 @@ impl PmAmm {
         if shares.is_neg() {
             return Err(MathError::InvalidInput);
         }
-        let du = shares.div_up(self.liquidity()?)?;
+        // Round the score step in the pool's favor: buys move u further
+        // (trader pays more), sells move it less (trader receives less and the
+        // pool keeps at least the reserves the curve requires).
+        let l = self.liquidity()?;
+        let du = if buy { shares.div_up(l)? } else { shares.div_down(l)? };
         // Buying YES or selling NO raises u.
         let up = matches!((side, buy), (Side::Yes, true) | (Side::No, false));
         let u = if up { self.u.add(du)? } else { self.u.sub(du)? };
@@ -158,7 +168,7 @@ impl OutcomeAmm for PmAmm {
             Side::Yes => y_unit,
             Side::No => x_unit,
         };
-        let c = l.mul_up(f(u1)?.sub(f(self.u)?)?)?;
+        let c = l.mul_up(f(u1)?.sub(f(self.u)?)?)?.add(l.mul_up(ROUNDING_MARGIN)?)?;
         if c > shares {
             return Err(MathError::InsufficientLiquidity);
         }
@@ -172,7 +182,7 @@ impl OutcomeAmm for PmAmm {
             Side::Yes => y_unit,
             Side::No => x_unit,
         };
-        let k = l.mul_down(f(self.u)?.sub(f(u1)?)?)?;
+        let k = l.mul_down(f(self.u)?.sub(f(u1)?)?)?.sub(l.mul_up(ROUNDING_MARGIN)?)?;
         Ok(k.clamp(Fp::ZERO, shares))
     }
 
