@@ -1882,6 +1882,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "protection"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "bytemuck",
+ "canary",
+ "canary-math",
+ "oracle_aggregator",
+ "perp_engine",
+ "proptest",
+ "risk_controller",
+]
+
+[[package]]
 name = "protoc-bin-vendored"
 version = "3.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
