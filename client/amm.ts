@@ -27,3 +27,28 @@ export function sharesForBudget(budget: bigint, priceYes: number, haircut = 0.8)
   if (budget <= 0n || priceYes <= 0 || priceYes >= 1) return 0n;
   return BigInt(Math.floor((Number(budget) / priceYes) * haircut));
 }
+
+/**
+ * Off-chain view of a canary pool's market maker. Mirrors the program's
+ * `backend` module: `ammKind` 0 is the native pm-AMM (an implementation of
+ * Paradigm's published pm-AMM design for outcome tokens). An external AMM
+ * program adds a quoter here and nothing else in the client changes.
+ */
+export interface CanaryAmm {
+  /** YES price of a decoded pool account. */
+  priceYes(pool: { u: { toString(): string } }): number;
+  /** Shares to request for a budget (token units) at a given YES price. */
+  sharesForBudget(budget: bigint, priceYes: number, haircut?: number): bigint;
+}
+
+export const NATIVE_PM_AMM: CanaryAmm = {
+  priceYes: (pool) => poolPriceYes(BigInt(pool.u.toString())),
+  sharesForBudget,
+};
+
+/** The quoter for a pool's `ammKind` (0 when the field is absent). */
+export function ammFor(pool: { ammKind?: number }): CanaryAmm {
+  const kind = pool.ammKind ?? 0;
+  if (kind === 0) return NATIVE_PM_AMM;
+  throw new Error(`AMM backend ${kind} is not supported by this client`);
+}

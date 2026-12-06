@@ -98,6 +98,24 @@ pub trait OutcomeAmm {
     }
 }
 
+/// What a canary pool needs from its market maker, on top of pricing and
+/// trading: the outcome-token reserves it holds, its current liquidity, and
+/// time decay. This is the swap point for the pool's curve. Canary Markets
+/// ships one implementation, [`pmamm::PmAmm`], an implementation of
+/// Paradigm's published pm-AMM design for outcome tokens. Another curve (for
+/// example an adapter over an external program) plugs in by implementing
+/// this trait; the pool accounting in `programs/canary/src/book.rs` is
+/// generic over it and does not change.
+pub trait PoolCurve: OutcomeAmm {
+    /// Outcome tokens (YES, NO) held by the curve.
+    fn reserves(&self) -> (Fp, Fp);
+    /// Current liquidity, used to cap trade size.
+    fn liquidity(&self) -> MResult<Fp>;
+    /// Advance to time `t`. Returns the (YES, NO) tokens released from the
+    /// curve, which the pool credits to its liquidity provider.
+    fn decay_to(&mut self, t: i64) -> MResult<(Fp, Fp)>;
+}
+
 /// Buy with slippage protection: fails if cost exceeds `max_cost`.
 pub fn buy_checked<A: OutcomeAmm + ?Sized>(amm: &mut A, side: Side, shares: Fp, max_cost: Fp) -> MResult<Fp> {
     let c = amm.quote_buy(side, shares)?;

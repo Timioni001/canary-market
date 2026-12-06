@@ -7,7 +7,7 @@ import { ComputeBudgetProgram, PublicKey, SystemProgram, TransactionMessage, Ver
 import { AnchorUtils, PullFeed } from "@switchboard-xyz/on-demand";
 import { BN } from "../client/anchor.ts";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { poolPriceYes, sharesForBudget } from "../client/amm.ts";
+import { ammFor } from "../client/amm.ts";
 import type { Programs } from "../client/programs.ts";
 import { PROGRAM_IDS as P, TASK } from "../client/ids.ts";
 import * as pda from "../client/pda.ts";
@@ -256,7 +256,8 @@ export class Actions {
     if (!pool) throw new Error("NoWork: no open canary");
     const now = Math.floor(Date.now() / 1000);
     const budget = vaultBudgetLeft(v.account, now);
-    const shares = sharesForBudget(budget, poolPriceYes(big(pool.account.u)));
+    const amm = ammFor(pool.account);
+    const shares = amm.sharesForBudget(budget, amm.priceYes(pool.account));
     if (shares === 0n) throw new Error("BudgetExhausted");
     const holdings = (v.account.holdings as PublicKey[]).slice(0, v.account.nHoldings);
     const navIx = await (this.p.protection.methods as any).updateNav()

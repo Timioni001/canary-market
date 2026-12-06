@@ -46,9 +46,9 @@ export default function RiskFeed() {
   const series = useMemo(() => {
     if (!m) return [];
     return [
-      { id: "raw", points: m.history.map((s) => ({ t: s.t, v: s.score })), color: "#f87171", width: 1 as const },
-      { id: "ema", points: m.history.map((s) => ({ t: s.t, v: s.ema })), color: "#f4f4f5", width: 2 as const },
-      { id: "lev", points: m.history.map((s) => ({ t: s.t, v: s.max_leverage / 20 })), color: "#8aa4ff", width: 1 as const, dashed: true },
+      { id: "raw", points: m.history.map((s) => ({ t: s.t, v: s.score })), color: "--ink-3", width: 1 as const, dashed: true },
+      { id: "ema", points: m.history.map((s) => ({ t: s.t, v: s.ema })), color: "--ink", width: 2 as const },
+      { id: "lev", points: m.history.map((s) => ({ t: s.t, v: s.max_leverage / 20 })), color: "--ink-2", width: 1 as const, dashed: true },
     ];
   }, [m]);
   if (!m) return <PageSkeleton />;

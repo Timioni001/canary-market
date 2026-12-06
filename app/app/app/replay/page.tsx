@@ -46,20 +46,20 @@ export default function ReplayLab() {
     const on = r.on.samples.slice(0, pos + 1), off = r.off.samples.slice(0, pos + 1);
     return {
       price: [
-        { id: "ref", points: on.map((s) => ({ t: s.t, v: s.reference })), color: "#71717a", width: 1 as const },
-        { id: "trd", points: on.map((s) => ({ t: s.t, v: s.trading })), color: "#fb923c", width: 2 as const },
+        { id: "ref", points: on.map((s) => ({ t: s.t, v: s.reference })), color: "--ink-3", width: 1 as const, dashed: true },
+        { id: "trd", points: on.map((s) => ({ t: s.t, v: s.trading })), color: "--ink", width: 2 as const },
       ],
       vault: [
-        { id: "off", points: off.map((s) => ({ t: s.t, v: s.vault_equity })), color: "#f87171", width: 2 as const },
-        { id: "on", points: on.map((s) => ({ t: s.t, v: s.vault_equity })), color: "#34d399", width: 2 as const },
+        { id: "off", points: off.map((s) => ({ t: s.t, v: s.vault_equity })), color: "--ink-3", width: 2 as const, dashed: true },
+        { id: "on", points: on.map((s) => ({ t: s.t, v: s.vault_equity })), color: "--ink", width: 2 as const },
       ],
       liq: [
-        { id: "offl", points: off.map((s) => ({ t: s.t, v: s.false_liquidations })), color: "#f87171", width: 2 as const },
-        { id: "onl", points: on.map((s) => ({ t: s.t, v: s.false_liquidations })), color: "#34d399", width: 2 as const },
+        { id: "offl", points: off.map((s) => ({ t: s.t, v: s.false_liquidations })), color: "--ink-3", width: 2 as const, dashed: true },
+        { id: "onl", points: on.map((s) => ({ t: s.t, v: s.false_liquidations })), color: "--ink", width: 2 as const },
       ],
       score: [
-        { id: "ema", points: on.map((s) => ({ t: s.t, v: s.ema })), color: "#f4f4f5", width: 2 as const },
-        { id: "lev", points: on.map((s) => ({ t: s.t, v: s.max_leverage / 20 })), color: "#8aa4ff", width: 1 as const, dashed: true },
+        { id: "ema", points: on.map((s) => ({ t: s.t, v: s.ema })), color: "--ink", width: 2 as const },
+        { id: "lev", points: on.map((s) => ({ t: s.t, v: s.max_leverage / 20 })), color: "--ink-2", width: 1 as const, dashed: true },
       ],
     };
   }, [r, pos]);
@@ -97,8 +97,8 @@ export default function ReplayLab() {
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Card title="Trading feed vs reference"><TimeChart series={charts.price} height={220} /></Card>
             <Card title="Risk score and max leverage (on)"><TimeChart series={charts.score} height={220} percent /></Card>
-            <Card title="Vault equity at the reference price" right={<span className="font-mono text-[11px]"><span className="text-err">off</span> · <span className="text-ok">on</span></span>}><TimeChart series={charts.vault} height={220} /></Card>
-            <Card title="False liquidations (accounts)" right={<span className="font-mono text-[11px]"><span className="text-err">off</span> · <span className="text-ok">on</span></span>}><TimeChart series={charts.liq} height={220} /></Card>
+            <Card title="Vault equity at the reference price" right={<span className="font-mono text-[11px]"><span className="text-ink-3">dashed: off</span> · <span className="text-ink">solid: on</span></span>}><TimeChart series={charts.vault} height={220} /></Card>
+            <Card title="False liquidations (accounts)" right={<span className="font-mono text-[11px]"><span className="text-ink-3">dashed: off</span> · <span className="text-ink">solid: on</span></span>}><TimeChart series={charts.liq} height={220} /></Card>
           </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
             <Card title="Outcome">
@@ -117,7 +117,7 @@ export default function ReplayLab() {
                   })}
                 </tbody>
               </table>
-              <p className="mt-4 text-xs leading-relaxed text-ink-3">Full-run totals. Vault drawdown is measured at the reference price (economic loss). A false liquidation is an account liquidated on the trading feed while healthy at the reference price.</p>
+              <p className="mt-4 text-xs leading-relaxed text-ink-3">Full-run totals. Vault drawdown is measured at the reference price (economic loss). A false liquidation is an account liquidated on the trading feed while healthy at the reference price. With Canary on, positions healthy at the reference are never liquidated; only genuinely unhealthy positions go through the waterfall.</p>
             </Card>
             <Card title="What happened (on)">
               <ol className="space-y-2.5">

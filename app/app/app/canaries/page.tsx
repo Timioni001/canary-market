@@ -21,7 +21,7 @@ export default function Canaries() {
   const series = useMemo(() => {
     if (!m) return [];
     const hist = m.history.slice(-240);
-    return [{ id: `c${pick}`, points: hist.map((s) => ({ t: s.t, v: s.surface[pick] })), color: "#fb923c", kind: "area" as const }];
+    return [{ id: `c${pick}`, points: hist.map((s) => ({ t: s.t, v: s.surface[pick] })), color: "--ink", kind: "area" as const }];
   }, [m, pick]);
 
   if (!m) return <PageSkeleton />;
@@ -52,7 +52,7 @@ export default function Canaries() {
         <div className="space-y-4">
           <section className="card p-6" aria-labelledby="canary-q">
             <h2 id="canary-q" className="text-[15px] text-ink-2">Will the SOL-PERP feed drift more than <b className="text-ink">{thresholdLabel(th)}</b> from the reference within <b className="text-ink">{horizonLabel(h)}</b>?</h2>
-            <div className="mt-3 font-display text-6xl font-semibold tracking-tight text-canary">{Math.round(p * 100)}% chance</div>
+            <div className="mt-3 font-display text-6xl font-semibold tracking-tight text-ink">{Math.round(p * 100)}% chance</div>
             <div className="mt-1 font-mono text-sm text-ink-3">YES {(p * 100).toFixed(1)}¢ · NO {((1 - p) * 100).toFixed(1)}¢ · depth {money(depth)}</div>
             <div className="mt-5 grid gap-3 border-t border-line pt-4 text-sm leading-relaxed text-ink-2 sm:grid-cols-2">
               <p><b className="text-ink">Resolves YES</b> if the trading feed (Pyth) moves {thresholdLabel(th)} or more from the reference at any point in the window. Otherwise NO.</p>
@@ -76,7 +76,7 @@ export default function Canaries() {
           <Card title="Buy" right={<Chip tone={side === "yes" ? "warn" : "info"}>{side}</Chip>}>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Outcome">
               {(["yes", "no"] as const).map((s) => (
-                <button key={s} role="radio" aria-checked={side === s} onClick={() => setSide(s)} className={`h-14 rounded-xl px-4 text-left transition-colors ${side === s ? "bg-surface-3 ring-1 ring-canary" : "bg-surface-2 hover:bg-surface-3"}`}>
+                <button key={s} role="radio" aria-checked={side === s} onClick={() => setSide(s)} className={`h-14 rounded-xl px-4 text-left transition-colors ${side === s ? "bg-surface-3 ring-1 ring-ink" : "bg-surface-2 hover:bg-surface-3"}`}>
                   <div className="tag-plain">{s === "yes" ? "Yes, it breaks" : "No, it holds"}</div>
                   <div className="font-mono text-sm">{(priceOf(pool, s) * 100).toFixed(1)}¢</div>
                 </button>

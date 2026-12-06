@@ -24,7 +24,7 @@ export function Products() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((p) => (
           <Link key={p.name} href={p.href} className="card group flex items-start gap-4 p-5 transition-colors hover:border-line-2">
-            <p.icon className="mt-0.5 size-6 shrink-0 text-canary" aria-hidden strokeWidth={1.7} />
+            <p.icon className="mt-0.5 size-6 shrink-0 text-ink" aria-hidden strokeWidth={1.7} />
             <div>
               <h3 className="flex items-center gap-1 font-semibold">{p.name} <ArrowRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden /></h3>
               <p className="mt-1 text-sm text-ink-2">{p.line}</p>
@@ -105,7 +105,7 @@ export function Principles() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {items.map(([t, d], i) => (
           <div key={t} className="card p-5">
-            <div className="font-mono text-xs text-canary">0{i + 1}</div>
+            <div className="font-mono text-xs text-ink">0{i + 1}</div>
             <h3 className="mt-3 font-semibold">{t}</h3>
             <p className="mt-1 text-sm text-ink-2">{d}</p>
           </div>
@@ -142,7 +142,7 @@ export function Comparison() {
           </thead>
           <tbody>
             {rows.map(([name, cells], r) => (
-              <tr key={name} className={`border-b border-line last:border-0 ${r === 0 ? "bg-canary-bg" : ""}`}>
+              <tr key={name} className={`border-b border-line last:border-0 ${r === 0 ? "bg-surface-3" : ""}`}>
                 <th scope="row" className="px-5 py-4 text-left font-semibold">{name}</th>
                 {cells.map(([m, note], i) => {
                   const M = MARK[m];
@@ -245,6 +245,7 @@ export function Proof() {
 
 const FAQ = [
   ["Can someone push canary odds up just to cut leverage?", "Odds are weighted by liquidity depth, limit changes are rate capped and moving odds without depth has little effect. Pushing odds up also means buying YES at rising prices from everyone who disagrees, so the attempt costs money and pays nothing unless the feed really breaks."],
+  ["Can a bad price liquidate me?", "No. A position is liquidated only if it is underwater at both the trading feed and the independent reference price. If the feed drifts 7% and your position is healthy at the reference, it stays open. Only genuinely unhealthy positions go through the liquidation waterfall."],
   ["What if the reference price fails too?", "The reference is checked for staleness and confidence on every update. If it is unavailable, the risk engine moves to a conservative state, and canaries whose windows have data gaps settle void at 0.50 rather than on a guess."],
   ["Why not just use a better oracle?", "Better oracles reduce failures. Canary Markets prices the failures that still happen and acts before they land."],
   ["Who buys canary protection?", "Traders hedging positions, liquidity providers, the vault itself and the insurance fund."],
@@ -291,7 +292,7 @@ export function ClosingCta() {
       <div className="mx-auto max-w-[1200px] px-5 py-24 text-center">
         <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Risk you can see. Protection you can buy.</h2>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/app" className="pill-canary h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
+          <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
           <a href={`${REPO}#readme`} target="_blank" rel="noreferrer" className="pill-line h-12 px-6 text-[15px]">Read the docs</a>
         </div>
       </div>

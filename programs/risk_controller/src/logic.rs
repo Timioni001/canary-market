@@ -23,7 +23,9 @@ pub fn pool_cell(pool: &Pool, now: i64) -> MResult<Option<(Fp, Fp)>> {
     if pool.status != STATUS_OPEN || now >= pool.window_end - pool.freeze_secs {
         return Ok(None);
     }
-    let mut book = pool.load_book();
+    // Read through the pool's AMM backend; a pool whose backend is not
+    // available in this build is treated like a missing cell.
+    let Ok(mut book) = canary::backend::load(pool) else { return Ok(None) };
     book.decay_to(now)?;
     Ok(Some((book.price_yes()?, book.depth()?)))
 }

@@ -22,7 +22,7 @@ export function explain(now: Sample): string[] {
   if (now.max_leverage < 19.9) out.push(`Max leverage is capped at ${now.max_leverage.toFixed(1)}x. It tightens up to 4x per window and loosens by at most 1x per window, so a single spike can't whipsaw you.`);
   if (now.margin_mult > 1.001) out.push(`Margin requirements are ${now.margin_mult.toFixed(2)}x normal.`);
   if (now.reduce_only) out.push("The market is reduce-only: you can close or shrink positions but not open new risk.");
-  if (now.state >= 2 || Math.abs(now.deviation_bps) > 200) out.push("Liquidations need confirmation and must also be underwater on the reference price, so prints that never really happened can't liquidate you.");
+  if (now.state >= 2 || Math.abs(now.deviation_bps) > 200) out.push("A position is liquidated only if it is underwater at both the trading feed and the independent reference, so a drift on the feed alone can't liquidate you.");
   return out;
 }
 

@@ -170,8 +170,8 @@ function TradeInner() {
     if (!m) return [];
     const h = m.history.slice(-240);
     return [
-      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "#71717a", width: 1 as const },
-      { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "#f4f4f5", width: 2 as const },
+      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "--ink-3", width: 1 as const, dashed: true },
+      { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "--ink", width: 2 as const },
     ];
   }, [m]);
   if (!m) return <PageSkeleton />;

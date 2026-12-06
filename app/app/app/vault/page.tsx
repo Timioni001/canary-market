@@ -24,7 +24,7 @@ export default function Vault() {
     if (!m) return [];
     const h = m.history;
     return [
-      { id: "ins", points: h.map((s) => ({ t: s.t, v: s.insurance })), color: "#34d399", kind: "area" as const },
+      { id: "ins", points: h.map((s) => ({ t: s.t, v: s.insurance })), color: "--ink", kind: "area" as const },
     ];
   }, [m]);
 

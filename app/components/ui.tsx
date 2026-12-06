@@ -81,9 +81,8 @@ export function ScoreRing({ score, state, size = 120 }: { score: number; state: 
 
 /** Colour for a canary probability: neutral when quiet, gold then red as odds rise. */
 export function heat(p: number): string {
-  if (p < 0.08) return `rgb(255 255 255 / ${0.03 + p})`;
-  if (p < 0.35) return `rgb(251 146 60 / ${0.14 + p * 0.8})`;
-  return `rgb(248 113 113 / ${Math.min(0.85, 0.25 + p * 0.65)})`;
+  // Grayscale intensity: ink mixed into the page, capped so ink text stays AA.
+  return `color-mix(in srgb, var(--ink) ${Math.round(4 + Math.min(1, p) * 32)}%, transparent)`;
 }
 
 /** The term structure: thresholds down, horizons across. */
@@ -118,7 +117,7 @@ export function Heatmap({ surface, depth, compact = false, onPick, picked }: { s
                 style={{ background: heat(p) }}
               >
                 <div className="font-display text-xl font-semibold num">{(p * 100).toFixed(1)}%</div>
-                {depth && <div className="mt-0.5 font-mono text-[10px] text-white">{thin ? "thin · " : ""}depth ${Math.round(depth[k] / 1000)}k</div>}
+                {depth && <div className="mt-0.5 font-mono text-[10px] text-ink-2">{thin ? "thin · " : ""}depth ${Math.round(depth[k] / 1000)}k</div>}
               </button>
             );
           })}

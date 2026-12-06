@@ -32,7 +32,7 @@ export function HowItWorks() {
         {steps.map((s, i) => (
           <li key={s.title} className="card p-6">
             <div className="flex items-center justify-between">
-              <s.icon className="size-6 text-canary" aria-hidden strokeWidth={1.7} />
+              <s.icon className="size-6 text-ink" aria-hidden strokeWidth={1.7} />
               <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
             </div>
             <h3 className="mt-6 font-display text-xl font-semibold">{s.title}</h3>
@@ -51,6 +51,16 @@ export function HowItWorks() {
             </div>
           );
         })}
+      </div>
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <div className="card p-6">
+          <h3 className="font-display text-lg font-semibold">No liquidation on a bad price</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">A position is liquidated only if it is underwater at both the trading feed and the independent reference price. If the trading feed drifts 7%, positions that are healthy at the reference are not liquidated. Only genuinely unhealthy positions go through the liquidation waterfall.</p>
+        </div>
+        <div className="card p-6">
+          <h3 className="font-display text-lg font-semibold">Reference failover</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">When the trading feed moves too far from the independent reference, the exchange prices margin, orders and liquidations from the reference until the two agree again.</p>
+        </div>
       </div>
     </Section>
   );
@@ -77,9 +87,9 @@ export function SurfaceExplorer() {
                   const k = i * 3 + j;
                   return (
                     <button key={k} onClick={() => setPick(k)} onMouseEnter={() => setPick(k)} aria-pressed={pick === k}
-                      className={`min-w-0 rounded-xl border px-2 py-4 text-left transition-colors md:px-3 md:py-5 ${pick === k ? "border-canary" : "border-transparent hover:border-line-2"}`} style={{ background: heat(s.surface[k]) }}>
+                      className={`min-w-0 rounded-xl border px-2 py-4 text-left transition-colors md:px-3 md:py-5 ${pick === k ? "border-ink" : "border-transparent hover:border-line-2"}`} style={{ background: heat(s.surface[k]) }}>
                       <div className="font-display text-lg font-semibold num md:text-2xl">{(s.surface[k] * 100).toFixed(1)}%</div>
-                      <div className="font-mono text-[10px] text-white">depth ${Math.round(s.depth[k] / 1000)}k</div>
+                      <div className="font-mono text-[10px] text-ink-2">depth ${Math.round(s.depth[k] / 1000)}k</div>
                       <span className="sr-only">chance of a {thresholdLabel(t)} drift within {horizonLabel(HORIZONS[j])}</span>
                     </button>
                   );
@@ -91,7 +101,7 @@ export function SurfaceExplorer() {
         <div className="card flex min-w-0 flex-col p-6" aria-live="polite">
           <div className="tag-plain">Selected canary</div>
           <h3 className="mt-2 font-display text-2xl font-semibold">Will SOL-PERP's feed drift more than {thresholdLabel(th)} within {horizonLabel(h)}?</h3>
-          <div className="mt-4 font-display text-5xl font-semibold text-canary">{Math.round(p * 100)}% chance</div>
+          <div className="mt-4 font-display text-5xl font-semibold text-ink">{Math.round(p * 100)}% chance</div>
           <div className="mt-1 font-mono text-sm text-ink-3">YES ${p.toFixed(3)} · NO ${(1 - p).toFixed(3)} · depth {money(depth, 0)}</div>
           <p className="mt-4 text-sm leading-relaxed text-ink-2"><span className="text-ink">Settlement:</span> YES if the trading feed moves {thresholdLabel(th)} or more away from the independent reference at any point in the window. Otherwise NO. If no breach was recorded and the feed had a data gap longer than the limit, the canary is void and pays 0.50 per share.</p>
           <div className="mt-auto border-t border-line pt-4 text-sm text-ink-2">
@@ -114,8 +124,8 @@ export function ReplaySection() {
   const charts = useMemo(() => {
     if (!r || !run) return null;
     return [
-      { id: "ref", points: run.samples.map((x) => ({ t: x.t, v: x.reference })), color: "#71717a", width: 1 as const },
-      { id: "trd", points: run.samples.map((x) => ({ t: x.t, v: x.trading })), color: "#fb923c", width: 2 as const },
+      { id: "ref", points: run.samples.map((x) => ({ t: x.t, v: x.reference })), color: "--ink-3", width: 1 as const, dashed: true },
+      { id: "trd", points: run.samples.map((x) => ({ t: x.t, v: x.trading })), color: "--ink", width: 2 as const },
     ];
   }, [r, run]);
   const rows = r ? [
@@ -141,11 +151,12 @@ export function ReplaySection() {
           {rows.map(([label, off, onV]) => (
             <div key={label} className="rounded-xl border border-line p-4">
               <div className="tag-plain">{label}</div>
-              <div className={`mt-2 font-display text-3xl font-semibold ${on ? "text-ok" : "text-err"}`}>{on ? onV : off}</div>
+              <div className="mt-2 font-display text-3xl font-semibold">{on ? onV : off}</div>
               <div className="mt-1 text-xs text-ink-3">{on ? `${off} without Canary Markets` : `${onV} with Canary Markets`}</div>
             </div>
           ))}
         </div>
+        <p className="mt-5 text-sm leading-relaxed text-ink-2">With Canary Markets on, positions that are healthy at the reference price are not liquidated, however far the trading feed drifts. Only genuinely unhealthy positions go through the liquidation waterfall.</p>
       </div>
     </Section>
   );
@@ -177,9 +188,9 @@ export function ProtectCalc() {
   const picked = (pl: typeof t.plan) => pl.shares.map((s, i) => ({ s, i })).filter((x) => x.s > 0.01);
 
   const Result = ({ h, label }: { h: typeof t; label: string }) => (
-    <div className="rounded-2xl border border-canary/40 bg-canary-bg p-6" aria-live="polite">
+    <div className="rounded-2xl border border-line-2 bg-surface-3 p-6" aria-live="polite">
       <p className="text-lg">If this feed breaks, {label} lose about <span className="font-semibold">{money(h.loss)}</span>.</p>
-      <p className="mt-1 text-lg">Cover it for <span className="font-semibold text-canary">{money(h.plan.cost)}</span>.</p>
+      <p className="mt-1 text-lg">Cover it for <span className="font-semibold text-ink">{money(h.plan.cost)}</span>.</p>
       <p className="mt-4 text-sm leading-relaxed text-ink-2">You pay {money(h.plan.cost)}. If the feed drifts beyond 5% in the next hour, you receive {money(payout(h.plan))}.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         {picked(h.plan).map(({ s, i }) => (
@@ -214,7 +225,7 @@ export function ProtectCalc() {
             <label className="block text-sm text-ink-2">Leverage: <span className="font-mono text-ink">{lev}x</span>
               <input className="mt-2 w-full accent-[var(--color-canary)]" type="range" min={1} max={20} value={lev} onChange={(e) => setLev(Number(e.target.value))} />
             </label>
-            <p className="text-xs text-ink-3">Feed drift hurts longs and shorts alike: a bad print in either direction can liquidate you. Margin used: {money(t.equity)}.</p>
+            <p className="text-xs text-ink-3">A broken feed costs you even when it cannot liquidate you: limits tighten, margin rises and fills can land at distorted prices. Margin used: {money(t.equity)}.</p>
           </div>
           <Result h={t} label="you" />
         </TabsContent>

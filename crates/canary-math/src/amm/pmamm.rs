@@ -150,6 +150,18 @@ impl PmAmm {
     }
 }
 
+impl super::PoolCurve for PmAmm {
+    fn reserves(&self) -> (Fp, Fp) {
+        (self.x, self.y)
+    }
+    fn liquidity(&self) -> MResult<Fp> {
+        PmAmm::liquidity(self)
+    }
+    fn decay_to(&mut self, t: i64) -> MResult<(Fp, Fp)> {
+        PmAmm::decay_to(self, t)
+    }
+}
+
 impl OutcomeAmm for PmAmm {
     fn price(&self, side: Side) -> MResult<Fp> {
         let p = cdf(self.u)?;

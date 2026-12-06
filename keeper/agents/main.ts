@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { Keypair } from "@solana/web3.js";
 import { connect } from "../../client/programs.ts";
 import { Trader, fpToNum } from "../../client/trade.ts";
-import { poolPriceYes } from "../../client/amm.ts";
+import { ammFor } from "../../client/amm.ts";
 import { decodeBook } from "../../client/decode.ts";
 import { loadWorld, slotViews, type World } from "../chain.ts";
 import { mmQuotes, momentum, realizedVol, fairBreachOdds, canaryTrade, informedSignal } from "./strategies.ts";
@@ -78,7 +78,7 @@ function canaries(w: World, market: any) {
   const out: { pool: any; i: number; j: number; threshold: number; horizon: number; price: number }[] = [];
   for (let i = 0; i < r.nThresholds; i++) for (let j = 0; j < r.nHorizons; j++) {
     const pool = w.pools.find((p) => p.publicKey.equals(r.pools[i][j]) && p.account.status === 0);
-    if (pool) out.push({ pool, i, j, threshold: r.thresholdsBps[i], horizon: r.horizonsSecs[j], price: poolPriceYes(BigInt(pool.account.u.toString())) });
+    if (pool) out.push({ pool, i, j, threshold: r.thresholdsBps[i], horizon: r.horizonsSecs[j], price: ammFor(pool.account).priceYes(pool.account) });
   }
   return out;
 }

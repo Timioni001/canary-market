@@ -44,7 +44,7 @@ export default function Markets() {
                 const hot = hottest(now);
                 return (
                   <tr key={m.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">
-                    <th scope="row" className="px-4 py-4 text-left font-display font-semibold"><Link href={`/app/trade?m=${m.symbol}`} className="hover:text-canary">{m.symbol}</Link></th>
+                    <th scope="row" className="px-4 py-4 text-left font-display font-semibold"><Link href={`/app/trade?m=${m.symbol}`} className="hover:text-ink">{m.symbol}</Link></th>
                     <td className="px-4 py-4 text-right font-mono">${fmtPrice(now.trading * m.scale)}</td>
                     <td className={`px-4 py-4 text-right font-mono ${Math.abs(now.deviation_bps) > 100 ? "text-err" : ""}`}>{(now.deviation_bps / 100).toFixed(2)}%</td>
                     <td className="px-4 py-4"><StateBadge state={now.state} /></td>
