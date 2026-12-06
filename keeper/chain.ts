@@ -28,21 +28,25 @@ export interface World {
   pools: Acc[];
   vaults: Acc[];
   exchange: PublicKey;
+  /** The Exchange account (insurance, fee pool, collateral, ADL deficit), if initialized. */
+  exchangeAccount: any | null;
 }
 
 export async function loadWorld(p: Programs): Promise<World> {
   const acc = (prog: keyof Programs, name: string) => ((p[prog] as any).account[name].all() as Promise<Acc[]>);
-  const [risks, markets, margins, pools, vaults, feedInfos] = await Promise.all([
+  const exchange = pda.exchangePda();
+  const [risks, markets, margins, pools, vaults, feedInfos, exchangeAccount] = await Promise.all([
     acc("risk_controller", "riskMarket"),
     acc("perp_engine", "perpMarket"),
     acc("perp_engine", "marginAccount"),
     acc("canary", "pool"),
     acc("protection", "vault"),
     p.connection.getProgramAccounts(P.oracleAggregator, { filters: [{ dataSize: 6312 }] }),
+    (p.perp_engine as any).account.exchange.fetchNullable(exchange) as Promise<any>,
   ]);
   const feeds = new Map<string, { key: PublicKey; feed: MarketFeed }>();
   for (const f of feedInfos) feeds.set(f.pubkey.toBase58(), { key: f.pubkey, feed: decodeFeed(f.account.data as Buffer) });
-  return { feeds, risks, markets, margins, pools, vaults, exchange: pda.exchangePda() };
+  return { feeds, risks, markets, margins, pools, vaults, exchange, exchangeAccount };
 }
 
 /** Market risk views for off-chain health, from PerpMarket + RiskMarket. */
