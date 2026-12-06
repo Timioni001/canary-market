@@ -22,7 +22,8 @@ const LABELS = {
 } as const;
 
 function Bridge() {
-  useReportConnected(useWallet().connected);
+  const { connected, publicKey } = useWallet();
+  useReportConnected(connected && publicKey ? publicKey.toBase58() : null);
   return null;
 }
 

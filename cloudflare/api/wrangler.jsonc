@@ -1,0 +1,28 @@
+// Canary Markets API Worker: the devnet faucet and the waitlist, both behind
+// Cloudflare Turnstile. See ../README.md for setup, secrets and deploy.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "canary-markets-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-06",
+  "observability": { "enabled": true },
+  "vars": {
+    // Comma-separated origins allowed to call the API from a browser.
+    "ALLOWED_ORIGINS": "http://localhost:3000",
+    // Test USDC mint created by `npm run setup` (empty until the programs are deployed).
+    "USDC_MINT": "",
+    // Per request: 10,000 test USDC and 0.05 devnet SOL for fees.
+    "FAUCET_USDC": "10000",
+    "FAUCET_LAMPORTS": "50000000"
+  },
+  // Wallet cooldowns and waitlist entries. No id: Wrangler creates it on first deploy.
+  "kv_namespaces": [{ "binding": "KV" }],
+  "ratelimits": [
+    // Per visitor IP, per Cloudflare location. Period must be 10 or 60 seconds.
+    { "name": "IP_LIMIT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } }
+  ]
+  // Secrets (set with `npx wrangler secret put <NAME>`, never in this file):
+  //   TURNSTILE_SECRET_KEY  Turnstile widget secret
+  //   FAUCET_SECRET_KEY     faucet wallet keypair, the 64-number JSON array from `solana-keygen`
+  //   RPC_URL               devnet RPC endpoint (a secret because provider URLs carry API keys)
+}
