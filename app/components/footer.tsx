@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { motion, useReducedMotion, type Variants } from "motion/react";
-import { Mark } from "@/components/shell";
+import { Mark } from "@/components/shell-mark";
 import { REPO } from "@/lib/site";
 
 const COLUMNS: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
@@ -24,10 +24,12 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
   {
     title: "Resources",
     links: [
-      { label: "Docs", href: `${REPO}#readme`, external: true },
+      { label: "Docs", href: "/docs" },
+      { label: "Litepaper", href: "/litepaper" },
+      { label: "Metrics", href: "/app/metrics" },
+      { label: "Status", href: "/app/status" },
+      { label: "Security", href: "/docs/security" },
       { label: "GitHub", href: REPO, external: true },
-      { label: "Risk Feed", href: "/app/risk" },
-      { label: "Replay Lab", href: "/app/replay" },
     ],
   },
   {

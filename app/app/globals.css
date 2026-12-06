@@ -204,3 +204,47 @@
 .wallet-adapter-button:not([disabled]):hover { opacity: 0.85; }
 .wallet-adapter-modal-wrapper { background: var(--color-surface) !important; border: 1px solid var(--color-line); border-radius: 22px !important; font-family: var(--font-sans) !important; }
 .wallet-adapter-modal-wrapper .wallet-adapter-button { background: transparent !important; color: var(--color-ink) !important; }
+/* Docs and litepaper prose. Rendered from Markdown at build time. */
+.prose-canary { max-width: 72ch; font-size: 16px; line-height: 1.7; color: var(--color-ink-2); }
+.prose-canary > :first-child { margin-top: 0; }
+.prose-canary h1 { font-family: var(--font-display); color: var(--color-ink); font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.1; font-weight: 600; letter-spacing: -0.035em; margin: 0 0 1rem; }
+.prose-canary h2 { font-family: var(--font-display); color: var(--color-ink); font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; margin: 3rem 0 0.75rem; }
+.prose-canary h3 { color: var(--color-ink); font-size: 1.0625rem; font-weight: 600; margin: 2rem 0 0.5rem; }
+.prose-canary h2, .prose-canary h3 { position: relative; }
+.prose-canary .anchor { position: absolute; left: -1.1em; width: 1em; color: var(--color-ink-3); text-decoration: none; opacity: 0; transition: opacity 0.15s; }
+.prose-canary h2:hover .anchor, .prose-canary h3:hover .anchor, .prose-canary .anchor:focus-visible { opacity: 1; }
+.prose-canary p, .prose-canary ul, .prose-canary ol, .prose-canary blockquote, .prose-canary pre, .prose-canary .table-wrap { margin: 1rem 0; }
+.prose-canary strong { color: var(--color-ink); font-weight: 600; }
+.prose-canary a:not(.anchor) { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-line-2); text-underline-offset: 3px; transition: text-decoration-color 0.15s; }
+.prose-canary a:not(.anchor):hover { text-decoration-color: var(--color-ink); }
+.prose-canary ul { list-style: disc; padding-left: 1.25rem; }
+.prose-canary ol { list-style: decimal; padding-left: 1.25rem; }
+.prose-canary li { margin: 0.35rem 0; padding-left: 0.25rem; }
+.prose-canary li::marker { color: var(--color-ink-3); }
+.prose-canary li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.25rem; }
+.prose-canary input[type="checkbox"] { margin-right: 0.5rem; accent-color: var(--color-ink); vertical-align: -1px; }
+.prose-canary code { font-family: var(--font-mono); font-size: 0.875em; color: var(--color-ink); background: var(--color-surface-3); border-radius: 6px; padding: 0.1em 0.35em; overflow-wrap: anywhere; }
+.prose-canary pre { background: var(--color-surface-2); border: 1px solid var(--color-line); border-radius: 14px; padding: 1rem 1.125rem; overflow-x: auto; font-size: 13.5px; line-height: 1.6; }
+.prose-canary pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.prose-canary blockquote { border-left: 2px solid var(--color-ink); padding-left: 1rem; color: var(--color-ink); }
+.prose-canary hr { border: 0; border-top: 1px solid var(--color-line); margin: 2.5rem 0; }
+.prose-canary .table-wrap { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 14px; }
+.prose-canary table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.prose-canary th { text-align: left; font-weight: 500; color: var(--color-ink-3); background: var(--color-surface-2); white-space: nowrap; }
+.prose-canary th, .prose-canary td { padding: 0.6rem 0.875rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+.prose-canary tbody tr:last-child td { border-bottom: 0; }
+.prose-canary td { color: var(--color-ink-2); }
+
+@media print {
+  @page { margin: 18mm 16mm; }
+  html, body { background: #fff !important; color: #000 !important; }
+  .prose-canary { max-width: none; font-size: 11pt; line-height: 1.55; color: #000; }
+  .prose-canary h1, .prose-canary h2, .prose-canary h3, .prose-canary strong, .prose-canary td, .prose-canary a:not(.anchor) { color: #000; }
+  .prose-canary h2 { margin-top: 1.6rem; break-after: avoid; }
+  .prose-canary .anchor { display: none; }
+  .prose-canary .table-wrap, .prose-canary pre, .prose-canary blockquote { break-inside: avoid; }
+  .prose-canary .table-wrap { border-color: #bbb; }
+  .prose-canary th { background: #f2f2f2; color: #000; }
+  .prose-canary a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; color: #444; }
+  #article { padding: 0 !important; }
+}
