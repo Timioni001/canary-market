@@ -27,7 +27,7 @@ function ago(secs: number) {
  * price account on the explorer. Without: one line for a list of markets.
  */
 export function PriceSource({ symbol, className = "" }: { symbol?: string; className?: string }) {
-  const { prices, priceSource } = useLive();
+  const { prices } = useLive();
   const now = useNowSecs();
   const base = `font-mono text-[11px] text-ink-3 ${className}`;
 
@@ -37,17 +37,19 @@ export function PriceSource({ symbol, className = "" }: { symbol?: string; class
     if (!isFresh(p, now)) return <span className={base}>Simulated price</span>;
     const label = <>Pyth {baseOf(symbol)}/USD · {ago(now - p.publishTime)}</>;
     // Devnet prices link to the price account they were read from.
-    if (feed && priceSource === "devnet") {
+    if (feed && p.via === "devnet") {
       return <a href={explorer(feed.account)} target="_blank" rel="noreferrer" className={`${base} link-underline hover:text-ink`} title="Pyth price account on Solana devnet">{label}</a>;
     }
     return <span className={base}>{label}</span>;
   }
 
-  const live = Object.values(prices).some((p) => isFresh(p, now));
+  const fresh = Object.values(prices).filter((p) => isFresh(p, now));
+  const live = fresh.length > 0;
+  const devnetOnly = live && fresh.every((p) => p.via === "devnet");
   return (
     <p className={base}>
       {live
-        ? <>Prices live from <a href="https://www.pyth.network/" target="_blank" rel="noreferrer" className="link-underline hover:text-ink">Pyth</a>{priceSource === "devnet" ? " on Solana devnet" : ""}. Oracle incidents and risk numbers are simulated.</>
+        ? <>Prices live from <a href="https://www.pyth.network/" target="_blank" rel="noreferrer" className="link-underline hover:text-ink">Pyth</a>{devnetOnly ? " on Solana devnet" : ""}. Oracle incidents and risk numbers are simulated.</>
         : <>Live prices are unavailable right now, so prices are simulated.</>}
     </p>
   );

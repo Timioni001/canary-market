@@ -6,7 +6,7 @@ Every perp market on Canary Markets is paired with a grid of small prediction ma
 
 Built for the Solana Perps and Prediction Markets hackathon. Runs on Solana devnet with test tokens only.
 
-> **Status.** All six programs are deployed to Solana devnet (IDs in the table below, built with Agave and Anchor 1.2.2). Markets are not initialized yet: `npm run setup`, the keeper and the indexer come next. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**. Prices there are live from Pyth on devnet. Oracle incidents and risk numbers stream from the protocol simulator and are labeled "Devnet · simulation" until the keeper runs.
+> **Status.** All six programs are deployed to Solana devnet (IDs in the table below, built with Agave and Anchor 1.2.2). Markets are not initialized yet: `npm run setup`, the keeper and the indexer come next. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**. Prices there are live from Pyth for 26 classic coins (from Solana devnet, and from Pyth's API once the Worker holds a key). Oracle incidents and risk numbers stream from the protocol simulator and are labeled "Devnet · simulation" until the keeper runs.
 
 ---
 
@@ -119,8 +119,8 @@ Requirements: Node 22+, Rust stable. For the programs: Solana CLI (Agave) and An
 npm install && (cd app && npm install) && (cd cloudflare/api && npm install)
 cargo test --workspace          # 100 Rust tests: math, programs (host-checked logic), simulator
 npm test                        # 35 TypeScript tests: client, keeper, agents, indexer, scripts
-(cd app && npm test)            # 12 app tests: pm-AMM math, Pyth accounts, market catalog, price format
-(cd cloudflare/api && npm test) # 14 API Worker tests: faucet, waitlist, Turnstile, drip transaction, prices
+(cd app && npm test)            # 14 app tests: pm-AMM math, Pyth accounts, market catalog, price merge, price format
+(cd cloudflare/api && npm test) # 15 API Worker tests: faucet, waitlist, Turnstile, drip transaction, prices
 npm run typecheck
 ```
 
@@ -222,7 +222,7 @@ Legal pages: `/legal/risk` (risk disclosure) and `/legal/terms`. The terms are a
 - **Deployed, not initialized.** The six programs are on devnet and pass the logic-level tests (`cargo test`). `npm run setup` has not run yet, so no market, canary or vault account exists on chain. Anchor integration tests against a local validator are still to be written.
 - **Keeper, agents and indexer** run as Node processes, not on Cloudflare yet. See [cloudflare/README.md](cloudflare/README.md).
 - **Trident fuzzing** targets for perp_engine, canary and protection are not written yet; the solvency and monotonicity invariants are covered by property tests in `canary-math`.
-- **Simulated data in the app** is labeled as such everywhere. Prices are live from Pyth on devnet; oracle incidents and risk numbers are simulated until the keeper runs. The order book on the Trade screen shows generated depth around the mark until the indexer is connected.
+- **Simulated data in the app** is labeled as such everywhere. Prices are live from Pyth; oracle incidents and risk numbers are simulated until the keeper runs. The order book on the Trade screen shows generated depth around the mark until the indexer is connected.
 
 ## Risk disclosure
 

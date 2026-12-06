@@ -35,7 +35,7 @@ npm ci
 npx wrangler secret put TURNSTILE_SECRET_KEY
 npx wrangler secret put RPC_URL              # devnet RPC, for example a Helius devnet URL
 npx wrangler secret put FAUCET_SECRET_KEY    # the faucet keypair: the 64-number JSON array
-npx wrangler secret put PYTH_API_KEY         # from a Pyth Terminal account; lists every coin
+npx wrangler secret put PYTH_API_KEY         # from a Pyth Terminal account; prices the coins its plan covers
 npx wrangler deploy
 ```
 
@@ -48,13 +48,18 @@ The first deploy creates the KV namespace and writes its id into `wrangler.jsonc
 
 Until `USDC_MINT`, `RPC_URL`, `FAUCET_SECRET_KEY` and `TURNSTILE_SECRET_KEY` are all set, `/health` reports `"faucet": false`, the faucet answers 503 and the app keeps its paper balance.
 
-### Prices for every coin
+### Live prices
 
-Pyth's Hermes API needs an API key since August 26, 2026, and the key must stay on a server. With `PYTH_API_KEY` set, `/prices` returns the latest price of every coin in `app/public/markets.json` (387 Pyth crypto/USD feeds, stablecoins left out) and `/health` reports `"prices": true`. Each Worker instance asks Hermes at most once every 2 seconds, in batches of 100 feeds, however many visitors are polling.
+The app lists 26 classic coins (`app/public/markets.json`, built into both the app and this Worker). A coin is listed while it has a fresh price, read from two sources side by side:
 
-Without the key the app lists only the coins Pyth keeps updated on Solana devnet (SOL, BTC, ETH, JUP, PYTH, RAY, JitoSOL, mSOL, INF, JLP) and reads their price accounts directly.
+- **This Worker.** Pyth's Hermes API needs an API key since August 26, 2026, and the key must stay on a server. With `PYTH_API_KEY` set, `/prices` returns the latest price of each coin the key's plan covers and `/health` reports `"prices": true`. Each Worker instance asks Hermes at most once every 2 seconds, however many visitors are polling.
+- **Solana devnet.** Pyth keeps SOL, BTC, ETH, JUP, PYTH and RAY updated on devnet. The app reads those price accounts directly, with no key.
 
-To refresh the catalog from Pyth's public feed list: `cd app && node scripts/gen-catalog.mjs`, then redeploy both Workers.
+Each coin keeps the more recent of the two prices.
+
+A Pyth plan may not cover every feed, and Hermes then refuses the whole request. The Worker retries one feed per request, skips the refused feeds and asks again every 30 minutes, so coins appear on their own when the plan grows. Keep the catalog at 45 coins or fewer so that probe stays under the 50 subrequests a free-plan Worker may make.
+
+To change the list, edit `CLASSIC` in `app/scripts/gen-catalog.mjs`, run `cd app && node scripts/gen-catalog.mjs` and redeploy both Workers.
 
 ### Faucet wallet
 
@@ -105,7 +110,7 @@ Without `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` the waitlist 
 ## Local checks
 
 ```bash
-cd cloudflare/api && npm test            # 14 tests: routes, cooldowns, Turnstile, drip transaction, prices
+cd cloudflare/api && npm test            # 15 tests: routes, cooldowns, Turnstile, drip transaction, prices
 cd cloudflare/api && npx wrangler dev    # local Worker on :8787 with local KV
 cd app && npx wrangler deploy --dry-run  # confirms the site bundle
 ```

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PublicKey } from "@solana/web3.js";
-import { MAX_AGE_SECS, PYTH_FEEDS, PYTH_PUSH_ORACLE, PYTH_RECEIVER, isFresh, readPrices } from "./pyth.ts";
+import { MAX_AGE_SECS, PYTH_FEEDS, PYTH_PUSH_ORACLE, PYTH_RECEIVER, isFresh, mergePrices, readPrices } from "./pyth.ts";
 import { parsePythPriceUpdate } from "./rpc.ts";
 
 /** A PriceUpdateV2 account as pyth-solana-receiver lays it out (134 bytes). */
@@ -50,6 +50,7 @@ test("keeps only receiver-owned accounts for the expected feed", () => {
   ], symbols);
   assert.deepEqual(Object.keys(prices), ["SOL-PERP"]);
   assert.equal(prices["SOL-PERP"].price, 62);
+  assert.equal(prices["SOL-PERP"].via, "devnet");
 });
 
 test("prices older than the limit are not fresh", () => {
@@ -57,4 +58,19 @@ test("prices older than the limit are not fresh", () => {
   assert.equal(isFresh({ price: 1, conf: 0, publishTime: now - 5 }, now), true);
   assert.equal(isFresh({ price: 1, conf: 0, publishTime: now - MAX_AGE_SECS - 1 }, now), false);
   assert.equal(isFresh(undefined, now), false);
+});
+
+test("merging keeps the more recent price for each coin", () => {
+  const api = { "SOL-PERP": { price: 151, conf: 0.1, publishTime: 1_700_000_010, via: "api" as const } };
+  const devnet = {
+    "SOL-PERP": { price: 150, conf: 0.1, publishTime: 1_700_000_000, via: "devnet" as const },
+    "JUP-PERP": { price: 0.9, conf: 0.001, publishTime: 1_700_000_005, via: "devnet" as const },
+  };
+  const merged = mergePrices({}, api, devnet);
+  assert.equal(merged["SOL-PERP"].via, "api");
+  assert.equal(merged["JUP-PERP"].via, "devnet");
+  // A newer devnet read replaces an older API price.
+  const later = mergePrices(merged, { "SOL-PERP": { ...devnet["SOL-PERP"], publishTime: 1_700_000_020 } });
+  assert.equal(later["SOL-PERP"].price, 150);
+  assert.equal(later["JUP-PERP"].price, 0.9);
 });

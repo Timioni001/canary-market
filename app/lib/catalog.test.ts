@@ -1,10 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { PYTH_FEEDS } from "./pyth.ts";
-import { baseOf, matches, perpSymbol, type CatalogEntry } from "./catalog.ts";
-
-const catalog = JSON.parse(readFileSync(new URL("../public/markets.json", import.meta.url), "utf8")) as CatalogEntry[];
+import { CATALOG as catalog, baseOf, matches, perpSymbol } from "./catalog.ts";
 
 test("the catalog lists every devnet feed with the same feed id", () => {
   for (const [symbol, f] of Object.entries(PYTH_FEEDS)) {
@@ -21,11 +18,16 @@ test("symbols are unique, ids are feed ids, and no stablecoin is listed", () => 
   assert.deepEqual(catalog.slice(0, 4).map((c) => c.s), ["SOL", "BTC", "ETH", "JUP"]);
 });
 
+test("the catalog stays small enough for one Worker invocation to probe every feed", () => {
+  // A refused Hermes batch is retried one feed per request: 1 + n subrequests, and the free plan allows 50.
+  assert.ok(catalog.length >= 20 && catalog.length <= 45, String(catalog.length));
+});
+
 test("search matches ticker or name, ignoring case", () => {
   const m = { symbol: "BONK-PERP", name: "Bonk" };
   assert.ok(matches(m, "bon"));
   assert.ok(matches(m, " BONK "));
   assert.ok(matches(m, ""));
   assert.ok(!matches(m, "doge"));
-  assert.equal(baseOf("JITOSOL-PERP"), "JITOSOL");
+  assert.equal(baseOf("BONK-PERP"), "BONK");
 });
