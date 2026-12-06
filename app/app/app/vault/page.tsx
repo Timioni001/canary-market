@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useLive, useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, Stat } from "@/components/ui";
+import { Card, Chip, Stat, PageSkeleton } from "@/components/ui";
 import { TimeChart } from "@/components/chart";
 import { clock, money } from "@/lib/math";
 
@@ -35,7 +35,7 @@ export default function Vault() {
     }).sort((a, b) => b.t - a.t).slice(0, 12);
   }, [markets, idx]);
 
-  if (!m) return null;
+  if (!m) return <PageSkeleton />;
   const tvl = m.now.vault_equity;
   return (
     <>

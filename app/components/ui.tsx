@@ -46,7 +46,7 @@ export function Card({ title, right, children, className = "" }: { title?: React
   return (
     <section className={`card p-5 ${className}`}>
       {(title || right) && (
-        <header className="mb-4 flex items-center justify-between gap-3">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {typeof title === "string" ? <h2 className="tag">{title}</h2> : title}
           {right}
         </header>
@@ -157,4 +157,18 @@ export function Delta({ v, invert = false, suffix = "" }: { v: number; invert?: 
 
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="grid min-h-40 place-items-center text-sm text-ink-3">{children}</div>;
+}
+
+/** Placeholder while the live stream loads. */
+export function PageSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading" className="space-y-4">
+      <div className="h-8 w-48 animate-pulse rounded bg-surface-3 motion-reduce:animate-none" />
+      <div className="h-12 w-80 max-w-full animate-pulse rounded bg-surface-3 motion-reduce:animate-none" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="h-64 animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none" />
+        <div className="h-64 animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
 }

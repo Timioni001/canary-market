@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLive } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Heatmap, ScoreRing, Spark, StateBadge, Empty } from "@/components/ui";
+import { Card, Heatmap, ScoreRing, Spark, StateBadge } from "@/components/ui";
 import { money, pct } from "@/lib/math";
 import { hottest } from "@/lib/explain";
 
@@ -19,9 +19,49 @@ export default function Markets() {
         Every market is paired with canaries: prediction markets on whether its price feed drifts away from the real market. Their odds set leverage, caps and liquidation rules live.
       </PageHead>
 
-      {!ready && <Empty>Loading markets…</Empty>}
+      {!ready && (
+        <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading markets">
+          {Array.from({ length: 4 }, (_, k) => <div key={k} className="h-56 animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none" />)}
+        </div>
+      )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      {ready && (
+        <div className="card hidden overflow-x-auto lg:block">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Perpetual markets with feed risk and live limits</caption>
+            <thead>
+              <tr className="border-b border-line text-left">
+                {["Market", "Mark", "Drift vs reference", "Risk state", "Score", "Hottest canary", "Max leverage", "OI cap", "Trend"].map((h, i) => (
+                  <th key={h} scope="col" className={`px-4 py-3 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-ink-3 ${[1, 2, 4, 6, 7].includes(i) ? "text-right" : ""}`}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {markets.map((m) => {
+                const s = m.replay.on.samples;
+                const now = s[Math.min(idx, s.length - 1)];
+                const hist = s.slice(Math.max(0, idx - 60), idx + 1);
+                const hot = hottest(now);
+                return (
+                  <tr key={m.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">
+                    <th scope="row" className="px-4 py-4 text-left font-display font-semibold"><Link href={`/app/trade?m=${m.symbol}`} className="hover:text-canary">{m.symbol}</Link></th>
+                    <td className="px-4 py-4 text-right font-mono">${fmtPrice(now.trading * m.scale)}</td>
+                    <td className={`px-4 py-4 text-right font-mono ${Math.abs(now.deviation_bps) > 100 ? "text-err" : ""}`}>{(now.deviation_bps / 100).toFixed(2)}%</td>
+                    <td className="px-4 py-4"><StateBadge state={now.state} /></td>
+                    <td className="px-4 py-4 text-right font-mono">{Math.round(now.ema * 100)}</td>
+                    <td className="px-4 py-4 text-ink-2"><span className="font-mono text-ink">{pct(hot.p, 0)}</span> {hot.label}</td>
+                    <td className="px-4 py-4 text-right font-mono">{now.max_leverage.toFixed(1)}x</td>
+                    <td className="px-4 py-4 text-right font-mono">{money(now.oi_cap)}</td>
+                    <td className="px-4 py-4"><Spark values={hist.map((x) => x.ema)} tone={now.state >= 2 ? "err" : now.state === 1 ? "warn" : "ok"} width={110} height={26} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 lg:hidden">
         {markets.map((m) => {
           const s = m.replay.on.samples;
           const now = s[Math.min(idx, s.length - 1)];
