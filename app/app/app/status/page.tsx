@@ -62,6 +62,12 @@ export default function Status() {
   const pythAge = pyth.data ? now - pyth.data.publishTime : null;
   const lagMs = indexer.data?.body?.lagMs as number | null | undefined;
   const keeperLast = keeper.data?.body?.lastLoop as number | undefined;
+  const kinds = (keeper.data?.body?.kinds ?? {}) as Record<string, { ok: number; err: number; last?: number; lastError?: string }>;
+  const agentKinds = Object.entries(kinds).filter(([k]) => k.startsWith("agent:"));
+  const agentTrades = agentKinds.reduce((n, [, v]) => n + v.ok, 0);
+  const agentLast = Math.max(0, ...agentKinds.map(([, v]) => v.last ?? 0));
+  const proof = keeper.data?.body?.proof as { sig?: string; score?: number; at?: number; error?: string } | undefined;
+  const tasks = Object.entries(kinds).filter(([k]) => !k.startsWith("agent:") && k !== "loop");
 
   const checks: { name: string; level: Level; loading?: boolean; label?: string; detail: React.ReactNode }[] = [
     {
@@ -84,7 +90,7 @@ export default function Status() {
       detail: pyth.data ? <><span className="font-mono">${pyth.data.price.toFixed(2)}</span> ± {pyth.data.conf.toFixed(3)}, published {ago(pythAge ?? 0)}</> : "No price update account found.",
     },
     {
-      name: "Reference feed (Switchboard)",
+      name: "Reference feed (staked publishers)",
       level: doc?.markets[0]?.feed ? "up" : "off",
       detail: doc?.markets[0]?.feed ? <>Drift vs trading feed <span className="font-mono">{(doc.markets[0].feed.deviationBps / 100).toFixed(2)}%</span></> : "Read through the indexer once it is connected.",
     },
@@ -98,7 +104,20 @@ export default function Status() {
       name: "Keeper",
       loading: !!KEEPER_URL && keeper.isLoading,
       level: !KEEPER_URL ? "off" : keeper.isError || !keeper.data?.ok ? "down" : "up",
-      detail: !KEEPER_URL ? "Not configured." : keeperLast ? `Last loop ${ago(now - keeperLast / 1000)}` : "No loop recorded yet.",
+      detail: !KEEPER_URL ? "Not configured." : keeperLast ? <>Last loop {ago(now - keeperLast / 1000)}, on a Cloudflare Durable Object. {tasks.reduce((n, [, v]) => n + v.ok, 0).toLocaleString("en-US")} tasks done since it started.</> : "No loop recorded yet.",
+    },
+    {
+      name: "Trading agents",
+      loading: !!KEEPER_URL && keeper.isLoading,
+      level: !KEEPER_URL || !agentKinds.length ? "off" : agentLast && now - agentLast / 1000 < 900 ? "up" : "degraded",
+      detail: !agentKinds.length ? "Not running." : <>{agentKinds.length} agents, {agentTrades.toLocaleString("en-US")} actions since start{agentLast ? `, last ${ago(now - agentLast / 1000)}` : ""}</>,
+    },
+    {
+      name: "Proof of Risk prover",
+      loading: !!KEEPER_URL && keeper.isLoading,
+      level: !KEEPER_URL ? "off" : proof?.sig ? "up" : proof?.error ? "degraded" : "off",
+      label: !proof?.sig && !proof?.error ? "Scheduled" : undefined,
+      detail: proof?.sig && proof.at ? <>Last proof verified {ago(now - proof.at / 1000)} <a href={`https://explorer.solana.com/tx/${proof.sig}?cluster=devnet`} target="_blank" rel="noreferrer" className="underline hover:text-ink">on chain</a>. Runs every 3 hours.</> : proof?.error ? `Last attempt failed: ${proof.error.slice(0, 80)}` : "Runs every 3 hours on GitHub Actions and hands its proof to the keeper.",
     },
     {
       name: "Last risk update",
@@ -120,6 +139,18 @@ export default function Status() {
           {checks.map((c) => <Row key={c.name} {...c} />)}
         </ul>
       </Card>
+      {tasks.length > 0 && (
+        <Card className="mt-4" title="Keeper tasks">
+          <ul className="divide-y divide-line">
+            {tasks.map(([k, v]) => (
+              <li key={k} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="font-medium capitalize">{k}</span>
+                <span className="font-mono text-xs text-ink-2">{v.ok.toLocaleString("en-US")} ok · {v.err.toLocaleString("en-US")} failed{v.last ? ` · last ${ago(now - v.last / 1000)}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card className="mt-4" title="Programs on devnet">
         <ul className="divide-y divide-line">
           {PROGRAMS.map((p, i) => {
