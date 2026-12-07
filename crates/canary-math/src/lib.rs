@@ -30,6 +30,7 @@ pub mod mark;
 pub mod normal;
 pub mod solvency;
 pub mod surface;
+pub mod zk;
 
 pub use fixed::{Fp, MResult};
 

@@ -1,0 +1,33 @@
+[package]
+name = "risk_verifier"
+description = "Canary Markets Proof of Risk: verifies a Groth16 proof of the Canary Score surface term against the on-chain risk oracle"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Its own workspace: the gnark verifier pulls a different solana-program
+# major version than the Anchor programs.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+no-entrypoint = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+solana-program = "2.2.0"
+gnark-verifier-solana = "2.0.0"
+canary-risk-oracle = { path = "../../crates/canary-risk-oracle" }
+
+[build-dependencies]
+gnark-verifier-solana = "2.0.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+[profile.release]
+overflow-checks = true

@@ -13,7 +13,8 @@
     "setup": "node --experimental-strip-types scripts/setup.ts",
     "demo": "node --experimental-strip-types scripts/demo.ts",
     "fund-faucet": "node --experimental-strip-types scripts/fund-faucet.ts",
-    "desert-exit": "node --experimental-strip-types scripts/desert-exit.ts"
+    "desert-exit": "node --experimental-strip-types scripts/desert-exit.ts",
+    "prove-risk": "node --experimental-strip-types scripts/prove-risk.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
