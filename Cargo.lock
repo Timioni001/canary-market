@@ -1715,6 +1715,7 @@ dependencies = [
  "anchor-spl",
  "bytemuck",
  "canary-math",
+ "canary-risk-oracle",
  "oracle_aggregator",
  "proptest",
  "risk_controller",

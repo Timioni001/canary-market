@@ -496,6 +496,18 @@ impl MarketFeed {
         }
     }
 
+    /// Time-weighted average of the independent reference over the last
+    /// `window_secs` up to `end`, from the observation ring.
+    pub fn reference_twap(&self, end: i64, window_secs: i64) -> Option<i64> {
+        let n = self.count as usize;
+        let mut obs = [(0i64, 0i64); RING_LEN];
+        for (k, o) in obs.iter_mut().enumerate().take(n) {
+            let r = &self.ring[(self.head as usize + RING_LEN - n + k) % RING_LEN];
+            *o = (r.ts, r.reference);
+        }
+        logic::twap(&obs[..n], end - window_secs, end)
+    }
+
     pub fn find_window(&self, start: i64, end: i64) -> Option<usize> {
         self.windows.iter().position(|w| w.active == 1 && w.start == start && w.end == end)
     }

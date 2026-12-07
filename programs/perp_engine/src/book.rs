@@ -272,6 +272,13 @@ impl EventQueue {
         (self.count > 0).then(|| &self.events[self.head as usize])
     }
 
+    /// Does `maker` have a matched fill not yet applied to its account?
+    /// Such an account may not withdraw or exit until the crank runs, so a
+    /// fill can never point at funds that have left (no ghost fills).
+    pub fn has_maker(&self, maker: &Pubkey) -> bool {
+        (0..self.count as usize).any(|i| self.events[(self.head as usize + i) % QUEUE_LEN].maker == *maker)
+    }
+
     pub fn pop(&mut self) -> Option<FillEvent> {
         let e = *self.peek()?;
         self.events[self.head as usize] = FillEvent::default();

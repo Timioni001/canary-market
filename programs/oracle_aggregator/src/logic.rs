@@ -105,6 +105,34 @@ pub fn next_strikes(prev: u16, price: i64, median: i64, bound_bps: u32) -> u16 {
 }
 
 /// Fixed-point view for the risk controller.
+/// Time-weighted average price over `[start, end]` from `(ts, price)`
+/// observations in time order. Each observation stands until the next one
+/// (the last until `end`). An observation before `start` counts from `start`.
+/// If nothing stands inside the window, the latest price at or before `end`
+/// is returned. None without any usable observation.
+pub fn twap(obs: &[(i64, i64)], start: i64, end: i64) -> Option<i64> {
+    let mut sum: i128 = 0;
+    let mut weight: i128 = 0;
+    let mut last: Option<i64> = None;
+    for (k, &(ts, px)) in obs.iter().enumerate() {
+        if px <= 0 || ts > end {
+            continue;
+        }
+        last = Some(px);
+        let until = obs[k + 1..].iter().find(|o| o.1 > 0).map(|o| o.0).unwrap_or(end).min(end);
+        let from = ts.max(start);
+        if until > from {
+            sum += px as i128 * (until - from) as i128;
+            weight += (until - from) as i128;
+        }
+    }
+    if weight > 0 {
+        Some((sum / weight) as i64)
+    } else {
+        last
+    }
+}
+
 pub fn bps_to_fp(bps: u32) -> Fp {
     Fp::from_bps(bps as i64)
 }
@@ -173,4 +201,18 @@ mod tests {
         assert_eq!(next_streak(3, 250, 200), 4);
         assert_eq!(next_streak(3, 150, 200), 0);
     }
+
+    #[test]
+    fn time_weighted_average() {
+        // 100 for 10s, 110 for 30s inside [0, 40].
+        assert_eq!(twap(&[(0, 100), (10, 110)], 0, 40), Some(107));
+        // An observation before the window counts from its start.
+        assert_eq!(twap(&[(-50, 100), (20, 200)], 0, 40), Some(150));
+        // Nothing inside: the latest price.
+        assert_eq!(twap(&[(-50, 100), (-10, 90)], 0, 0), Some(90));
+        // Observations after the end are ignored, zero prices skipped.
+        assert_eq!(twap(&[(0, 100), (5, 0), (50, 300)], 0, 40), Some(100));
+        assert_eq!(twap(&[], 0, 40), None);
+    }
+
 }

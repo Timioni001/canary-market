@@ -254,6 +254,50 @@ pub fn absorb(collateral: Fp, insurance: &mut Fp) -> MResult<(Fp, Fp)> {
     Ok((before.sub(*insurance)?, rest))
 }
 
+// ----- Desert Mode -----
+
+/// Desert Mode may start once no keeper crank has landed for `after` slots.
+pub fn desert_due(now_slot: u64, last_crank_slot: u64, after: u64) -> bool {
+    after > 0 && now_slot.saturating_sub(last_crank_slot) > after
+}
+
+/// Close a slot at the market's settlement price, settling funding to the
+/// market's final index. Resting orders are dropped (the book is frozen).
+/// Returns the change to collateral.
+pub fn desert_close(slot: &mut Slot, settle: Fp, cum_funding: Fp) -> MResult<Fp> {
+    let size = slot.pos.base.neg()?;
+    let d = fill(&mut slot.pos, size, settle, cum_funding)?;
+    slot.open_bids = Fp::ZERO;
+    slot.open_asks = Fp::ZERO;
+    Ok(d)
+}
+
+// ----- Liquidation receipts -----
+
+/// Equity over maintenance requirement, in bps (below 10 000 is
+/// liquidatable). `u64::MAX` with no requirement.
+pub fn margin_ratio_bps(h: &Health) -> u64 {
+    if h.maintenance.raw() <= 0 {
+        return u64::MAX;
+    }
+    if h.equity.raw() <= 0 {
+        return 0;
+    }
+    let r = h.equity.raw() / (h.maintenance.raw() / 10_000).max(1);
+    r.clamp(0, u64::MAX as i128) as u64
+}
+
+// ----- Bonded markets -----
+
+/// Bond required to list a market: the base bond scaled up by the market's
+/// own canary odds. `odds_bps` is the probability (bps) that the feed drifts
+/// past the smallest canary threshold at the longest horizon; `mult_bps` is
+/// how many extra base bonds a certain failure would cost (10 000 = one).
+pub fn required_bond(base_bond: u64, odds_bps: u16, mult_bps: u32) -> u64 {
+    let extra = base_bond as u128 * odds_bps.min(10_000) as u128 * mult_bps as u128 / 100_000_000;
+    (base_bond as u128 + extra).min(u64::MAX as u128) as u64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,4 +420,30 @@ mod tests {
         assert!(!increases(Fp::from_int(2), Fp::from_int(1)));
         assert!(increases(Fp::from_int(2), Fp::from_int(-1)));
     }
+
+    #[test]
+    fn desert_mode_trigger_and_close() {
+        assert!(!desert_due(1_000, 900, 100));
+        assert!(desert_due(1_001, 900, 100));
+        assert!(!desert_due(u64::MAX, 0, 0), "zero disables the trigger");
+        let mut long = slot(0, 2.0, 100.0);
+        long.open_bids = Fp::from_int(3);
+        assert_eq!(desert_close(&mut long, Fp::from_int(110), Fp::ZERO).unwrap(), Fp::from_int(20));
+        assert!(long.pos.base.is_zero() && long.open_bids.is_zero());
+        let mut short = slot(0, -2.0, 100.0);
+        assert_eq!(desert_close(&mut short, Fp::from_int(110), Fp::ZERO).unwrap(), Fp::from_int(-20));
+    }
+
+    #[test]
+    fn receipt_ratio_and_bond() {
+        let h = Health { equity: Fp::from_int(50), initial: Fp::ZERO, maintenance: Fp::from_int(100), notional: Fp::ZERO };
+        assert_eq!(margin_ratio_bps(&h), 5_000);
+        let h = Health { equity: Fp::from_int(-5), ..h };
+        assert_eq!(margin_ratio_bps(&h), 0);
+        assert_eq!(required_bond(1_000, 0, 100_000), 1_000);
+        // 20% odds at a 10x multiplier triples the bond.
+        assert_eq!(required_bond(1_000, 2_000, 100_000), 3_000);
+        assert_eq!(required_bond(1_000, 10_000, 100_000), 11_000);
+    }
+
 }

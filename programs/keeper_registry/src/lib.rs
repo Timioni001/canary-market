@@ -289,6 +289,7 @@ pub mod keeper_registry {
         perp_engine::cpi::update_mark_funding(CpiContext::new(
             perp_engine::ID,
             perp_engine::cpi::accounts::Crank {
+                exchange: ctx.accounts.exchange.to_account_info(),
                 market: ctx.accounts.market.to_account_info(),
                 feed: ctx.accounts.feed.to_account_info(),
                 risk_market: ctx.accounts.risk_market.to_account_info(),
@@ -607,6 +608,9 @@ crank_accounts!(CrankRisk, TaskKind::RiskUpdate, risk_market, {
 });
 
 crank_accounts!(CrankFunding, TaskKind::Funding, market, {
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub exchange: UncheckedAccount<'info>,
     /// CHECK: validated by the perp engine.
     #[account(mut)]
     pub market: UncheckedAccount<'info>,

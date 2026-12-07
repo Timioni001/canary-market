@@ -28,6 +28,7 @@ anchor-spl = "1.2"
 oracle_aggregator = { path = "../oracle_aggregator", features = ["cpi"] }
 risk_controller = { path = "../risk_controller", features = ["cpi"] }
 canary-math = { path = "../../crates/canary-math" }
+canary-risk-oracle = { path = "../../crates/canary-risk-oracle" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
