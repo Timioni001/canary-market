@@ -263,4 +263,32 @@ mod tests {
         assert_eq!(resolve(499, 121, 500, 120), Outcome::Void);
         assert_eq!(resolve(900, 400, 500, 120), Outcome::Yes);
     }
+
+    #[test]
+    fn split_and_merge_keep_both_identities() {
+        let (mut b, dep) = book();
+        let (mut ty, mut tn, mut vault) = (0u64, 0u64, dep);
+        // A trader buys YES through the AMM, then splits and merges sets.
+        let f = b.buy(Side::Yes, 40_000_000, u64::MAX).unwrap();
+        ty += 40_000_000;
+        vault += f.collateral;
+        for (split, amt) in [(true, 25_000_000u64), (false, 10_000_000), (true, 5_000_000), (false, 20_000_000)] {
+            let d = units_fp(amt).unwrap();
+            if split {
+                b.sets = b.sets.add(d).unwrap();
+                (ty, tn, vault) = (ty + amt, tn + amt, vault + amt);
+            } else {
+                b.sets = b.sets.sub(d).unwrap();
+                (ty, tn, vault) = (ty - amt, tn - amt, vault - amt);
+            }
+            b.check(ty, tn).unwrap();
+            assert_eq!(units_fp(vault).unwrap(), b.sets, "vault holds exactly the sets");
+        }
+        // Every outcome pays out exactly the vault.
+        for o in [Outcome::Yes, Outcome::No] {
+            let paid = payout(o, Side::Yes, ty).unwrap() + payout(o, Side::No, tn).unwrap() + b.lp_payout(o).unwrap();
+            assert!(paid <= vault && vault - paid <= 2, "{o:?}: paid {paid} of {vault}");
+        }
+    }
+
 }

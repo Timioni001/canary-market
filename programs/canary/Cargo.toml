@@ -22,7 +22,7 @@ custom-panic = []
 no-log-ix-name = []
 
 [dependencies]
-anchor-lang = "1.2"
+anchor-lang = { version = "1.2", features = ["init-if-needed"] }
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 anchor-spl = "1.2"
 oracle_aggregator = { path = "../oracle_aggregator", features = ["cpi"] }
