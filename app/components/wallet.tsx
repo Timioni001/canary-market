@@ -7,20 +7,43 @@
 // context; the island reports it.
 
 import dynamic from "next/dynamic";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+
+/**
+ * Signs and sends instructions built on the page (web3.js
+ * TransactionInstruction objects) with the connected wallet, and returns the
+ * confirmed signature. Typed loosely so this light module needs no web3.js.
+ */
+export type Send = (instructions: unknown[]) => Promise<string>;
 
 interface WalletState {
   connected: boolean;
   /** Base58 address of the connected wallet, or null. */
   address: string | null;
   setAddress: (a: string | null) => void;
+  send: Send | null;
+  setSend: (s: Send | null) => void;
 }
 
-const Ctx = createContext<WalletState>({ connected: false, address: null, setAddress: () => {} });
+const Ctx = createContext<WalletState>({ connected: false, address: null, setAddress: () => {}, send: null, setSend: () => {} });
 
 export function WalletProviders({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
-  return <Ctx.Provider value={{ connected: address !== null, address, setAddress }}>{children}</Ctx.Provider>;
+  const [send, setSendState] = useState<Send | null>(null);
+  // A function in state must be set through an updater.
+  const setSend = useCallback((s: Send | null) => setSendState(() => s), []);
+  return <Ctx.Provider value={{ connected: address !== null, address, setAddress, send, setSend }}>{children}</Ctx.Provider>;
+}
+
+/** The connected wallet's signer, or null when no wallet is connected. */
+export function useSend(): Send | null {
+  return useContext(Ctx).send;
+}
+
+/** The wallet island registers its signer here. */
+export function useReportSender(send: Send | null) {
+  const { setSend } = useContext(Ctx);
+  useEffect(() => setSend(send), [send, setSend]);
 }
 
 /** Whether a wallet is connected, and its address. Disconnected until the wallet island has loaded. */

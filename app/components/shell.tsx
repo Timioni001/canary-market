@@ -12,6 +12,8 @@ import { SourceChip } from "./source-chip";
 import { useLive, useMarket } from "@/lib/live";
 import { StateBadge } from "./ui";
 import { ThemeToggle } from "./theme";
+import { DesertBanner } from "./desert";
+import { useMode } from "@/lib/mode";
 
 
 type Item = { href: string; label: string; icon: LucideIcon; mobile?: boolean };
@@ -57,6 +59,7 @@ function MoreMenu({ path, mobile = false }: { path: string; mobile?: boolean }) 
       <DropdownMenu.Portal>
         <DropdownMenu.Content side={mobile ? "top" : "bottom"} align={mobile ? "end" : "center"} sideOffset={8} collisionPadding={12}
           className="z-50 min-w-52 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_40px_rgb(0_0_0/0.18)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
+          {mobile && <div className="px-2 pb-2 pt-1 sm:hidden"><ModeToggle /></div>}
           {[...extra, ...MORE].map((n) => {
             const Icon = n.icon;
             const on = isOn(path, n.href);
@@ -100,6 +103,17 @@ function RiskTicker() {
   );
 }
 
+/** Simple / Pro switch. Remembered in this browser; new users start in Simple. */
+function ModeToggle() {
+  const { mode, setMode } = useMode();
+  return (
+    <div className="seg" role="group" aria-label="Interface mode">
+      <button type="button" aria-pressed={mode === "simple"} onClick={() => setMode("simple")}>Simple</button>
+      <button type="button" aria-pressed={mode === "pro"} onClick={() => setMode("pro")}>Pro</button>
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   return (
@@ -128,10 +142,12 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="hidden xl:inline-flex"><SourceChip /></span>
             <RiskTicker />
             <BalancePill />
+            <span className="hidden sm:inline-flex"><ModeToggle /></span>
             <ThemeToggle />
             <WalletButton />
           </div>
         </div>
+        <DesertBanner />
       </header>
       <main id="main" className="mx-auto max-w-[1600px] px-4 pb-24 pt-6 md:px-6 lg:pb-10">
         {/* Pages render on the client; reserving a screen of height keeps the note below from jumping as they fill in. */}

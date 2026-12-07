@@ -18,6 +18,8 @@ import { toast } from "sonner";
 import { PriceSource } from "@/components/price-source";
 import { MarketPicker } from "@/components/market-picker";
 import { priceDecimals } from "@/lib/format";
+import { useMode } from "@/lib/mode";
+import { SimpleTrade } from "@/components/simple-trade";
 
 const px = (v: number) => v.toFixed(priceDecimals(v));
 
@@ -196,6 +198,7 @@ function TradeInner() {
   const q = useSearchParams();
   const m = useMarket(q.get("m") ?? "SOL-PERP");
   const { account, close } = useAccount();
+  const { mode, ready } = useMode();
   const paper = account.positions.filter((p) => p.market === (m?.symbol ?? ""));
   const series = useMemo(() => {
     if (!m) return [];
@@ -206,7 +209,8 @@ function TradeInner() {
       { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "--ink", width: 2 as const, precision },
     ];
   }, [m]);
-  if (!m) return <TradeSkeleton />;
+  if (!m || !ready) return <TradeSkeleton />;
+  if (mode === "simple") return <SimpleTrade m={m} />;
   const mark = m.now.trading * m.scale;
   return (
     <>

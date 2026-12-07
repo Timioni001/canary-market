@@ -4,10 +4,10 @@
 // Backpack...) register themselves, so no adapters are listed here.
 
 import { useMemo } from "react";
-import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-adapter-react";
+import { ConnectionProvider, WalletProvider, useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { BaseWalletMultiButton, WalletModalProvider } from "@solana/wallet-adapter-react-ui";
-import { clusterApiUrl } from "@solana/web3.js";
-import { useReportConnected } from "./wallet";
+import { clusterApiUrl, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { useReportConnected, useReportSender, type Send } from "./wallet";
 import "./wallet-adapter.css";
 
 // Plain labels in place of the adapter's defaults ("Select Wallet").
@@ -22,8 +22,22 @@ const LABELS = {
 } as const;
 
 function Bridge() {
-  const { connected, publicKey } = useWallet();
+  const { connected, publicKey, sendTransaction } = useWallet();
+  const { connection } = useConnection();
   useReportConnected(connected && publicKey ? publicKey.toBase58() : null);
+  // Pages build instructions locally; the wallet signs and this sends them.
+  const send = useMemo<Send | null>(() => {
+    if (!connected || !publicKey) return null;
+    return async (ixs) => {
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+      const tx = new Transaction({ feePayer: publicKey, blockhash, lastValidBlockHeight }).add(...(ixs as TransactionInstruction[]));
+      const signature = await sendTransaction(tx, connection);
+      const res = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+      if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
+      return signature;
+    };
+  }, [connected, publicKey, connection, sendTransaction]);
+  useReportSender(send);
   return null;
 }
 

@@ -10,6 +10,8 @@ import { Card, Empty, Stat } from "@/components/ui";
 import { FirstTradeGuide, GetFundsButton } from "@/components/onboarding";
 import { useAccount, usd } from "@/lib/account";
 import { money, pct } from "@/lib/math";
+import { MyReceipts } from "@/components/receipts";
+import { VerifyBalance } from "@/components/solvency";
 
 const when = (t: number) => new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(t);
 
@@ -151,6 +153,11 @@ export default function Portfolio() {
               </ol>
             )}
           </Card>
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <MyReceipts />
+          <VerifyBalance />
         </div>
         </>
       )}

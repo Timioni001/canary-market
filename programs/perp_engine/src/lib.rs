@@ -871,10 +871,12 @@ pub mod perp_engine {
     // ----- Solvency proof -----
 
     /// A staked keeper posts the Merkle root of every margin account's
-    /// equity (leaf = sha256(0x00 | account | owner | equity i128 LE),
-    /// node = sha256(0x01 | left | right)) and the total liabilities. The
-    /// vault balance and the on-chain ledger are recorded here, read from
-    /// chain, so the collateral side is never self-reported.
+    /// equity and every protection LP position (leaf = sha256(0x00 | kind |
+    /// account | owner | amount i128 LE) in collateral base units, node =
+    /// sha256(0x01 | left | right); see client/merkle.ts) and the total
+    /// margin liabilities in base units. The vault balance and the on-chain
+    /// ledger are recorded here, read from chain, so the collateral side is
+    /// never self-reported.
     pub fn post_solvency_root(ctx: Context<PostRoot>, root: [u8; 32], n_accounts: u32, liabilities: i128, snapshot_slot: u64) -> Result<()> {
         let k = oracle_aggregator::parse_keeper(ctx.accounts.keeper.owner, &ctx.accounts.keeper.try_borrow_data()?).ok_or(error!(PerpError::NotKeeper))?;
         require_keys_eq!(k.owner, ctx.accounts.publisher.key(), PerpError::NotKeeper);
@@ -1396,7 +1398,7 @@ pub struct SolvencyRoot {
     pub exchange: Pubkey,
     pub root: [u8; 32],
     pub n_accounts: u32,
-    /// Sum of account equities in the tree (Fp raw).
+    /// Sum of positive margin equities in the tree, collateral base units.
     pub liabilities: i128,
     /// Vault token balance read on chain when posted.
     pub vault_balance: u64,

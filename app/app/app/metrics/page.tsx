@@ -13,6 +13,7 @@ import { PageHead } from "@/components/shell";
 import { Card, Chip, Stat } from "@/components/ui";
 import { money } from "@/lib/math";
 import type { Replay } from "@/lib/replay";
+import { SolvencyCard } from "@/components/solvency";
 
 /** Seconds from the first Elevated state to the first 5% drift; null if no warning came first. */
 function leadTime(r: Replay): number | null {
@@ -93,6 +94,9 @@ export default function Metrics() {
         <Card><Stat label="Unique wallets" value={live.wallets} sub={source === "chain" ? "margin accounts" : "read from the indexer"} /></Card>
         <Card><Stat label="Protection bought" value={ready ? money(sim.protection) : "…"} sub={`canaries paid ${money(sim.payouts)} back in replays`} /></Card>
       </div>
+
+      <h2 className="mb-3 mt-10 font-display text-xl font-semibold tracking-tight">Solvency</h2>
+      <SolvencyCard />
 
       <Card className="mt-10" title="By incident" right={<Link href="/app/replay" className="text-sm text-ink-2 underline-offset-4 hover:text-ink hover:underline">Open the Replay Lab</Link>}>
         <div className="-mx-5 overflow-x-auto px-5">

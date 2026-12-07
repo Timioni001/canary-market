@@ -8,6 +8,7 @@ import { TimeChart } from "@/components/lazy-chart";
 import { clock } from "@/lib/math";
 import { useChainLive, useRows, fp } from "@/lib/indexer";
 import { ArrowUpRight } from "lucide-react";
+import { ReceiptsTab } from "@/components/receipts";
 
 interface LimitRow { sig: string; ix: number; slot: string; ts: string | null; field: string; old_value: string | null; new_value: string | null; state: number | null }
 
@@ -47,6 +48,7 @@ export default function RiskFeed() {
   const { markets } = useLive();
   const [sym, setSym] = useState("SOL-PERP");
   const [filter, setFilter] = useState<string>("all");
+  const [tab, setTab] = useState<"timeline" | "receipts">("timeline");
   const m = useMarket(sym);
   const { doc, source } = useChainLive();
   const riskKey = doc?.markets.find((x) => x.symbol === sym)?.risk?.key ?? doc?.markets[0]?.risk?.key;
@@ -81,7 +83,8 @@ export default function RiskFeed() {
         </ul>
         <p className="mt-3 text-xs text-ink-3">Entering a state takes 2 confirmed updates above its level; leaving takes 6 below a lower exit level. That gap is the hysteresis that stops short spikes from whipsawing traders.</p>
       </Card>
-      <Card className="mt-4" title="Timeline" right={<span className="tag-plain">{source === "chain" ? "from the indexer" : "simulation"}</span>}>
+      <Card className="mt-4" title={<div className="seg" role="tablist" aria-label="Risk feed views"><button role="tab" aria-selected={tab === "timeline"} onClick={() => setTab("timeline")}>Timeline</button><button role="tab" aria-selected={tab === "receipts"} onClick={() => setTab("receipts")}>Receipts</button></div>} right={<span className="tag-plain">{tab === "receipts" ? "liquidations, both prices" : source === "chain" ? "from the indexer" : "simulation"}</span>}>
+        {tab === "receipts" ? <ReceiptsTab /> : <>
         {source !== "chain" && <div className="-mx-1 mb-4 overflow-x-auto px-1"><div className="seg" role="group" aria-label="Filter events">{["all", "state", "limit", "protection", "settlement"].map((f) => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}</div></div>}
         {source === "chain" ? (
           <ol className="relative ml-2 border-l border-line">
@@ -117,6 +120,7 @@ export default function RiskFeed() {
             </ol>
           </>
         )}
+        </>}
       </Card>
     </>
   );
