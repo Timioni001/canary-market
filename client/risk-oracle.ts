@@ -39,6 +39,8 @@ export interface RiskOracleV1 {
   horizonsSecs: number[];
   /** oddsBps[threshold][horizon], YES odds in bps. */
   oddsBps: number[][];
+  /** Depth of the first 3 x 3 cells, whole collateral units, row-major. */
+  depthUnits: number[];
 }
 
 export class RiskOracleError extends Error {}
@@ -67,6 +69,7 @@ export function readRiskOracle(owner: PublicKey, data: Buffer, program: PublicKe
     slot: data.readBigUInt64LE(o + 48), unixTs: data.readBigInt64LE(o + 56),
     riskMarket: new PublicKey(data.subarray(o + 64, o + 96)), feed: new PublicKey(data.subarray(o + 96, o + 128)),
     thresholdsBps, horizonsSecs, oddsBps,
+    depthUnits: Array.from({ length: 9 }, (_, k) => data.readUInt32LE(o + 248 + k * 4)),
   };
 }
 

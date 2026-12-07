@@ -346,7 +346,10 @@ pub struct RiskOracle {
     pub thresholds_bps: [u32; MAX_DIM],
     pub horizons_secs: [u32; MAX_DIM],
     pub odds_bps: [[u16; MAX_DIM]; MAX_DIM],
-    pub _reserved: [u8; 64],
+    /// Depth of the first 3 x 3 cells, whole collateral units, row-major.
+    /// Taken from the old reserved space, so earlier readers are unaffected.
+    pub depth_units: [u32; 9],
+    pub _reserved: [u8; 28],
 }
 
 /// Fixed point (1e12 = 1.0) to basis points, clamped to [0, 10,000].
@@ -379,6 +382,10 @@ impl RiskOracle {
             for j in 0..MAX_DIM {
                 self.odds_bps[i][j] = fp_bps(s.prob[i][j].raw()) as u16;
             }
+        }
+        for k in 0..9 {
+            let d = s.depth[k / 3][k % 3].raw().max(0) / scale;
+            self.depth_units[k] = d.min(u32::MAX as i128) as u32;
         }
     }
 }

@@ -15,6 +15,7 @@ function sample(): Buffer {
   [200, 500, 1_000].forEach((t, i) => b.writeUInt32LE(t, o + 128 + i * 4));
   [900, 3_600, 14_400].forEach((h, j) => b.writeUInt32LE(h, o + 152 + j * 4));
   b.writeUInt16LE(3_300, o + 176 + (1 * 6 + 1) * 2);
+  b.writeUInt32LE(7_500, o + 248 + 4 * 4);
   return b;
 }
 
@@ -23,6 +24,8 @@ test("risk oracle reader matches the Rust crate", () => {
   assert.equal(o.scoreBps, 2_000);
   assert.equal(oddsFor(o, 500, 3_600), 3_300);
   assert.equal(oddsFor(o, 700, 3_600), undefined);
+  assert.equal(o.depthUnits.length, 9);
+  assert.equal(o.depthUnits[4], 7_500);
   assert.ok(!isStale(o, 200n, 150n) && isStale(o, 300n, 150n));
   assert.equal(exampleLtvBps(o, 8_000), 6_400);
   assert.equal(exampleLtvBps({ ...o, state: 3 }, 8_000), 0);

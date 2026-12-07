@@ -73,7 +73,11 @@ pub struct RiskOracleV1 {
     pub horizons_secs: [u32; MAX_DIM],
     /// Canary YES odds per (threshold, horizon) cell.
     pub odds_bps: [[u16; MAX_DIM]; MAX_DIM],
-    pub _reserved: [u8; 64],
+    /// Depth of the first 3 x 3 cells in whole collateral units, row-major:
+    /// the collateral it takes to move each canary's price five points. Zero
+    /// in accounts written before this field existed.
+    pub depth_units: [u32; 9],
+    pub _reserved: [u8; 28],
 }
 
 pub const LEN: usize = 8 + core::mem::size_of::<RiskOracleV1>();
@@ -204,6 +208,7 @@ mod tests {
         assert_eq!(offset_of!(RiskOracleV1, thresholds_bps), 128);
         assert_eq!(offset_of!(RiskOracleV1, horizons_secs), 152);
         assert_eq!(offset_of!(RiskOracleV1, odds_bps), 176);
+        assert_eq!(offset_of!(RiskOracleV1, depth_units), 248);
     }
 
     #[test]
