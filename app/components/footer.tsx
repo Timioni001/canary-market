@@ -27,6 +27,8 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
     links: [
       { label: "Docs", href: "/docs" },
       { label: "Litepaper", href: "/litepaper" },
+      { label: "Under the hood", href: "/protocol" },
+      { label: "Program IDs", href: "/protocol#proof" },
       { label: "Metrics", href: "/app/metrics" },
       { label: "Status", href: "/app/status" },
       { label: "Security", href: "/docs/security" },

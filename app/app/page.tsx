@@ -1,10 +1,13 @@
 import { Hero, LandingNav } from "@/components/landing/hero";
-import { MarketsTable } from "@/components/landing/sections-a";
-import { ProtectCalc, ReplaySection, SurfaceExplorer } from "@/components/landing/sections-b";
-import { Products, Proof } from "@/components/landing/sections-c";
+import { LiveMarkets } from "@/components/landing/markets";
+import { ProblemTimeline } from "@/components/landing/problem";
+import { ShieldCalc } from "@/components/landing/shield-calc";
+import { Builders, Faq, Features, FinalCta, HowItWorks } from "@/components/landing/blocks";
 import { Footer } from "@/components/footer";
-import { Architecture, BuiltWith, ClosingCta, Comparison, Faq, HowItWorks, Principles, Problem, Reading } from "@/components/landing/static";
 
+// Nine sections, one goal: Launch app. The page sells; the app and docs prove.
+// Replays, the risk surface, architecture, comparison and program IDs live on
+// /protocol, linked from Features and the footer.
 export default function Landing() {
   return (
     <>
@@ -12,21 +15,14 @@ export default function Landing() {
       <LandingNav />
       <main id="content">
         <Hero />
-        <MarketsTable />
-        <BuiltWith />
-        <Problem />
+        <LiveMarkets />
+        <ProblemTimeline />
         <HowItWorks />
-        <SurfaceExplorer />
-        <ReplaySection />
-        <ProtectCalc />
-        <Products />
-        <Architecture />
-        <Principles />
-        <Comparison />
-        <Proof />
+        <ShieldCalc />
+        <Features />
+        <Builders />
         <Faq />
-        <Reading />
-        <ClosingCta />
+        <FinalCta />
       </main>
       <Footer />
     </>

@@ -115,6 +115,20 @@ export class Operator extends DurableObject<Env> {
     return (r?.v as string) ?? null;
   }
 
+  /** Successful tasks per kind since UTC midnight, kept across restarts. */
+  private today(): { day: string; counts: Record<string, number> } {
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = this.kv("today");
+    const t = raw ? (JSON.parse(raw) as { day: string; counts: Record<string, number> }) : null;
+    return t && t.day === day ? t : { day, counts: {} };
+  }
+
+  private countToday(kind: string) {
+    const t = this.today();
+    t.counts[kind] = (t.counts[kind] ?? 0) + 1;
+    this.kv("today", JSON.stringify(t));
+  }
+
   private stat(name: string, f: (s: Stat) => void) {
     const s = this.stats.get(name) ?? { ok: 0, err: 0 };
     f(s);
@@ -222,6 +236,7 @@ export class Operator extends DurableObject<Env> {
     try {
       const sig = await this.actions!.run(t);
       this.stat(t.kind, (s) => { s.ok++; s.last = Date.now(); s.lastSig = sig; });
+      this.countToday(t.kind);
       this.backoff.delete(`${t.kind}:${t.key}`);
       this.doneAt.set(`${t.kind}:${t.key}`, Date.now());
       this.log("task ok", { kind: t.kind, target: t.target, sig });
@@ -366,6 +381,7 @@ export class Operator extends DurableObject<Env> {
       wallet: this.p?.provider.wallet.publicKey.toBase58() ?? null,
       agents: this.agents.map((a) => a.name),
       kinds: Object.fromEntries(this.stats),
+      today: this.today(),
       proof: this.lastProof,
       rowsWritten: this.store.written,
       store: "durable-object-sqlite",

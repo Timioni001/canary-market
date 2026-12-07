@@ -3,11 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMarket } from "@/lib/live";
 import { loadReplay, HORIZONS, THRESHOLDS, horizonLabel, thresholdLabel, type Replay } from "@/lib/replay";
-import { optimizeHedge, perpLossCurve, money, pct } from "@/lib/math";
+import { money } from "@/lib/math";
 import { StateBadge, heat } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
 import { Switch } from "@/components/ui-kit/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui-kit/tabs";
 import { Section } from "./section";
 
 export function SurfaceExplorer() {
@@ -102,87 +101,6 @@ export function ReplaySection() {
         </div>
         <p className="mt-5 text-sm leading-relaxed text-ink-2">With Canary Markets on, positions that are healthy at the reference price are not liquidated, however far the trading feed drifts. Only genuinely unhealthy positions go through the liquidation waterfall.</p>
       </div>
-    </Section>
-  );
-}
-
-function useHedge(notional: number, leverage: number, surface: number[], horizon = 1) {
-  return useMemo(() => {
-    const equity = notional / leverage;
-    const thresholds = THRESHOLDS;
-    const prices = thresholds.map((_, i) => Math.max(0.005, surface[i * 3 + horizon] ?? 0.05));
-    const worst = 1_500;
-    const scen = perpLossCurve(notional, equity, 0.05, 0.01, [0, ...thresholds, worst]);
-    const plan = optimizeHedge(scen, thresholds.map((t, i) => ({ thresholdBps: t, price: prices[i] })), 0.8, worst);
-    const loss = scen[2].loss; // loss at a 5% adverse drift
-    return { plan, loss, prices, equity };
-  }, [notional, leverage, surface, horizon]);
-}
-
-export function ProtectCalc() {
-  const m = useMarket("SOL-PERP");
-  const [size, setSize] = useState(20_000);
-  const [lev, setLev] = useState(10);
-  const [side, setSide] = useState<"long" | "short">("long");
-  const [lp, setLp] = useState(50_000);
-  const surface = m?.now.surface ?? [];
-  const t = useHedge(size, lev, surface);
-  const v = useHedge(lp * 4, 4, surface); // LP vault: counterparty to ~4x its size in open interest
-  const payout = (pl: typeof t.plan) => pl.shares.reduce((a, b) => a + b, 0);
-  const picked = (pl: typeof t.plan) => pl.shares.map((s, i) => ({ s, i })).filter((x) => x.s > 0.01);
-
-  const Result = ({ h, label }: { h: typeof t; label: string }) => (
-    <div className="rounded-2xl border border-line-2 bg-surface-3 p-6" aria-live="polite">
-      <p className="text-lg">If this feed breaks, {label} lose about <span className="font-semibold">{money(h.loss)}</span>.</p>
-      <p className="mt-1 text-lg">Cover it for <span className="font-semibold text-ink">{money(h.plan.cost)}</span>.</p>
-      <p className="mt-4 text-sm leading-relaxed text-ink-2">You pay {money(h.plan.cost)}. If the feed drifts beyond 5% in the next hour, you receive {money(payout(h.plan))}.</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {picked(h.plan).map(({ s, i }) => (
-          <span key={i} className="rounded-full border border-line-2 px-3 py-1 font-mono text-xs">{thresholdLabel(THRESHOLDS[i])} in 1h · {Math.round(s)} shares @ {pct(h.prices[i], 0)}</span>
-        ))}
-      </div>
-    </div>
-  );
-
-  return (
-    <Section id="protect" eyebrow="Protection" title="Every position carries risk you cannot control.| Cover it in one tap." intro="The optimizer picks the cheapest set of canaries that pays out when your position would be hurt by a broken feed. The program re-checks the coverage on-chain.">
-      <Tabs defaultValue="trader" className="card p-6">
-        <TabsList aria-label="Who is buying protection">
-          <TabsTrigger value="trader">Traders</TabsTrigger>
-          <TabsTrigger value="lp">Liquidity providers</TabsTrigger>
-        </TabsList>
-        <TabsContent value="trader" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm text-ink-2">Market
-                <select className="field mt-1.5" defaultValue="SOL-PERP" aria-label="Market"><option>SOL-PERP</option></select>
-              </label>
-              <fieldset className="text-sm text-ink-2"><legend>Side</legend>
-                <div className="seg mt-1.5 w-full">
-                  {(["long", "short"] as const).map((x) => <button key={x} type="button" aria-pressed={side === x} onClick={() => setSide(x)} className="flex-1 capitalize">{x}</button>)}
-                </div>
-              </fieldset>
-            </div>
-            <label className="block text-sm text-ink-2">Position size (USD)
-              <input className="field mt-1.5" type="number" min={100} step={100} value={size} onChange={(e) => setSize(Math.max(100, Number(e.target.value) || 100))} />
-            </label>
-            <label className="block text-sm text-ink-2">Leverage: <span className="font-mono text-ink">{lev}x</span>
-              <input className="mt-2 w-full accent-[var(--color-ink)]" type="range" min={1} max={20} value={lev} onChange={(e) => setLev(Number(e.target.value))} />
-            </label>
-            <p className="text-xs text-ink-3">A broken feed costs you even when it cannot liquidate you: limits tighten, margin rises and fills can land at distorted prices. Margin used: {money(t.equity)}.</p>
-          </div>
-          <Result h={t} label="you" />
-        </TabsContent>
-        <TabsContent value="lp" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="space-y-5">
-            <label className="block text-sm text-ink-2">Vault deposit (USD)
-              <input className="field mt-1.5" type="number" min={1000} step={1000} value={lp} onChange={(e) => setLp(Math.max(1000, Number(e.target.value) || 1000))} />
-            </label>
-            <p className="text-sm leading-relaxed text-ink-2">Protect your vault position. The vault takes the other side of traders, so a broken feed shows up as vault losses. The vault also auto-buys protection from its own budget when risk rises.</p>
-          </div>
-          <Result h={v} label="your vault share could" />
-        </TabsContent>
-      </Tabs>
     </Section>
   );
 }

@@ -2,22 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { ArrowRight, Gauge, Scale, ShieldCheck } from "lucide-react";
-import { useMarket } from "@/lib/live";
-import { useChainLive, fp } from "@/lib/indexer";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight } from "lucide-react";
 import { Mark } from "@/components/shell-mark";
 import { SourceChip } from "@/components/source-chip";
 import { ThemeToggle } from "@/components/theme";
-import { ScoreRing, StateBadge, heat } from "@/components/ui";
-import { HORIZONS, THRESHOLDS, horizonLabel, thresholdLabel } from "@/lib/replay";
+import { StateBadge } from "@/components/ui";
+import { STATES } from "@/lib/replay";
+import { chance, useAgo, useMarketRow, useMarketRows } from "./data";
 
 export const ANCHORS = [
-  ["Problem", "#problem"],
-  ["How it works", "#how"],
-  ["Protection", "#protect"],
-  ["Architecture", "#architecture"],
-  ["Proof", "#proof"],
-  ["FAQ", "#faq"],
+  ["How it works", "/#how"],
+  ["Markets", "/#markets"],
+  ["Shield", "/#shield"],
+  ["Features", "/#features"],
+  ["Builders", "/#builders"],
+  ["FAQ", "/#faq"],
 ] as const;
 
 /** Floating pill navigation. */
@@ -71,99 +71,111 @@ export function Num({ value, format }: { value: number; format: (v: number) => s
   return <span ref={ref} className="num">{format(value)}</span>;
 }
 
-const pctFmt = (v: number) => `${Math.round(v)}`;
+const scoreFmt = (v: number) => `${Math.round(v)}`;
 const levFmt = (v: number) => `${v.toFixed(1)}x`;
+const MAX_LEV = 20;
 
-/** Live SOL-PERP widget: risk gauge, state, max leverage and the canary surface. */
-function HeroWidget() {
-  const sim = useMarket("SOL-PERP");
-  const { doc } = useChainLive();
-  const chain = doc?.markets.find((m) => m.symbol === "SOL-PERP") ?? doc?.markets[0];
-  if (!sim && !chain) return <div className="card h-[380px] animate-pulse" aria-label="Loading live market" />;
-
-  const score = chain?.risk ? fp(chain.risk.ema) : sim!.now.ema;
-  const state = chain?.risk ? chain.risk.state : sim!.now.state;
-  const lev = chain?.risk ? fp(chain.risk.maxLeverage) : sim!.now.max_leverage;
-  const surface = chain?.risk ? chain.risk.cells.flatMap((r) => r.map((c) => c?.priceYes ?? 0)) : sim!.now.surface;
-
+/** Placeholder with the card's exact shape, so the hero never shows an empty state. */
+function CardSkeleton() {
+  const b = (c: string) => <div className={`${c} animate-pulse rounded bg-surface-3 motion-reduce:animate-none`} />;
   return (
-    <div className="card relative overflow-hidden p-6" role="region" aria-label="SOL-PERP live feed risk">
-      <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-ink/5 blur-3xl" aria-hidden />
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="tag-plain">SOL-PERP</div>
-          <div className="mt-1 text-sm text-ink-2">Chance the price feed breaks</div>
-        </div>
-        <StateBadge state={state} live />
-      </div>
-      <div className="mt-5 flex items-center gap-6">
-        <ScoreRing score={score} state={state} size={136} />
-        <div className="space-y-4">
-          <div>
-            <div className="tag-plain">Max leverage now</div>
-            <div className="font-display text-4xl font-semibold"><Num value={lev} format={levFmt} /></div>
-          </div>
-          <div>
-            <div className="tag-plain">Feed risk score</div>
-            <div className="font-display text-2xl font-semibold"><Num value={score * 100} format={pctFmt} /><span className="text-base text-ink-3"> / 100</span></div>
-          </div>
-        </div>
-      </div>
-      <div className="mt-6 border-t border-line pt-4">
-        <div className="mb-2 flex items-center justify-between">
-          <div className="tag-plain">Canary surface</div>
-          <div className="font-mono text-[10px] text-ink-3">chance of drift beyond threshold</div>
-        </div>
-        <div className="grid grid-cols-[auto_repeat(3,1fr)] gap-1 text-xs" role="table" aria-label="Canary odds by threshold and window">
-          <div role="row" className="contents">
-            <div />
-            {HORIZONS.map((h) => <div key={h} role="columnheader" className="text-center font-mono text-[10px] text-ink-3">{horizonLabel(h)}</div>)}
-          </div>
-          {THRESHOLDS.map((t, i) => (
-            <div key={t} role="row" className="contents">
-              <div role="rowheader" className="pr-2 font-mono text-[10px] leading-7 text-ink-3">&gt;{thresholdLabel(t)}</div>
-              {HORIZONS.map((_, j) => {
-                const p = surface[i * 3 + j] ?? 0;
-                return <div key={j} role="cell" className="rounded-md py-1.5 text-center font-mono" style={{ background: heat(p) }}>{(p * 100).toFixed(0)}%</div>;
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
+    <div className="card p-6 md:p-7" role="status" aria-label="Loading the live SOL-PERP canary">
+      <div className="flex items-center justify-between">{b("h-4 w-24")}{b("h-6 w-24 rounded-full")}</div>
+      <div className="mt-8">{b("h-3 w-24")}<div className="mt-3">{b("h-16 w-28")}</div></div>
+      <div className="mt-8">{b("h-3 w-full")}<div className="mt-3">{b("h-2 w-full rounded-full")}</div></div>
+      <div className="mt-7">{b("h-9 w-64 rounded-full")}</div>
     </div>
+  );
+}
+
+/**
+ * The signature element: SOL-PERP's canary, live. The score and leverage ease
+ * to each new value and the leverage bar slides when the score moves. Nothing
+ * else on the page moves on its own.
+ */
+function CanaryCard() {
+  const m = useMarketRow("SOL-PERP");
+  if (!m) return <CardSkeleton />;
+  const s = Math.max(0, Math.min(3, m.state | 0));
+  return (
+    <div className="card relative overflow-hidden p-6 md:p-7" role="region" aria-label="SOL-PERP canary, live">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2">
+          <span className="font-display text-lg font-semibold tracking-tight">SOL-PERP</span>
+          <span className="font-mono text-xs text-ink-3">canary</span>
+        </div>
+        <StateBadge state={s} live />
+      </div>
+
+      <div className="mt-7 flex items-end justify-between gap-4">
+        <div>
+          <div className="tag-plain">Canary Score</div>
+          <div className="mt-1 font-display text-7xl font-semibold leading-none tracking-[-0.04em]"><Num value={m.score} format={scoreFmt} /></div>
+        </div>
+        <p className="pb-1 text-right font-mono text-xs leading-relaxed text-ink-3">0 is calm<br />80 halts new risk</p>
+      </div>
+
+      <div className="mt-7">
+        <div className="flex items-baseline justify-between">
+          <span className="tag-plain">Max leverage now</span>
+          <span className="font-display text-2xl font-semibold"><Num value={m.maxLeverage} format={levFmt} /></span>
+        </div>
+        <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface-3" role="meter" aria-label="Max leverage" aria-valuemin={0} aria-valuemax={MAX_LEV} aria-valuenow={Number(m.maxLeverage.toFixed(1))}>
+          <div className="h-full origin-left rounded-full bg-ink transition-transform duration-700 ease-[var(--ease-snap)] motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, m.maxLeverage / MAX_LEV))})` }} />
+        </div>
+        <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-3"><span>1x</span><span>{MAX_LEV}x</span></div>
+      </div>
+
+      <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-line-2 bg-surface-2 py-1.5 pl-1.5 pr-3.5 text-sm">
+        <span className="rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-bg num">{chance(m.odds)}</span>
+        <span className="text-ink-2">chance the feed breaks this hour</span>
+      </p>
+      <span className="sr-only">State {STATES[s]}.</span>
+    </div>
+  );
+}
+
+const KEEPER_URL = process.env.NEXT_PUBLIC_KEEPER_URL || "";
+
+/** One quiet line of live facts: markets watched, risk updates today, last update. */
+function StatsLine() {
+  const { rows, source, at } = useMarketRows();
+  const ago = useAgo(at);
+  const health = useQuery({
+    queryKey: ["landing", "keeper"],
+    enabled: source === "chain" && !!KEEPER_URL,
+    refetchInterval: 30_000,
+    queryFn: async () => (await fetch(`${KEEPER_URL}/health`, { cache: "no-store" })).json() as Promise<{ today?: { counts: Record<string, number> } }>,
+  });
+  const today = health.data?.today?.counts.risk;
+  const parts = [
+    rows.length ? `${rows.length} markets watched` : null,
+    source === "chain" ? (today !== undefined ? `${today.toLocaleString("en-US")} risk updates today` : null) : "simulated risk updates",
+    ago !== null ? `last update ${ago}s ago` : null,
+  ];
+  return (
+    <p className="mt-7 min-h-5 font-mono text-xs text-ink-3" aria-live="off">
+      {rows.length ? parts.filter(Boolean).join(" · ") : <span className="inline-block h-4 w-72 max-w-full animate-pulse rounded bg-surface-3 align-middle motion-reduce:animate-none" aria-hidden />}
+    </p>
   );
 }
 
 export function Hero() {
   return (
     <section className="relative">
-      <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-5 pb-12 pt-16 md:pt-24 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-5 pb-16 pt-16 md:pt-24 lg:grid-cols-[1.1fr_0.9fr] lg:pb-24">
         <div>
           <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-7xl">Every market has a canary.</h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
             It spots bad prices early, lowers your risk and protects your trade in one tap.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-6">
             <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
-            <a href="#how" className="pill-line h-12 px-6 text-[15px]">How it works</a>
+            <a href="#how" className="link-underline text-[15px] font-medium text-ink-2 hover:text-ink">How it works</a>
           </div>
+          <StatsLine />
         </div>
-        <HeroWidget />
-      </div>
-      <div className="mx-auto grid max-w-[1200px] gap-px overflow-hidden border-y border-line bg-line px-0 sm:grid-cols-3">
-        {[
-          [Gauge, "Risk limits update every few seconds"],
-          [Scale, "Settles on an independent reference price"],
-          [ShieldCheck, "One tap protection for every position"],
-        ].map(([Icon, text]) => {
-          const I = Icon as typeof Gauge;
-          return (
-            <div key={text as string} className="flex items-center gap-3 bg-bg px-5 py-5 text-sm text-ink-2">
-              <I className="size-5 shrink-0 text-ink" aria-hidden strokeWidth={1.8} />
-              {text as string}
-            </div>
-          );
-        })}
+        <CanaryCard />
       </div>
     </section>
   );
