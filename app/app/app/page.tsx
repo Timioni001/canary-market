@@ -46,7 +46,8 @@ export default function Markets() {
       <PageHead tag="Markets" title="Perps that price their own oracle risk.">
         Every market is paired with canaries: prediction markets on whether its price feed drifts away from the real market. Their odds set leverage, caps and liquidation rules live.
       </PageHead>
-      <FirstTradeGuide />
+      {/* The guide appears with the list, so it never pushes the loading skeleton down. */}
+      {ready && <FirstTradeGuide />}
 
       {!ready && (
         <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading markets">
@@ -140,7 +141,8 @@ export default function Markets() {
         </>
       )}
 
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
+      {/* Shown with the list, so the list never pushes it down. */}
+      {ready && <div className="mt-10 grid gap-4 md:grid-cols-3">
         {[
           ["01", "Canaries price the feed", "Each market has YES/NO markets on drifts of 2%, 5% and 10% within 15 minutes, 1 hour and 4 hours, settled against an independent reference price."],
           ["02", "The surface drives limits", "A liquidity-weighted score over the surface, smoothed and rate-capped, moves leverage, open-interest caps and margin before the feed breaks."],
@@ -152,7 +154,7 @@ export default function Markets() {
             <p className="mt-2 text-sm leading-relaxed text-ink-2">{d}</p>
           </Card>
         ))}
-      </div>
+      </div>}
     </>
   );
 }

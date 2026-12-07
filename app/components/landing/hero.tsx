@@ -139,7 +139,6 @@ export function Hero() {
     <section className="relative">
       <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-5 pb-12 pt-16 md:pt-24 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
-          <p className="tag mb-5 text-ink">Perps and prediction markets on Solana</p>
           <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-7xl">Every market has a canary.</h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
             It spots bad prices early, lowers your risk and protects your trade in one tap.
