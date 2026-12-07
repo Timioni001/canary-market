@@ -49,11 +49,25 @@ function themeOptions() {
 // Replays start at t=0; anchor them to a fixed epoch so the axis shows clock times.
 const EPOCH = 1_765_000_000;
 
+/**
+ * UTC clock time for the axis and crosshair. Plain arithmetic: the library's
+ * default builds Intl date formats, which is the slowest part of a first draw
+ * on a phone. Every series here is seconds from EPOCH, so a clock is enough.
+ */
+function hhmm(time: unknown): string {
+  const t = typeof time === "number" ? time : 0;
+  const d = ((t % 86_400) + 86_400) % 86_400;
+  const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
+  return `${pad(d / 3600)}:${pad((d % 3600) / 60)}`;
+}
+
 export function TimeChart({ series, height = 280, percent = false }: { series: SeriesSpec[]; height?: number; percent?: boolean }) {
   const { resolvedTheme } = useTheme();
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const handles = useRef(new Map<string, ISeriesApi<"Line"> | ISeriesApi<"Area">>());
+  /** What each series holds now: its length and first time, to spot a one-point append. */
+  const drawn = useRef(new Map<string, { n: number; first: number }>());
 
   useEffect(() => {
     if (!el.current) return;
@@ -65,14 +79,16 @@ export function TimeChart({ series, height = 280, percent = false }: { series: S
       grid: t.grid,
       rightPriceScale: t.rightPriceScale,
       leftPriceScale: { ...t.leftPriceScale, visible: series.some((s) => s.scale === "left") },
-      timeScale: { ...t.timeScale, timeVisible: true, secondsVisible: false },
+      timeScale: { ...t.timeScale, timeVisible: true, secondsVisible: false, tickMarkFormatter: hhmm },
       crosshair: t.crosshair,
-      localization: percent ? { priceFormatter: (p: number) => `${(p * 100).toFixed(0)}` } : undefined,
+      localization: { timeFormatter: hhmm, ...(percent ? { priceFormatter: (p: number) => `${(p * 100).toFixed(0)}` } : {}) },
     });
     chart.current = c;
     const map = handles.current;
+    const seen = drawn.current;
     return () => {
       map.clear();
+      seen.clear();
       c.remove();
       chart.current = null;
     };
@@ -94,7 +110,16 @@ export function TimeChart({ series, height = 280, percent = false }: { series: S
       }
       // Applied on every update: the same series can switch to a coin of another size.
       if (s.precision !== undefined) h.applyOptions({ priceFormat: { type: "price", precision: s.precision, minMove: 10 ** -s.precision } });
-      h.setData(s.points.map((p) => ({ time: (EPOCH + Math.round(p.t)) as UTCTimestamp, value: p.v })));
+      // A live tick appends one point to the same history: update that point
+      // instead of redrawing the whole series.
+      const prev = drawn.current.get(s.id);
+      const last = s.points[s.points.length - 1];
+      if (prev && last && s.points.length === prev.n + 1 && s.points[0].t === prev.first) {
+        h.update({ time: (EPOCH + Math.round(last.t)) as UTCTimestamp, value: last.v });
+      } else {
+        h.setData(s.points.map((p) => ({ time: (EPOCH + Math.round(p.t)) as UTCTimestamp, value: p.v })));
+      }
+      drawn.current.set(s.id, { n: s.points.length, first: s.points[0]?.t ?? NaN });
     }
     c.timeScale().fitContent();
   }, [series]);

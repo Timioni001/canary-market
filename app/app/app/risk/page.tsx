@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { useLive, useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, StateBadge, STATE_ICON, type Tone, PageSkeleton } from "@/components/ui";
+import { Card, Chip, StateBadge, STATE_ICON, type Tone } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
 import { clock } from "@/lib/math";
 import { useChainLive, useRows, fp } from "@/lib/indexer";
 import { ArrowUpRight } from "lucide-react";
-import { ReceiptsTab } from "@/components/receipts";
+import dynamic from "next/dynamic";
 import { ProofCard, ProofLink, useRiskProofs } from "@/components/zk";
 
 interface LimitRow { sig: string; ix: number; slot: string; ts: string | null; field: string; old_value: string | null; new_value: string | null; state: number | null }
@@ -23,6 +23,9 @@ function describe(r: LimitRow): string {
   const v = (x: string | null) => (x == null ? "?" : r.field === "max_leverage" || r.field === "margin_mult" ? `${fp(x).toFixed(2)}x` : `$${Math.round(fp(x)).toLocaleString("en-US")}`);
   return `${f} changed from ${v(r.old_value)} to ${v(r.new_value)}.`;
 }
+
+// The Receipts tab reads and verifies liquidation receipts; its code loads when the tab opens.
+const ReceiptsTab = dynamic(() => import("@/components/receipts").then((x) => x.ReceiptsTab), { ssr: false });
 
 const txUrl = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 
@@ -50,6 +53,7 @@ export default function RiskFeed() {
   const [sym, setSym] = useState("SOL-PERP");
   const [filter, setFilter] = useState<string>("all");
   const [tab, setTab] = useState<"timeline" | "receipts">("timeline");
+  const [more, setMore] = useState(false);
   const m = useMarket(sym);
   const { doc, source } = useChainLive();
   const riskKey = doc?.markets.find((x) => x.symbol === sym)?.risk?.key ?? doc?.markets[0]?.risk?.key;
@@ -63,15 +67,16 @@ export default function RiskFeed() {
       { id: "lev", points: m.history.map((s) => ({ t: s.t, v: s.max_leverage / 20 })), color: "--ink-2", width: 1 as const, dashed: true },
     ];
   }, [m]);
-  if (!m) return <PageSkeleton />;
-  const events = [...m.events].reverse().filter((e) => filter === "all" || e.kind === filter);
+  // Header, legend and card frames paint at once; only data panels wait.
+  const events = m ? [...m.events].reverse().filter((e) => filter === "all" || e.kind === filter) : [];
+  const block = (h: string) => <div className={`${h} animate-pulse rounded bg-surface-3 motion-reduce:animate-none`} aria-hidden />;
   return (
     <>
-      <PageHead tag="Risk Feed" title="Every decision, in public." right={<div className="max-w-full overflow-x-auto"><div className="seg">{markets.map((x) => <button key={x.symbol} aria-pressed={sym === x.symbol} onClick={() => setSym(x.symbol)}>{x.symbol}</button>)}</div></div>}>
+      <PageHead tag="Risk Feed" title="Every decision, in public." right={<div className="max-w-full overflow-x-auto"><div className="seg">{markets.length === 0 && <span className="h-8 w-40" aria-hidden />}{markets.map((x) => <button key={x.symbol} aria-pressed={sym === x.symbol} onClick={() => setSym(x.symbol)}>{x.symbol}</button>)}</div></div>}>
         The score, every state transition and every limit change are emitted as on-chain events and streamed here. Nothing about the risk engine is hidden.
       </PageHead>
-      <Card title="Feed risk score" right={<div className="flex items-center gap-3"><span className="hidden font-mono text-[11px] text-ink-3 md:inline">raw · smoothed · max leverage / 20</span><StateBadge state={m.now.state} live /></div>}>
-        <TimeChart series={series} height={300} percent />
+      <Card title="Feed risk score" right={<div className="flex items-center gap-3"><span className="hidden font-mono text-[11px] text-ink-3 md:inline">raw · smoothed · max leverage / 20</span>{m ? <StateBadge state={m.now.state} live /> : block("h-6 w-20")}</div>}>
+        {m ? <TimeChart series={series} height={300} percent /> : <div role="status" aria-label="Loading the score chart">{block("h-[300px] w-full")}</div>}
         <ul className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Risk states by score">
           {LEGEND.map((l, i) => {
             const Icon = STATE_ICON[i];
@@ -110,8 +115,9 @@ export default function RiskFeed() {
           <>
             <p className="mb-3 text-xs text-ink-3">Simulation: these events come from the replay engine, so they have no transactions to link. On devnet each entry links to its transaction.</p>
             <ol className="relative ml-2 border-l border-line">
-              {events.length === 0 && <li className="ml-6 py-6 text-sm text-ink-3">No events yet. They appear as the score moves.</li>}
-              {events.slice(0, 60).map((e, k) => (
+              {!m && Array.from({ length: 4 }, (_, k) => <li key={k} className="ml-6 py-3">{block("h-5")}</li>)}
+              {m && events.length === 0 && <li className="ml-6 py-6 text-sm text-ink-3">No events yet. They appear as the score moves.</li>}
+              {events.slice(0, more ? 60 : 20).map((e, k) => (
                 <li key={k} className="relative ml-6 py-3">
                   <span className={`absolute -left-[31px] top-4 size-2.5 rounded-full ring-4 ring-bg ${DOT[e.kind] ?? "bg-ink-3"}`} aria-hidden />
                   <div className="flex items-center gap-3">
@@ -122,6 +128,7 @@ export default function RiskFeed() {
                 </li>
               ))}
             </ol>
+            {!more && events.length > 20 && <button type="button" onClick={() => setMore(true)} className="mt-2 inline-flex min-h-10 items-center rounded-full border border-line px-4 text-sm text-ink-2 hover:text-ink">Show more events</button>}
           </>
         )}
         </>}

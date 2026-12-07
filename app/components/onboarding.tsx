@@ -10,8 +10,9 @@ import { Check, ArrowRight, X } from "lucide-react";
 import { FAUCET_USDC, useAccount, useOnboarding, usd } from "@/lib/account";
 import { apiPost, faucetLive } from "@/lib/api";
 import { useWallet } from "@/components/wallet";
-import { Turnstile } from "@/components/turnstile";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui-kit/dialog";
+import dynamic from "next/dynamic";
+
+const FaucetDialog = dynamic(() => import("./faucet-dialog"), { ssr: false });
 
 /**
  * Test funds in one tap. With a wallet connected and the devnet faucet live,
@@ -23,7 +24,10 @@ export function GetFundsButton({ className = "", variant = "ink" }: { className?
   const { address } = useWallet();
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  // The dialog mounts on first open and stays mounted, so it can animate closed.
+  const [opened, setOpened] = useState(false);
+  const setOpen = (o: boolean) => { if (o) setOpened(true); setOpenState(o); };
   useEffect(() => { if (address) faucetLive().then(setLive); }, [address]);
 
   function paper() {
@@ -55,18 +59,7 @@ export function GetFundsButton({ className = "", variant = "ink" }: { className?
       <button type="button" onClick={real ? () => setOpen(true) : paper} disabled={busy} className={`${variant === "ink" ? "pill-ink" : "pill-line"} ${className}`}>
         {busy ? "Adding…" : account.funded ? "Get more test funds" : "Get test funds"}
       </button>
-      {real && (
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Get test funds</DialogTitle>
-              <DialogDescription>Sends {usd(FAUCET_USDC)} test USDC and a little devnet SOL for fees to your wallet. Once per wallet per day. Test tokens have no value.</DialogDescription>
-            </DialogHeader>
-            {open && <Turnstile action="faucet" onToken={drip} />}
-            {busy && <p className="text-sm text-ink-2" aria-live="polite">Sending…</p>}
-          </DialogContent>
-        </Dialog>
-      )}
+      {real && opened && <FaucetDialog open={open} onOpenChange={setOpen} busy={busy} onToken={drip} />}
     </>
   );
 }

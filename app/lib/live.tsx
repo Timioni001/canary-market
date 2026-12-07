@@ -10,7 +10,7 @@
 // price, for paper trading. Those coins reuse the four replays, each starting at its own
 // point, so their incidents do not move in step.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadReplay, type Replay, type Sample, type SimEvent } from "./replay";
 import { fetchLivePrices, isFresh, mergePrices, type LivePrice } from "./pyth";
 import { CATALOG, apiHasPrices, fetchApiPrices, perpSymbol } from "./catalog";
@@ -107,10 +107,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     load(FEEDS[first])
       .then((m) => {
         if (!alive) return;
-        setMarkets([m]);
+        // Data renders are transitions: React splits them into short slices,
+        // so a market arriving never blocks taps or scrolling.
+        startTransition(() => setMarkets([m]));
         const rest = () =>
           Promise.all(FEEDS.map((f, k) => (k === first ? Promise.resolve(m) : load(f))))
-            .then((all) => alive && setMarkets(all));
+            .then((all) => { if (alive) startTransition(() => setMarkets(all)); });
         const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
         if (w.requestIdleCallback) w.requestIdleCallback(() => void rest().catch(console.error), { timeout: 2000 });
         else setTimeout(() => void rest().catch(console.error), 300);
@@ -142,7 +144,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
     let useApi: Promise<boolean> | null = null;
-    const wait = setTimeout(() => setPricesSettled(true), PRICE_WAIT_MS);
+    const wait = setTimeout(() => startTransition(() => setPricesSettled(true)), PRICE_WAIT_MS);
     const fromApi = async (): Promise<Record<string, LivePrice>> => {
       useApi ??= apiHasPrices();
       if (!(await useApi)) return {};
@@ -162,8 +164,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       const next = got.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       busy = false;
       if (!alive) return;
-      if (next.length) setPrices((prev) => mergePrices(prev, ...next));
-      setPricesSettled(true);
+      startTransition(() => {
+        if (next.length) setPrices((prev) => mergePrices(prev, ...next));
+        setPricesSettled(true);
+      });
       clearTimeout(wait);
       // Hidden tabs stop polling; coming back reads again at once.
       if (!document.hidden) timer = setTimeout(poll, PRICE_POLL_MS);
@@ -190,7 +194,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const len = markets[0]?.replay.on.samples.length ?? 0;
   useEffect(() => {
     if (!playing || !len || !settled) return;
-    const h = setInterval(() => setIdx((i) => (i + 1) % len), 1000 / speed);
+    const h = setInterval(() => startTransition(() => setIdx((i) => (i + 1) % len)), 1000 / speed);
     return () => clearInterval(h);
   }, [playing, len, speed, settled]);
 

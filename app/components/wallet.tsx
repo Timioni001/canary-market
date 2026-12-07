@@ -61,14 +61,36 @@ export function useReportConnected(address: string | null) {
 // Same size as the connect button, so the header never shifts when it arrives.
 const Placeholder = () => <span className="inline-block h-10 w-[126px] rounded-full border border-line" aria-hidden />;
 
-const Island = dynamic(() => import("./wallet-island"), { ssr: false, loading: Placeholder });
+type IslandProps = { openOnMount?: boolean };
+const Island = dynamic<IslandProps>(() => import("./wallet-island"), { ssr: false, loading: Placeholder });
 
+/**
+ * The wallet stack loads only when it is needed: at once for a returning user
+ * whose wallet reconnects on its own, otherwise when the visitor reaches for
+ * the Connect button. First-time visitors never pay for it just to read a page.
+ */
 export function WalletButton() {
-  const [ready, setReady] = useState(false);
+  const [load, setLoad] = useState<null | "auto" | "open">(null);
   useEffect(() => {
+    // The adapter remembers the last wallet under this key and reconnects it.
+    let remembered = false;
+    try { remembered = !!localStorage.getItem("walletName"); } catch { /* storage blocked */ }
+    if (!remembered) return;
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    if (w.requestIdleCallback) w.requestIdleCallback(() => setReady(true), { timeout: 2500 });
-    else { const t = setTimeout(() => setReady(true), 1200); return () => clearTimeout(t); }
+    if (w.requestIdleCallback) w.requestIdleCallback(() => setLoad((l) => l ?? "auto"), { timeout: 2500 });
+    else { const t = setTimeout(() => setLoad((l) => l ?? "auto"), 1200); return () => clearTimeout(t); }
   }, []);
-  return ready ? <Island /> : <Placeholder />;
+  if (load) return <Island openOnMount={load === "open"} />;
+  const warm = () => { void import("./wallet-island"); };
+  return (
+    <button
+      type="button"
+      onPointerEnter={warm}
+      onFocus={warm}
+      onClick={() => setLoad("open")}
+      className="inline-flex h-10 w-[126px] items-center justify-center rounded-full bg-ink text-sm font-semibold text-bg transition-opacity hover:opacity-85"
+    >
+      Connect
+    </button>
+  );
 }
