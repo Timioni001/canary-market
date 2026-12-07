@@ -50,7 +50,13 @@ pub fn shares_for_deposit(amount: Fp, value: Fp, shares: Fp) -> MResult<Fp> {
     if shares.is_zero() || value.raw() <= 0 {
         return Ok(amount);
     }
-    amount.mul_down(shares)?.div_down(value)
+    match amount.mul_down(shares) {
+        Ok(x) => x.div_down(value),
+        // A nearly wiped-out tranche can carry far more shares than value:
+        // take the ratio first. Both steps round down.
+        Err(MathError::Overflow) => amount.div_down(value)?.mul_down(shares),
+        Err(e) => Err(e),
+    }
 }
 
 /// Value paid for redeeming `burn` shares (rounded down).
@@ -58,7 +64,12 @@ pub fn value_for_shares(burn: Fp, value: Fp, shares: Fp) -> MResult<Fp> {
     if shares.raw() <= 0 || burn > shares {
         return Err(MathError::InvalidInput);
     }
-    value.mul_down(burn)?.div_down(shares)
+    match value.mul_down(burn) {
+        Ok(x) => x.div_down(shares),
+        // Same overflow as shares_for_deposit: ratio first, rounded down.
+        Err(MathError::Overflow) => burn.div_down(shares)?.mul_down(value),
+        Err(e) => Err(e),
+    }
 }
 
 /// Desert Mode withdrawal in seniority order. The senior tranche is paid
@@ -129,6 +140,12 @@ mod tests {
         let v = value_for_shares(Fp::from_int(50), Fp::from_int(300), Fp::from_int(200)).unwrap();
         assert_eq!(v, Fp::from_int(75));
         assert!(value_for_shares(Fp::from_int(201), Fp::from_int(300), Fp::from_int(200)).is_err());
+        // A nearly wiped-out tranche: huge share count, tiny value, no overflow.
+        let (huge, value) = (Fp::from_int(10_000_000_000_000), Fp::from_int(100_000));
+        assert!(value.mul_down(huge).is_err());
+        assert_eq!(shares_for_deposit(value, value, huge).unwrap(), huge);
+        assert_eq!(value_for_shares(huge, value, huge).unwrap(), value);
+        assert!(value_for_shares(huge.div_down(Fp::from_int(3)).unwrap(), value, huge).unwrap() <= Fp::from_ratio(100_000, 3).unwrap());
         assert_eq!(budget_left(Fp::from_int(10_000), 100, Fp::from_int(30)).unwrap(), Fp::from_int(70));
         assert_eq!(budget_left(Fp::from_int(10_000), 100, Fp::from_int(130)).unwrap(), Fp::ZERO);
     }
