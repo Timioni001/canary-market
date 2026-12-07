@@ -1,0 +1,9 @@
+[package]
+name = "canary-risk-oracle"
+description = "Read Canary Markets risk oracle accounts (Canary Score, risk state, canary odds and live limits) from any Solana program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }

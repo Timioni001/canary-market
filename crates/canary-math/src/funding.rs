@@ -1,5 +1,9 @@
 //! Funding: premium between mark and index, clamped rate, cumulative index.
 //!
+//! The premium is sampled on a guarded cadence (at most once per
+//! `min_sample_secs`) into a deterministic EMA, and the rate is taken from the
+//! EMA, so one crank at an extreme moment cannot set the funding rate.
+//!
 //! The market keeps one cumulative funding index in quote per unit of base.
 //! A position stores the index value at its last touch, and pays
 //! `size * (index_now - index_last)` when touched again. Longs pay when mark
@@ -17,11 +21,15 @@ pub struct FundingParams {
     pub max_rate: Fp,
     /// Premiums inside +/- this band pay no funding (dead band).
     pub dead_band: Fp,
+    /// Samples closer together than this are skipped (the next one covers the time).
+    pub min_sample_secs: i64,
+    /// EMA weight of the newest premium sample.
+    pub premium_alpha: Fp,
 }
 
 impl Default for FundingParams {
     fn default() -> Self {
-        FundingParams { interval_secs: 3_600, max_rate: Fp::from_bps(5), dead_band: Fp::from_bps(1) }
+        FundingParams { interval_secs: 3_600, max_rate: Fp::from_bps(5), dead_band: Fp::from_bps(1), min_sample_secs: 5, premium_alpha: Fp::from_f64(0.2) }
     }
 }
 
@@ -31,6 +39,8 @@ pub struct FundingState {
     /// Cumulative quote paid per unit long since inception.
     pub cumulative: Fp,
     pub last_ts: i64,
+    /// EMA of the sampled premium.
+    pub ema_premium: Fp,
 }
 
 /// (mark - index) / index
@@ -43,7 +53,11 @@ pub fn premium(mark: Fp, index: Fp) -> MResult<Fp> {
 
 /// Funding rate per interval: premium outside the dead band, clamped.
 pub fn rate(mark: Fp, index: Fp, p: &FundingParams) -> MResult<Fp> {
-    let prem = premium(mark, index)?;
+    rate_from_premium(premium(mark, index)?, p)
+}
+
+/// Rate for a given premium: outside the dead band, clamped to `max_rate`.
+pub fn rate_from_premium(prem: Fp, p: &FundingParams) -> MResult<Fp> {
     let shrunk = if prem.abs()? <= p.dead_band {
         Fp::ZERO
     } else if prem.is_neg() {
@@ -55,16 +69,19 @@ pub fn rate(mark: Fp, index: Fp, p: &FundingParams) -> MResult<Fp> {
 }
 
 impl FundingState {
-    /// Accrue funding from `last_ts` to `now` at the current rate.
+    /// Sample the premium into its EMA and accrue funding from `last_ts` to
+    /// `now` at the EMA's rate. Skipped (returns zero) until `min_sample_secs`
+    /// have passed, so the next sample covers the whole time.
     pub fn accrue(&mut self, mark: Fp, index: Fp, now: i64, p: &FundingParams) -> MResult<Fp> {
-        if now <= self.last_ts {
+        if now <= self.last_ts || now - self.last_ts < p.min_sample_secs {
             return Ok(Fp::ZERO);
         }
         if p.interval_secs <= 0 {
             return Err(MathError::InvalidInput);
         }
         let dt = (now - self.last_ts) as i128;
-        let r = rate(mark, index, p)?;
+        self.ema_premium = Fp::lerp(self.ema_premium, premium(mark, index)?, p.premium_alpha)?;
+        let r = rate_from_premium(self.ema_premium, p)?;
         let delta = r.mul_down(index)?.mul_int(dt)?.div_int(p.interval_secs as i128)?;
         self.cumulative = self.cumulative.add(delta)?;
         self.last_ts = now;
@@ -109,9 +126,28 @@ mod tests {
     }
 
     #[test]
+    fn premium_is_sampled_on_a_guarded_cadence_into_an_ema() {
+        let p = FundingParams::default();
+        let mut s = FundingState::default();
+        // Too soon after the last sample: nothing changes.
+        assert_eq!(s.accrue(Fp::from_int(101), Fp::from_int(100), 4, &p).unwrap(), Fp::ZERO);
+        assert_eq!(s.last_ts, 0);
+        // One sample moves the EMA by alpha only: 20% of a 3 bps premium is 0.6 bps.
+        s.accrue(Fp::from_f64(100.03), Fp::from_int(100), 10, &p).unwrap();
+        assert!((s.ema_premium.to_f64() - 0.00006).abs() < 1e-12);
+        assert_eq!(s.cumulative, Fp::ZERO, "0.6 bps EMA premium is inside the dead band");
+        // A sustained premium converges and pays.
+        for t in 2..200 {
+            s.accrue(Fp::from_f64(100.03), Fp::from_int(100), t * 10, &p).unwrap();
+        }
+        assert!((s.ema_premium.to_f64() - 0.0003).abs() < 1e-9);
+        assert!(s.cumulative.raw() > 0);
+    }
+
+    #[test]
     fn no_accrual_backwards() {
         let p = FundingParams::default();
-        let mut s = FundingState { cumulative: Fp::ONE, last_ts: 100 };
+        let mut s = FundingState { cumulative: Fp::ONE, last_ts: 100, ema_premium: Fp::ZERO };
         assert_eq!(s.accrue(Fp::from_int(2), Fp::ONE, 50, &p).unwrap(), Fp::ZERO);
         assert_eq!(s.cumulative, Fp::ONE);
     }

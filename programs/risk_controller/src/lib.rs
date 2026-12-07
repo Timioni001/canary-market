@@ -10,6 +10,11 @@
 //! smoothed, hysteretic, rate-capped controller. The resulting limits are
 //! stored in the public `RiskMarket` account, which the perp engine reads,
 //! and every change is emitted as an event with old, new and target values.
+//!
+//! Each update also refreshes the market's **risk oracle** account
+//! (`[b"risk_oracle", risk_market]`): a stable, versioned, read-only layout of
+//! the Canary Score, risk state, canary odds and live limits that any Solana
+//! program can read with the `canary-risk-oracle` crate.
 
 use anchor_lang::prelude::*;
 use canary::Pool;
@@ -74,13 +79,23 @@ pub mod risk_controller {
         Ok(())
     }
 
+    /// Permissionless. Create the market's risk oracle account.
+    pub fn init_risk_oracle(ctx: Context<InitRiskOracle>) -> Result<()> {
+        let mut o = ctx.accounts.risk_oracle.load_init()?;
+        o.version = canary_risk_oracle::VERSION;
+        o.risk_market = ctx.accounts.risk_market.key().to_bytes();
+        o.feed = ctx.accounts.risk_market.feed.to_bytes();
+        Ok(())
+    }
+
     /// Permissionless. Pass the registered pools as remaining accounts in
     /// row-major cell order, skipping empty cells.
     pub fn update_risk<'info>(ctx: Context<'info, UpdateRisk<'info>>) -> Result<()> {
         let clock = Clock::get()?;
         let r = &mut ctx.accounts.risk_market;
-        let mut surface = Surface::new(r.thresholds(), r.horizons()).map_err(math_err)?;
-        let params = ScoreParams::default_for(&surface);
+        // Boxed: the surface and the score parameters together overflow the 4 KiB stack frame.
+        let mut surface = Box::new(Surface::new(r.thresholds(), r.horizons()).map_err(math_err)?);
+        let params = Box::new(ScoreParams::default_for(&surface));
 
         // Start every cell at its baseline with zero depth; live pools overwrite.
         for i in 0..surface.nt() {
@@ -124,6 +139,11 @@ pub mod risk_controller {
         r.last_stale = b.stale_override as u8;
         r.live_cells = live;
         r.updates = r.updates.saturating_add(1);
+        {
+            let h_dev = ctx.accounts.feed.load()?.health.deviation_bps;
+            let mut o = ctx.accounts.risk_oracle.load_mut()?;
+            o.write(r, &surface, h_dev, clock.slot, clock.unix_timestamp);
+        }
 
         emit!(RiskUpdated {
             risk_market: r.key(),
@@ -286,6 +306,81 @@ pub struct UpdateRisk<'info> {
     #[account(mut, has_one = feed)]
     pub risk_market: Box<Account<'info, RiskMarket>>,
     pub feed: AccountLoader<'info, MarketFeed>,
+    #[account(mut, seeds = [canary_risk_oracle::SEED, risk_market.key().as_ref()], bump)]
+    pub risk_oracle: AccountLoader<'info, RiskOracle>,
+}
+
+#[derive(Accounts)]
+pub struct InitRiskOracle<'info> {
+    pub risk_market: Box<Account<'info, RiskMarket>>,
+    #[account(init, payer = payer, space = 8 + core::mem::size_of::<RiskOracle>(), seeds = [canary_risk_oracle::SEED, risk_market.key().as_ref()], bump)]
+    pub risk_oracle: AccountLoader<'info, RiskOracle>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+/// Version 1 of the public risk oracle. Same bytes as
+/// `canary_risk_oracle::RiskOracleV1`, which is what other programs read
+/// (checked in the tests below). Never reorder: add a new version instead.
+#[account(zero_copy)]
+pub struct RiskOracle {
+    pub version: u16,
+    pub state: u8,
+    pub reduce_only: u8,
+    pub n_thresholds: u8,
+    pub n_horizons: u8,
+    pub stale: u8,
+    pub live_cells: u8,
+    pub score_bps: u32,
+    pub ema_bps: u32,
+    pub deviation_bps: u32,
+    pub margin_mult_bps: u32,
+    pub max_leverage_milli: u64,
+    pub oi_cap: u64,
+    pub account_cap: u64,
+    pub slot: u64,
+    pub unix_ts: i64,
+    pub risk_market: [u8; 32],
+    pub feed: [u8; 32],
+    pub thresholds_bps: [u32; MAX_DIM],
+    pub horizons_secs: [u32; MAX_DIM],
+    pub odds_bps: [[u16; MAX_DIM]; MAX_DIM],
+    pub _reserved: [u8; 64],
+}
+
+/// Fixed point (1e12 = 1.0) to basis points, clamped to [0, 10,000].
+fn fp_bps(v: i128) -> u32 {
+    (v.max(0) / (canary_math::fixed::SCALE / 10_000)).min(10_000) as u32
+}
+
+impl RiskOracle {
+    pub fn write(&mut self, r: &RiskMarket, s: &Surface, deviation_bps: u32, slot: u64, ts: i64) {
+        let scale = canary_math::fixed::SCALE;
+        self.version = canary_risk_oracle::VERSION;
+        self.state = r.state;
+        self.reduce_only = r.reduce_only;
+        self.n_thresholds = r.n_thresholds;
+        self.n_horizons = r.n_horizons;
+        self.stale = r.last_stale;
+        self.live_cells = r.live_cells;
+        self.score_bps = fp_bps(r.last_score);
+        self.ema_bps = fp_bps(r.ema);
+        self.deviation_bps = deviation_bps;
+        self.margin_mult_bps = (r.margin_mult.max(0) / (scale / 10_000)).min(u32::MAX as i128) as u32;
+        self.max_leverage_milli = (r.max_leverage.max(0) / (scale / 1_000)) as u64;
+        self.oi_cap = (r.oi_cap_live.max(0) / scale) as u64;
+        self.account_cap = (r.account_cap_live.max(0) / scale) as u64;
+        self.slot = slot;
+        self.unix_ts = ts;
+        self.thresholds_bps = r.thresholds_bps;
+        self.horizons_secs = r.horizons_secs;
+        for i in 0..MAX_DIM {
+            for j in 0..MAX_DIM {
+                self.odds_bps[i][j] = fp_bps(s.prob[i][j].raw()) as u16;
+            }
+        }
+    }
 }
 
 #[event]
@@ -329,6 +424,41 @@ pub struct LimitChanged {
     pub new: i128,
     pub target: i128,
     pub state: u8,
+}
+
+#[cfg(test)]
+mod oracle_tests {
+    use super::*;
+
+    #[test]
+    fn layout_matches_the_public_crate() {
+        assert_eq!(core::mem::size_of::<RiskOracle>(), core::mem::size_of::<canary_risk_oracle::RiskOracleV1>());
+        assert_eq!(canary_risk_oracle::DISCRIMINATOR, *RiskOracle::DISCRIMINATOR);
+        assert_eq!(canary_risk_oracle::RISK_CONTROLLER_ID, crate::ID.to_bytes());
+        // Write through the program struct, read through the crate.
+        let mut o: RiskOracle = anchor_lang::__private::bytemuck::Zeroable::zeroed();
+        let mut r_surface = Surface::new(&[200, 500, 1_000], &[900, 3_600, 14_400]).unwrap();
+        r_surface.set(2, 2, Fp::from_bps(4_200), Fp::ZERO).unwrap();
+        let mut rm = RiskMarket::try_deserialize_unchecked(&mut &[0u8; 8 + RiskMarket::INIT_SPACE][..]).unwrap();
+        rm.state = 1;
+        rm.n_thresholds = 3;
+        rm.n_horizons = 3;
+        rm.thresholds_bps[..3].copy_from_slice(&[200, 500, 1_000]);
+        rm.horizons_secs[..3].copy_from_slice(&[900, 3_600, 14_400]);
+        rm.last_score = Fp::from_bps(2_500).raw();
+        rm.ema = Fp::from_bps(1_000).raw();
+        rm.max_leverage = Fp::from_f64(12.5).raw();
+        rm.oi_cap_live = Fp::from_int(1_000_000).raw();
+        rm.margin_mult = Fp::from_f64(1.5).raw();
+        o.write(&rm, &r_surface, 37, 99, 1_700);
+        let mut data = RiskOracle::DISCRIMINATOR.to_vec();
+        data.extend_from_slice(anchor_lang::__private::bytemuck::bytes_of(&o));
+        let v = canary_risk_oracle::read(&crate::ID.to_bytes(), &data).unwrap();
+        assert_eq!((v.version, v.state, v.score_bps, v.ema_bps, v.deviation_bps), (1, 1, 2_500, 1_000, 37));
+        assert_eq!((v.max_leverage_milli, v.oi_cap, v.margin_mult_bps, v.slot), (12_500, 1_000_000, 15_000, 99));
+        assert_eq!(v.odds(1_000, 14_400), Some(4_200));
+        assert_eq!(canary_risk_oracle::example_ltv_bps(v, 8_000), 6_000);
+    }
 }
 
 #[error_code]

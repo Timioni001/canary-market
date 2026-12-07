@@ -565,6 +565,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "canary-risk-oracle"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+]
+
+[[package]]
 name = "canary-sim"
 version = "0.1.0"
 dependencies = [
@@ -2199,6 +2206,7 @@ dependencies = [
  "bytemuck",
  "canary",
  "canary-math",
+ "canary-risk-oracle",
  "oracle_aggregator",
 ]
 

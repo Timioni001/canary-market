@@ -202,6 +202,55 @@ pub mod keeper_registry {
         Ok(())
     }
 
+    /// Permissionless. Slash a reference publisher whose price sat outside
+    /// the bound around the median for `strike_limit` updates in a row (the
+    /// oracle aggregator counts the strikes). Same split as a lapse: half to
+    /// the reporter, half to the reward vault. Then eject it from the set,
+    /// signing as the registry PDA, so it cannot be slashed twice.
+    pub fn slash_publisher(ctx: Context<SlashPublisher>, index: u8) -> Result<()> {
+        {
+            let f = ctx.accounts.market_feed.load()?;
+            let p = f.publishers.get(index as usize).ok_or(error!(KeeperError::NotSlashable))?;
+            require!(p.active == 1 && p.strikes >= f.strike_limit, KeeperError::NotSlashable);
+            require_keys_eq!(p.keeper, ctx.accounts.keeper.key(), KeeperError::NotSlashable);
+        }
+        let r = &ctx.accounts.registry;
+        let (to_reporter, to_vault) = logic::slash_split(ctx.accounts.keeper.stake, r.slash_bps);
+        let seeds: &[&[u8]] = &[b"registry", &[r.bump]];
+        for (to, amt) in [(&ctx.accounts.reporter_tokens, to_reporter), (&ctx.accounts.reward_vault, to_vault)] {
+            if amt > 0 {
+                token::transfer(
+                    CpiContext::new_with_signer(
+                        ctx.accounts.token_program.key(),
+                        Transfer {
+                            from: ctx.accounts.stake_vault.to_account_info(),
+                            to: to.to_account_info(),
+                            authority: ctx.accounts.registry.to_account_info(),
+                        },
+                        &[seeds],
+                    ),
+                    amt,
+                )?;
+            }
+        }
+        oracle_aggregator::cpi::eject_publisher(
+            CpiContext::new_with_signer(
+                oracle_aggregator::ID,
+                oracle_aggregator::cpi::accounts::EjectPublisher {
+                    market_feed: ctx.accounts.market_feed.to_account_info(),
+                    registry: ctx.accounts.registry.to_account_info(),
+                },
+                &[seeds],
+            ),
+            index,
+        )?;
+        let k = &mut ctx.accounts.keeper;
+        k.stake -= to_reporter + to_vault;
+        k.slashed += to_reporter + to_vault;
+        emit!(PublisherSlashed { keeper: k.owner, market_feed: ctx.accounts.market_feed.key(), amount: to_reporter + to_vault });
+        Ok(())
+    }
+
     // ----- Crank wrappers -----
 
     pub fn crank_update_feeds(ctx: Context<CrankFeeds>) -> Result<()> {
@@ -226,6 +275,7 @@ pub mod keeper_registry {
                 risk_controller::cpi::accounts::UpdateRisk {
                     risk_market: ctx.accounts.risk_market.to_account_info(),
                     feed: ctx.accounts.feed.to_account_info(),
+                    risk_oracle: ctx.accounts.risk_oracle.to_account_info(),
                 },
             )
             .with_remaining_accounts(ctx.remaining_accounts.to_vec()),
@@ -490,6 +540,27 @@ pub struct Slash<'info> {
     pub token_program: Program<'info, Token>,
 }
 
+#[derive(Accounts)]
+pub struct SlashPublisher<'info> {
+    #[account(has_one = stake_vault, has_one = reward_vault)]
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(mut)]
+    pub stake_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut)]
+    pub reward_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, has_one = registry)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(mut)]
+    pub market_feed: AccountLoader<'info, oracle_aggregator::MarketFeed>,
+    #[account(mut, token::mint = registry.mint)]
+    pub reporter_tokens: Box<Account<'info, TokenAccount>>,
+    pub reporter: Signer<'info>,
+    /// CHECK: address-checked.
+    #[account(address = oracle_aggregator::ID)]
+    pub oracle_program: UncheckedAccount<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
 /// Common accounts for a credited crank.
 macro_rules! crank_accounts {
     ($name:ident, $kind:expr, $target:ident, { $($body:tt)* }) => {
@@ -527,6 +598,9 @@ crank_accounts!(CrankRisk, TaskKind::RiskUpdate, risk_market, {
     pub risk_market: UncheckedAccount<'info>,
     /// CHECK: validated by the risk controller.
     pub feed: UncheckedAccount<'info>,
+    /// CHECK: validated by the risk controller (PDA of the risk market).
+    #[account(mut)]
+    pub risk_oracle: UncheckedAccount<'info>,
     /// CHECK: address-checked.
     #[account(address = risk_controller::ID)]
     pub risk_program: UncheckedAccount<'info>,
@@ -602,6 +676,13 @@ pub struct KeeperSlashed {
 }
 
 #[event]
+pub struct PublisherSlashed {
+    pub keeper: Pubkey,
+    pub market_feed: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
 pub struct TaskDone {
     pub keeper: Pubkey,
     pub kind: u8,
@@ -636,4 +717,24 @@ pub enum KeeperError {
     NoWork,
     #[msg("Overflow")]
     Overflow,
+    #[msg("Publisher is not slashable")]
+    NotSlashable,
+}
+
+#[cfg(test)]
+mod publisher_tests {
+    use super::*;
+
+    #[test]
+    fn the_oracle_reads_the_real_keeper_layout() {
+        let k = Keeper { owner: Pubkey::new_unique(), registry: Pubkey::new_unique(), stake: 1_234, owed: 5, slashed: 6, unstake_at: 77, duties: 1, tasks: [0; logic::N_TASKS] };
+        let mut data = Vec::new();
+        k.try_serialize(&mut data).unwrap();
+        assert_eq!(oracle_aggregator::KEEPER_DISCRIMINATOR, *Keeper::DISCRIMINATOR);
+        let got = oracle_aggregator::parse_keeper(&crate::ID, &data).unwrap();
+        assert_eq!(got, oracle_aggregator::KeeperStake { owner: k.owner, stake: 1_234, unstake_at: 77 });
+        assert!(oracle_aggregator::parse_keeper(&Pubkey::new_unique(), &data).is_none(), "wrong owner program");
+        data[0] ^= 1;
+        assert!(oracle_aggregator::parse_keeper(&crate::ID, &data).is_none(), "wrong discriminator");
+    }
 }

@@ -27,6 +27,7 @@ bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 canary = { path = "../canary", features = ["cpi"] }
 oracle_aggregator = { path = "../oracle_aggregator", features = ["cpi"] }
 canary-math = { path = "../../crates/canary-math" }
+canary-risk-oracle = { path = "../../crates/canary-risk-oracle" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

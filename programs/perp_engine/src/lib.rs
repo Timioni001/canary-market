@@ -669,13 +669,14 @@ fn price_ctx(market: &PerpMarket, feed: &MarketFeed, risk: &RiskMarket) -> Resul
         mark: Fp::ZERO,
     };
     let conf = px.trading.mul_up(Fp::from_bps(h.conf_bps as i64)).map_err(math_err)?;
-    // Mark = current index + smoothed book basis, bounded by confidence, so
-    // it is always anchored on the (failover-aware) index.
+    // Mark = current index + the mark's offset from the index at the last
+    // refresh, bounded by confidence, so it is always anchored on the
+    // (failover-aware) index.
     let p = MarkParams::default();
     let band = conf.mul_down(p.conf_mult).map_err(math_err)?.max(px.index().mul_down(p.min_band).map_err(math_err)?);
     let idx = px.index();
     px.mark = idx
-        .add(Fp(market.ema_basis))
+        .add(Fp(market.mark_basis))
         .map_err(math_err)?
         .clamp(idx.sub(band).map_err(math_err)?, idx.add(band).map_err(math_err)?);
     Ok((px, conf))
@@ -707,15 +708,21 @@ fn refresh_market(m: &mut PerpMarket, feed: &AccountLoader<MarketFeed>, risk: &R
         price_ctx(m, &f, risk)?
     };
     let mid = book.load()?.mid().map(|t| Fp(m.tick_size).mul_int(t as i128)).transpose().map_err(math_err)?;
-    let mut ms = MarkState { ema_basis: Fp(m.ema_basis), mark: Fp(m.mark) };
+    let mut ms = MarkState { ema_basis: Fp(m.ema_basis), mark: Fp(m.mark), ema_mark: Fp(m.ema_mark), last_mid_ts: m.last_mid_ts };
     let index = px.index();
-    let mark = ms.update(index, conf, mid, &MarkParams::default()).map_err(math_err)?;
-    let mut fs = FundingState { cumulative: Fp(m.cum_funding), last_ts: m.funding_last_ts };
+    // Mark = median(index + book basis EMA, book mid, independent reference),
+    // capped against its EMA and bounded by the oracle band (canary_math::mark).
+    let mark = ms.update(index, conf, mid, Some(px.reference), now, &MarkParams::default()).map_err(math_err)?;
+    let mut fs = FundingState { cumulative: Fp(m.cum_funding), last_ts: m.funding_last_ts, ema_premium: Fp(m.ema_premium) };
     fs.accrue(mark, index, now, &FundingParams::default()).map_err(math_err)?;
     m.ema_basis = ms.ema_basis.raw();
     m.mark = mark.raw();
+    m.ema_mark = ms.ema_mark.raw();
+    m.last_mid_ts = ms.last_mid_ts;
+    m.mark_basis = mark.sub(index).map_err(math_err)?.raw();
     m.cum_funding = fs.cumulative.raw();
     m.funding_last_ts = fs.last_ts;
+    m.ema_premium = fs.ema_premium.raw();
     Ok(())
 }
 
@@ -829,6 +836,14 @@ pub struct PerpMarket {
     pub mark: i128,
     pub cum_funding: i128,
     pub funding_last_ts: i64,
+    /// EMA of the mark, for the per-update move cap.
+    pub ema_mark: i128,
+    /// Unix seconds of the last refresh that saw a two-sided book.
+    pub last_mid_ts: i64,
+    /// Mark minus index at the last refresh.
+    pub mark_basis: i128,
+    /// EMA of the sampled funding premium.
+    pub ema_premium: i128,
     pub oi_long: i128,
     pub oi_short: i128,
     pub volume: u128,

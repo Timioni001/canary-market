@@ -76,6 +76,34 @@ pub fn update_window_max(start: i64, end: i64, ts: i64, cur_max: u32, dev_bps: u
     }
 }
 
+/// Stake-weighted median: the lowest price at which the cumulative weight
+/// reaches half of the total. Sources with zero weight are ignored. Sorts the
+/// slice in place.
+pub fn weighted_median(src: &mut [(i64, u64)]) -> Option<i64> {
+    src.sort_unstable_by_key(|s| s.0);
+    let total: u128 = src.iter().map(|s| s.1 as u128).sum();
+    if total == 0 {
+        return None;
+    }
+    let mut acc: u128 = 0;
+    for &(price, w) in src.iter() {
+        acc += w as u128;
+        if acc * 2 >= total {
+            return Some(price);
+        }
+    }
+    None
+}
+
+/// A publisher's strike count after one update: one more if its price sits
+/// more than `bound_bps` from the median, otherwise reset.
+pub fn next_strikes(prev: u16, price: i64, median: i64, bound_bps: u32) -> u16 {
+    match deviation_bps(price, median) {
+        Ok(d) if d <= bound_bps => 0,
+        _ => prev.saturating_add(1),
+    }
+}
+
 /// Fixed-point view for the risk controller.
 pub fn bps_to_fp(bps: u32) -> Fp {
     Fp::from_bps(bps as i64)
@@ -109,6 +137,32 @@ mod tests {
         assert_eq!(check_trading(100, 51, 1, 30, 50), Err(Reject::ConfidenceTooWide));
         assert_eq!(check_trading(0, 1, 1, 30, 50), Err(Reject::NonPositive));
         assert_eq!(check_trading(100, 1, -5, 30, 50), Err(Reject::Stale), "future timestamps rejected");
+    }
+
+    #[test]
+    fn stake_weighted_median() {
+        // One heavy honest publisher outweighs two light liars.
+        let mut v = [(150, 1), (100, 10), (151, 1)];
+        assert_eq!(weighted_median(&mut v), Some(100));
+        // Equal weights: the lower middle.
+        let mut v = [(3, 1), (1, 1), (2, 1), (4, 1)];
+        assert_eq!(weighted_median(&mut v), Some(2));
+        let mut v = [(7, 5)];
+        assert_eq!(weighted_median(&mut v), Some(7));
+        let mut v = [(7, 0)];
+        assert_eq!(weighted_median(&mut v), None);
+        assert_eq!(weighted_median(&mut []), None);
+        // A majority of stake decides even against many sources.
+        let mut v = [(90, 1), (91, 1), (92, 1), (110, 4)];
+        assert_eq!(weighted_median(&mut v), Some(110));
+    }
+
+    #[test]
+    fn strikes_count_sustained_deviation() {
+        assert_eq!(next_strikes(0, 103, 100, 200), 1);
+        assert_eq!(next_strikes(4, 103, 100, 200), 5);
+        assert_eq!(next_strikes(4, 101, 100, 200), 0);
+        assert_eq!(next_strikes(u16::MAX, 200, 100, 200), u16::MAX);
     }
 
     #[test]
