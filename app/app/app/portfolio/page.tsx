@@ -12,6 +12,7 @@ import { useAccount, usd } from "@/lib/account";
 import { money, pct } from "@/lib/math";
 import { MyReceipts } from "@/components/receipts";
 import { VerifyBalance } from "@/components/solvency";
+import { DevnetAccount } from "@/components/devnet-account";
 
 const when = (t: number) => new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(t);
 
@@ -156,6 +157,7 @@ export default function Portfolio() {
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <DevnetAccount />
           <MyReceipts />
           <VerifyBalance />
         </div>

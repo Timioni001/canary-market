@@ -13,8 +13,12 @@ import { useAccount } from "@/lib/account";
 import { THRESHOLDS } from "@/lib/replay";
 import { money, optimizeHedge, perpLossCurve } from "@/lib/math";
 import { priceDecimals } from "@/lib/format";
+import { useQuery } from "@tanstack/react-query";
+import { INDEXER_URL, type LiveDoc } from "@/lib/indexer";
+import { explorerTx } from "@/lib/chain";
 import { MarketPicker } from "./market-picker";
 import { StateBadge } from "./ui";
+import { useSend, useWallet } from "./wallet";
 
 const SIZES = [100, 500, 1_000, 5_000];
 /** Simple Mode keeps leverage low and fixed, inside the live limit. */
@@ -38,8 +42,34 @@ export function SimpleTrade({ m }: { m: MarketView }) {
     return { cost: plan.cost, maxPay: plan.shares.reduce((a, b) => a + b, 0) };
   }, [m.now.surface, size, margin]);
 
+  // With a wallet connected and this market live on devnet, the order goes on chain.
+  const send = useSend();
+  const { address } = useWallet();
+  const live = useQuery({ queryKey: ["live"], enabled: !!INDEXER_URL && !!send, queryFn: async () => (await fetch(`${INDEXER_URL}/live`)).json() as Promise<LiveDoc> });
+  const chainMarket = send && address ? live.data?.markets?.find((x) => x.symbol === m.symbol)?.key ?? null : null;
+  const [busy, setBusy] = useState(false);
+
   const blocked = m.now.reduce_only;
+  const goChain = async () => {
+    if (!send || !address || !chainMarket) return;
+    setBusy(true);
+    try {
+      const { PublicKey } = await import("@solana/web3.js");
+      const { planOpen } = await import("@/lib/onchain");
+      const plan = await planOpen({ owner: new PublicKey(address), market: new PublicKey(chainMarket), side, notional: size, leverage: lev });
+      const sig = await send(plan.ixs);
+      toast.success(`${side === "long" ? "Long" : "Short"} sent on devnet`, {
+        description: `${money(size)} ${m.symbol}${plan.deposit > 0 ? `, ${money(plan.deposit, 0)} test USDC deposited` : ""}. Fills that rest on the book settle on the next keeper crank.`,
+        action: { label: "View", onClick: () => window.open(explorerTx(sig), "_blank", "noopener") },
+      });
+    } catch (e) {
+      toast.error("Order not sent", { description: String((e as Error).message ?? e).slice(0, 200) });
+    } finally {
+      setBusy(false);
+    }
+  };
   const go = () => {
+    if (chainMarket) { void goChain(); return; }
     const r = open({ market: m.symbol, side, size, entry: mark, lev });
     if (!r.ok) { toast.error("Could not open", { description: r.reason }); return; }
     if (shield && cover.cost > 0) {
@@ -77,22 +107,24 @@ export function SimpleTrade({ m }: { m: MarketView }) {
       </div>
 
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4">
-        <input type="checkbox" checked={shield} onChange={(e) => setShield(e.target.checked)} className="mt-1 accent-[var(--color-ink)]" />
+        <input type="checkbox" checked={shield && !chainMarket} disabled={!!chainMarket} onChange={(e) => setShield(e.target.checked)} className="mt-1 accent-[var(--color-ink)]" />
         <span className="min-w-0 text-sm">
           <span className="flex items-center gap-1.5 font-medium"><ShieldCheck className="size-4" aria-hidden /> Canary Shield</span>
           <span className="mt-1 block text-ink-2">
-            {cover.cost > 0
+            {chainMarket
+              ? <>On devnet, Shield is bought from the Protect page while this hour&apos;s canary pools are open.</>
+              : cover.cost > 0
               ? <>Pays up to {money(cover.maxPay, 0)} if the {m.symbol} feed breaks within an hour. Costs {money(cover.cost, 2)} once.</>
               : <>Nothing to cover at this size.</>}
           </span>
         </span>
       </label>
 
-      <button type="button" onClick={go} disabled={blocked} className="pill-ink mt-5 h-14 w-full text-base">
-        {blocked ? "Market is reduce-only" : `Open ${side} · ${money(size)}`}
+      <button type="button" onClick={go} disabled={blocked || busy} className="pill-ink mt-5 h-14 w-full text-base">
+        {blocked ? "Market is reduce-only" : busy ? "Sending…" : `Open ${side} · ${money(size)}`}
       </button>
       <p className="mt-3 text-center text-xs text-ink-3">
-        {lev.toFixed(1)}x leverage, {money(margin)} margin{shield && cover.cost > 0 ? ` + ${money(cover.cost)} shield` : ""}. Paper trade with test USDC.
+        {lev.toFixed(1)}x leverage, {money(margin)} margin{!chainMarket && shield && cover.cost > 0 ? ` + ${money(cover.cost)} shield` : ""}. {chainMarket ? "Real order on devnet with test USDC from your wallet." : "Paper trade with test USDC."}
       </p>
     </div>
   );
