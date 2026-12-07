@@ -58,3 +58,21 @@ test("instructions carry the expected accounts and data", () => {
   assert.equal(p.keys.length, 9 + 3);
   assert.equal(p.keys[8].isSigner, true);
 });
+
+test("Shield: discriminator, pool layout and instruction data", async () => {
+  const { SHIELD_IX, decodePool, executeHedgeIx } = await import("./onchain.ts");
+  assert.deepEqual([...SHIELD_IX.executeHedge], disc("execute_hedge"));
+  const d = Buffer.alloc(300);
+  const keys = [1, 2, 3, 4, 5, 6].map((i) => new PublicKey(new Uint8Array(32).fill(i)));
+  keys.forEach((k, i) => k.toBuffer().copy(d, 8 + 32 * i)); // feed, creator, collateral, yes, no, vault
+  d.writeUInt32LE(500, 200); d[204] = 2; d.writeBigInt64LE(1_000n, 205); d.writeBigInt64LE(4_600n, 213);
+  const p = decodePool(d);
+  assert.deepEqual([p.feed, p.collateralMint, p.yesMint, p.noMint, p.vault].map((k) => k.toBase58()), [0, 2, 3, 4, 5].map((i) => keys[i].toBase58()));
+  assert.deepEqual([p.thresholdBps, p.windowStart, p.windowEnd], [500, 1_000, 4_600]);
+  const owner = Keypair.generate().publicKey;
+  const ix = executeHedgeIx({ owner, market: owner, collateralMint: keys[2], legs: [{ pool: owner, p }], alphaBps: 8_000, worstDriftBps: 1_500, shares: [7n], maxCosts: [3n] });
+  assert.equal(ix.keys.length, 7 + 6);
+  assert.equal(ix.data.length, 8 + 4 + 4 + (4 + 8) * 2 + 8);
+  assert.equal(ix.data.readUInt32LE(8), 8_000);
+  assert.equal(ix.data.readBigUInt64LE(ix.data.length - 8), 3n);
+});

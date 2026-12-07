@@ -5,7 +5,7 @@
  * Discriminators and layouts are checked in onchain.test.ts.
  */
 import { Buffer } from "buffer";
-import { PublicKey, SystemProgram, TransactionInstruction, type AccountMeta } from "@solana/web3.js";
+import { ComputeBudgetProgram, PublicKey, SystemProgram, TransactionInstruction, type AccountMeta } from "@solana/web3.js";
 import { PERP_ENGINE, TOKEN_PROGRAM, ataAddress, createAtaIdempotentIx, decodeExchange, exchangeAddress, marginAddress, type ExchangeView } from "./desert.ts";
 import { getAccounts } from "./rpc.ts";
 
@@ -150,3 +150,82 @@ export async function readMargin(owner: PublicKey): Promise<MarginView | null> {
   return a ? decodeMargin(a.data) : null;
 }
 
+
+// ---------------------------------------------------------------- Canary Shield
+
+export const PROTECTION = new PublicKey("934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse");
+export const CANARY = new PublicKey("3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx");
+export const SHIELD_IX = { executeHedge: [54, 71, 105, 233, 42, 151, 154, 110] } as const;
+
+export interface PoolView { feed: PublicKey; collateralMint: PublicKey; yesMint: PublicKey; noMint: PublicKey; vault: PublicKey; thresholdBps: number; windowStart: number; windowEnd: number }
+
+/** Borsh layout of canary::Pool after the discriminator. */
+export function decodePool(d: Uint8Array): PoolView {
+  return {
+    feed: key(d, 8), collateralMint: key(d, 72), yesMint: key(d, 104), noMint: key(d, 136), vault: key(d, 168),
+    thresholdBps: dv(d).getUint32(200, true), windowStart: Number(dv(d).getBigInt64(205, true)), windowEnd: Number(dv(d).getBigInt64(213, true)),
+  };
+}
+
+const u32le = (v: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
+const vecU64 = (xs: bigint[]) => Buffer.concat([u32le(xs.length), ...xs.map(u64le)]);
+
+export function executeHedgeIx(o: { owner: PublicKey; market: PublicKey; collateralMint: PublicKey; legs: { pool: PublicKey; p: PoolView }[]; alphaBps: number; worstDriftBps: number; shares: bigint[]; maxCosts: bigint[] }): TransactionInstruction {
+  const exchange = exchangeAddress();
+  const data = Buffer.concat([
+    Buffer.from(SHIELD_IX.executeHedge), u32le(o.alphaBps), u32le(o.worstDriftBps), vecU64(o.shares), vecU64(o.maxCosts), u64le(o.maxCosts.reduce((a, b) => a + b, 0n)),
+  ]);
+  return new TransactionInstruction({
+    programId: PROTECTION,
+    keys: [
+      r(o.market), r(marginAddress(exchange, o.owner)), r(o.owner), w(ataAddress(o.owner, o.collateralMint)),
+      { pubkey: o.owner, isSigner: true, isWritable: false }, r(CANARY), r(TOKEN_PROGRAM),
+      ...o.legs.flatMap((l) => [l.pool, l.p.vault, l.p.yesMint, l.p.noMint, ataAddress(o.owner, l.p.yesMint), ataAddress(o.owner, l.p.noMint)].map(w)),
+    ],
+    data,
+  });
+}
+
+export interface ShieldPlan { ixs: TransactionInstruction[]; cost: number; maxPayout: number; side: "long" | "short"; size: number }
+
+/**
+ * Canary Shield for the wallet's real position in one market: the cheapest
+ * YES basket over one horizon's pools that covers `alpha` of the loss curve,
+ * sized with the optimizer the protection program re-checks on chain.
+ * `legs` are that horizon's pools with their live YES prices.
+ */
+export async function planShield(o: { owner: PublicKey; market: PublicKey; legs: { pool: PublicKey; priceYes: number }[]; alpha?: number; slippage?: number }): Promise<ShieldPlan> {
+  const { optimizeHedge, perpLossCurve } = await import("./math.ts");
+  const exchange = exchangeAddress();
+  const legsSorted = [...o.legs];
+  const infos = await getAccounts([o.market.toBase58(), marginAddress(exchange, o.owner).toBase58(), ...legsSorted.map((l) => l.pool.toBase58())]);
+  const [mA, marginA, ...poolAs] = infos;
+  if (!mA) throw new Error("The devnet market could not be read.");
+  if (!marginA) throw new Error("Open a devnet position first.");
+  const mk = decodePerpMarket(mA.data);
+  const mmWeight = Number(i128(mA.data, 218)) / RAW;
+  const acct = decodeMargin(marginA.data);
+  const slot = acct.slots.find((s) => s.market === mk.index && s.base !== 0);
+  if (!slot) throw new Error("Open a devnet position in this market first.");
+  const notional = Math.abs(slot.base) * mk.mark;
+  const equity = Math.max(0, acct.collateral + slot.base * mk.mark - slot.quote);
+
+  const legs = legsSorted.map((l, i) => ({ ...l, p: decodePool(poolAs[i]!.data) })).sort((a, b) => a.p.thresholdBps - b.p.thresholdBps);
+  if (!legs.length) throw new Error("No canary pools are open for this market right now.");
+  const alpha = o.alpha ?? 0.8;
+  const thresholds = legs.map((l) => l.p.thresholdBps);
+  const worst = Math.max(1_500, thresholds[thresholds.length - 1] + 1);
+  const scen = perpLossCurve(notional, equity, mmWeight, 0.01, [0, ...thresholds, worst]);
+  const plan = optimizeHedge(scen, legs.map((l) => ({ thresholdBps: l.p.thresholdBps, price: Math.max(0.001, l.priceYes) })), alpha, worst);
+  if (!(plan.cost > 0)) throw new Error("Nothing to cover at this size.");
+  const slip = 1 + (o.slippage ?? 0.05);
+  // Round shares up a little so rounding never under-covers, as the keeper client does.
+  const shares = plan.shares.map((s) => BigInt(Math.ceil(s * 1.002 * 1e6)));
+  const maxCosts = shares.map((s, k) => BigInt(Math.ceil(Number(s) * Math.max(0.001, legs[k].priceYes) * slip)) + 1n);
+  const mint = legs[0].p.collateralMint;
+  // The on-chain re-check and three canary buys need about 560k compute units.
+  const ixs: TransactionInstruction[] = [ComputeBudgetProgram.setComputeUnitLimit({ units: 800_000 })];
+  ixs.push(...legs.flatMap((l) => [createAtaIdempotentIx(o.owner, o.owner, l.p.yesMint), createAtaIdempotentIx(o.owner, o.owner, l.p.noMint)]));
+  ixs.push(executeHedgeIx({ owner: o.owner, market: o.market, collateralMint: mint, legs, alphaBps: Math.round(alpha * 10_000), worstDriftBps: worst, shares, maxCosts }));
+  return { ixs, cost: plan.cost, maxPayout: plan.shares.reduce((a, b) => a + b, 0), side: slot.base > 0 ? "long" : "short", size: notional };
+}

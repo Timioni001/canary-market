@@ -10,6 +10,7 @@ import { PageHead } from "@/components/shell";
 import { Card, Chip, Stat, PageSkeleton } from "@/components/ui";
 import { THRESHOLDS, thresholdLabel } from "@/lib/replay";
 import { ConfirmButton } from "@/components/confirm";
+import { DevnetShield } from "@/components/devnet-shield";
 import { money, optimizeHedge, perpLossCurve, pct } from "@/lib/math";
 
 const DRIFTS = [0, 200, 500, 750, 1000, 2000];
@@ -54,6 +55,7 @@ function ProtectInner() {
       <PageHead tag="Protect" title="One tap against a broken feed.">
         {held ? <>Using your {money(held.size)} {symbol} {held.side}. </> : <>Tell us your position. </>}The optimizer prices your loss if the {symbol} feed breaks, then finds the cheapest canary basket that covers your chosen share of it.
       </PageHead>
+      <DevnetShield symbol={symbol} />
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <Card title="Your position">
           <label className="block">
