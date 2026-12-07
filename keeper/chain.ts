@@ -230,7 +230,8 @@ export class Actions {
       .accounts({ ...this.crank(TASK.RiskUpdate, riskKey), riskMarket: riskKey, feed: r.account.feed, riskOracle: pda.riskOraclePda(riskKey), riskProgram: P.riskController })
       .remainingAccounts(pools.map((pubkey) => ({ pubkey, isSigner: false, isWritable: false })))
       .instruction();
-    return this.send([ix]);
+    // A full 3 x 3 grid measured about 985k CU on devnet; ask for the maximum.
+    return this.send([ix], [], 1_400_000);
   }
 
   async funding(marketKey: PublicKey): Promise<string> {

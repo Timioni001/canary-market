@@ -29,8 +29,8 @@
 //! This module is the curve math only. The canary program wraps it; see the
 //! README for the status of integration with PREDICT's deployed program.
 
-use super::{OutcomeAmm, Side, P_MAX, P_MIN};
-use crate::normal::{cdf, inv_cdf, pdf, U_MAX};
+use super::{OutcomeAmm, Side, DEPTH_PROBE, P_MAX, P_MIN};
+use crate::normal::{cdf, cdf_pdf, inv_cdf, inv_cdf_coarse, inv_cdf_from, U_MAX};
 use crate::{Fp, MResult, MathError};
 
 /// Liquidity never decays below this share of `l0`, so the curve stays
@@ -59,14 +59,34 @@ pub struct PmAmm {
     pub now: i64,
 }
 
+/// `(x(u) / L, y(u) / L)` from one `exp`. Same values as [`x_unit`] and [`y_unit`].
+pub fn units(u: Fp) -> MResult<(Fp, Fp)> {
+    let (c, d) = cdf_pdf(u)?;
+    let y = u.mul_down(c)?.add(d)?;
+    Ok((y.sub(u)?, y))
+}
+
 /// `y(u) / L`
 pub fn y_unit(u: Fp) -> MResult<Fp> {
-    u.mul_down(cdf(u)?)?.add(pdf(u)?)
+    Ok(units(u)?.1)
 }
 
 /// `x(u) / L`
 pub fn x_unit(u: Fp) -> MResult<Fp> {
-    y_unit(u)?.sub(u)
+    Ok(units(u)?.0)
+}
+
+/// Price tolerance of the depth probes: 1e-4 against a 0.05 probe, so depth
+/// is within about 0.2%. Depth only weights canary odds in the risk score.
+pub const DEPTH_TOL: Fp = Fp(100_000_000);
+
+/// Newton start for the score at YES price `target`, one first-order step
+/// from the current score `u` where the price is `c` and the density `d`.
+fn near(u: Fp, c: Fp, d: Fp, target: Fp) -> MResult<Fp> {
+    if d.raw() <= 0 {
+        return Ok(u);
+    }
+    u.add(target.sub(c)?.div_down(d)?)
 }
 
 impl PmAmm {
@@ -78,8 +98,9 @@ impl PmAmm {
             return Err(MathError::InvalidInput);
         }
         let u = inv_cdf(price)?;
-        let x = l0.mul_up(x_unit(u)?)?;
-        let y = l0.mul_up(y_unit(u)?)?;
+        let (xu, yu) = units(u)?;
+        let x = l0.mul_up(xu)?;
+        let y = l0.mul_up(yu)?;
         let deposit = x.max(y);
         Ok((PmAmm { l0, u, x, y, t_start, t_end, now: t_start }, deposit))
     }
@@ -98,7 +119,8 @@ impl PmAmm {
 
     /// Reserves the curve requires at score `u` with liquidity `l`, rounded up.
     pub fn required(l: Fp, u: Fp) -> MResult<(Fp, Fp)> {
-        Ok((l.mul_up(x_unit(u)?)?, l.mul_up(y_unit(u)?)?))
+        let (xu, yu) = units(u)?;
+        Ok((l.mul_up(xu)?, l.mul_up(yu)?))
     }
 
     /// Advance time. Liquidity shrinks with sqrt(time left); the pool keeps
@@ -143,7 +165,8 @@ impl PmAmm {
     /// state change and by the fuzz targets.
     pub fn is_solvent(&self) -> MResult<bool> {
         let l = self.liquidity()?;
-        let (rx, ry) = (l.mul_down(x_unit(self.u)?)?, l.mul_down(y_unit(self.u)?)?);
+        let (xu, yu) = units(self.u)?;
+        let (rx, ry) = (l.mul_down(xu)?, l.mul_down(yu)?);
         // Allow a few raw units of slack for the directional rounding of the
         // required reserve itself.
         Ok(self.x.raw() + 4 >= rx.raw() && self.y.raw() + 4 >= ry.raw())
@@ -249,10 +272,42 @@ impl OutcomeAmm for PmAmm {
         }
         let l = self.liquidity()?;
         let (u1, f): (Fp, fn(Fp) -> MResult<Fp>) = match side {
-            Side::Yes => (inv_cdf(target)?, y_unit),
-            Side::No => (inv_cdf(Fp::ONE.sub(target)?)?, x_unit),
+            Side::Yes => (inv_cdf_from(target, self.u)?, y_unit),
+            Side::No => (inv_cdf_from(Fp::ONE.sub(target)?, self.u)?, x_unit),
         };
         l.mul_up(f(u1)?.sub(f(self.u)?)?.abs()?)
+    }
+
+    fn depth(&self) -> MResult<Fp> {
+        Ok(self.price_depth()?.1)
+    }
+
+    /// The trait's depth (the cheaper of pushing YES up and NO up by
+    /// [`DEPTH_PROBE`]) with both probes solved from the pool's own score to
+    /// [`DEPTH_TOL`], reusing the last curve evaluation. Usually five to
+    /// seven `exp` calls, so a risk update can read a whole canary grid in
+    /// one transaction.
+    fn price_depth(&self) -> MResult<(Fp, Fp)> {
+        let l = self.liquidity()?;
+        let (c, d) = cdf_pdf(self.u)?;
+        let y0 = self.u.mul_down(c)?.add(d)?;
+        let x0 = y0.sub(self.u)?;
+        let probe = |target: Fp| -> MResult<(Fp, Fp)> {
+            let (lo, hi) = if target > c { (self.u, U_MAX) } else { (U_MAX.neg()?, self.u) };
+            let (u1, c1, d1) = inv_cdf_coarse(target, near(self.u, c, d, target)?, lo, hi, DEPTH_TOL, 12)?;
+            Ok((u1, u1.mul_down(c1)?.add(d1)?))
+        };
+        let up = c.add(DEPTH_PROBE)?.min(P_MAX).max(P_MIN);
+        let a = if c >= up { Fp::ZERO } else { l.mul_up(probe(up)?.1.sub(y0)?.abs()?)? };
+        let no = Fp::ONE.sub(c)?;
+        let dn = no.add(DEPTH_PROBE)?.min(P_MAX).max(P_MIN);
+        let b = if no >= dn {
+            Fp::ZERO
+        } else {
+            let (u1, y1) = probe(Fp::ONE.sub(dn)?)?;
+            l.mul_up(y1.sub(u1)?.sub(x0)?.abs()?)?
+        };
+        Ok((c, a.min(b)))
     }
 }
 
@@ -276,7 +331,7 @@ mod tests {
                 .unwrap()
                 .mul_down(cdf(u).unwrap())
                 .unwrap()
-                .add(l.mul_down(pdf(u).unwrap()).unwrap())
+                .add(l.mul_down(crate::normal::pdf(u).unwrap()).unwrap())
                 .unwrap()
                 .sub(a.y)
                 .unwrap();
@@ -358,6 +413,37 @@ mod tests {
         assert_eq!(a.quote_buy(Side::Yes, Fp::from_int(100_000)), Err(MathError::InsufficientLiquidity));
         assert!(PmAmm::new(Fp::ONE, Fp::ONE, 0, 10).is_err());
         assert!(PmAmm::new(Fp::ONE, Fp::HALF, 10, 10).is_err());
+    }
+
+    /// The trait's depth, written out with a cold solve from zero.
+    fn depth_cold(a: &PmAmm) -> f64 {
+        let p = a.price(Side::Yes).unwrap();
+        let l = a.liquidity().unwrap();
+        let up = p.add(DEPTH_PROBE).unwrap().min(P_MAX);
+        let dn = Fp::ONE.sub(p).unwrap().add(DEPTH_PROBE).unwrap().min(P_MAX);
+        let ya = l.mul_up(y_unit(inv_cdf(up).unwrap()).unwrap().sub(y_unit(a.u).unwrap()).unwrap().abs().unwrap()).unwrap();
+        let xb = l.mul_up(x_unit(inv_cdf(Fp::ONE.sub(dn).unwrap()).unwrap()).unwrap().sub(x_unit(a.u).unwrap()).unwrap().abs().unwrap()).unwrap();
+        ya.min(xb).to_f64()
+    }
+
+    #[test]
+    fn fast_depth_matches_the_cold_solve() {
+        for p in [0.002, 0.006, 0.01, 0.03, 0.06, 0.12, 0.3, 0.5, 0.7, 0.94, 0.97, 0.995] {
+            let a = pool(p);
+            let (fast, cold) = (a.depth().unwrap().to_f64(), depth_cold(&a));
+            // DEPTH_TOL is 1e-4 in price against a 0.05 probe: within 0.5%.
+            assert!((fast - cold).abs() <= 5e-3 * cold.max(1.0), "p {p}: {fast} vs {cold}");
+        }
+    }
+
+    #[test]
+    fn units_match_the_separate_functions() {
+        for u in [-3.9, -1.2, -0.01, 0.0, 0.4, 2.5] {
+            let u = Fp::from_f64(u);
+            assert_eq!(units(u).unwrap(), (x_unit(u).unwrap(), y_unit(u).unwrap()));
+            let y = u.mul_down(cdf(u).unwrap()).unwrap().add(crate::normal::pdf(u).unwrap()).unwrap();
+            assert_eq!(y_unit(u).unwrap(), y);
+        }
     }
 
     #[test]

@@ -27,7 +27,7 @@ pub fn pool_cell(pool: &Pool, now: i64) -> MResult<Option<(Fp, Fp)>> {
     // available in this build is treated like a missing cell.
     let Ok(mut book) = canary::backend::load(pool) else { return Ok(None) };
     book.decay_to(now)?;
-    Ok(Some((book.price_yes()?, book.depth()?)))
+    Ok(Some(book.price_depth()?))
 }
 
 /// Limits stored on chain as raw fixed point.

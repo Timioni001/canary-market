@@ -68,7 +68,7 @@ impl Fp {
         if den == 0 {
             return Err(MathError::DivByZero);
         }
-        let n = num.checked_mul(SCALE).ok_or(MathError::Overflow)?;
+        let n = mul_i128(num, SCALE).ok_or(MathError::Overflow)?;
         Ok(Fp(floor_div(n, den)))
     }
 
@@ -150,12 +150,12 @@ impl Fp {
     }
 
     pub fn mul_down(self, o: Fp) -> MResult<Fp> {
-        let p = self.0.checked_mul(o.0).ok_or(MathError::Overflow)?;
+        let p = mul_i128(self.0, o.0).ok_or(MathError::Overflow)?;
         Ok(Fp(floor_div(p, SCALE)))
     }
 
     pub fn mul_up(self, o: Fp) -> MResult<Fp> {
-        let p = self.0.checked_mul(o.0).ok_or(MathError::Overflow)?;
+        let p = mul_i128(self.0, o.0).ok_or(MathError::Overflow)?;
         Ok(Fp(ceil_div(p, SCALE)))
     }
 
@@ -163,7 +163,7 @@ impl Fp {
         if o.0 == 0 {
             return Err(MathError::DivByZero);
         }
-        let n = self.0.checked_mul(SCALE).ok_or(MathError::Overflow)?;
+        let n = mul_i128(self.0, SCALE).ok_or(MathError::Overflow)?;
         Ok(Fp(floor_div(n, o.0)))
     }
 
@@ -171,12 +171,12 @@ impl Fp {
         if o.0 == 0 {
             return Err(MathError::DivByZero);
         }
-        let n = self.0.checked_mul(SCALE).ok_or(MathError::Overflow)?;
+        let n = mul_i128(self.0, SCALE).ok_or(MathError::Overflow)?;
         Ok(Fp(ceil_div(n, o.0)))
     }
 
     pub fn mul_int(self, k: i128) -> MResult<Fp> {
-        self.0.checked_mul(k).map(Fp).ok_or(MathError::Overflow)
+        mul_i128(self.0, k).map(Fp).ok_or(MathError::Overflow)
     }
 
     pub fn div_int(self, k: i128) -> MResult<Fp> {
@@ -309,10 +309,21 @@ impl Fp {
     }
 }
 
+/// `a * b`, or `None` on overflow, as `checked_mul`. When both operands fit
+/// in 64 bits the product cannot overflow, so this skips the overflow-checked
+/// 128-bit multiply, which is a long software routine on SBF.
+#[inline]
+pub fn mul_i128(a: i128, b: i128) -> Option<i128> {
+    if let (Ok(x), Ok(y)) = (i64::try_from(a), i64::try_from(b)) {
+        return Some(x as i128 * y as i128);
+    }
+    a.checked_mul(b)
+}
+
 /// Floor division for signed integers.
 pub fn floor_div(a: i128, b: i128) -> i128 {
-    let q = a / b;
-    if (a % b != 0) && ((a < 0) != (b < 0)) {
+    let (q, r) = div_rem(a, b);
+    if r != 0 && ((a < 0) != (b < 0)) {
         q - 1
     } else {
         q
@@ -321,12 +332,49 @@ pub fn floor_div(a: i128, b: i128) -> i128 {
 
 /// Ceiling division for signed integers.
 pub fn ceil_div(a: i128, b: i128) -> i128 {
-    let q = a / b;
-    if (a % b != 0) && ((a < 0) == (b < 0)) {
+    let (q, r) = div_rem(a, b);
+    if r != 0 && ((a < 0) == (b < 0)) {
         q + 1
     } else {
         q
     }
+}
+
+/// Truncating quotient and remainder, as `a / b` and `a % b`. On SBF a
+/// 128-bit division is a long software loop, so this takes the native
+/// 64-bit path when both operands fit, divides by [`SCALE`] with a shift and
+/// 32-bit long division, and otherwise does one 128-bit division instead of
+/// two. The results are exactly those of `/` and `%`.
+#[inline]
+pub fn div_rem(a: i128, b: i128) -> (i128, i128) {
+    if let (Ok(x), Ok(y)) = (i64::try_from(a), i64::try_from(b)) {
+        if !(x == i64::MIN && y == -1) {
+            return ((x / y) as i128, (x % y) as i128);
+        }
+    }
+    if b == SCALE {
+        let (q, r) = div_rem_scale(a.unsigned_abs());
+        let (q, r) = (q as i128, r as i128);
+        return if a < 0 { (-q, -r) } else { (q, r) };
+    }
+    let q = a / b;
+    (q, a - q * b)
+}
+
+/// `n / 10^12` and `n % 10^12`: shift out 2^12, then divide by 5^12
+/// (under 2^28) one 32-bit limb at a time so every step fits in a u64.
+fn div_rem_scale(n: u128) -> (u128, u128) {
+    const FIVE12: u64 = 244_140_625;
+    let low = (n & 0xfff) as u64;
+    let m = n >> 12;
+    let mut q: u128 = 0;
+    let mut rem: u64 = 0;
+    for shift in [96u32, 64, 32, 0] {
+        let cur = (rem << 32) | ((m >> shift) as u64 & 0xffff_ffff);
+        q |= ((cur / FIVE12) as u128) << shift;
+        rem = cur % FIVE12;
+    }
+    (q, ((rem as u128) << 12) | low as u128)
 }
 
 fn round_div(a: i128, b: i128) -> i128 {
@@ -361,6 +409,49 @@ pub fn isqrt(n: u128) -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use proptest::prelude::*;
+
+    fn slow(a: i128, b: i128) -> (i128, i128) {
+        (a / b, a % b)
+    }
+
+    #[test]
+    fn div_rem_edges() {
+        for (a, b) in [
+            (0, 7), (7, -2), (-7, 2), (-7, -2), (i64::MIN as i128, -1), (i64::MAX as i128 + 1, 3),
+            (i128::MAX, SCALE), (i128::MIN + 1, SCALE), (-SCALE, SCALE), (SCALE - 1, SCALE), (-(SCALE + 1), SCALE),
+            (i128::MAX, 1), (i128::MIN, 1), (12_345_678_901_234_567_890_123_456, -987_654_321_987),
+        ] {
+            assert_eq!(div_rem(a, b), slow(a, b), "{a} / {b}");
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn mul_i128_matches_checked_mul(a in any::<i128>(), b in any::<i128>(), x in any::<i64>(), y in any::<i64>()) {
+            prop_assert_eq!(mul_i128(a, b), a.checked_mul(b));
+            prop_assert_eq!(mul_i128(x as i128, y as i128), (x as i128).checked_mul(y as i128));
+            prop_assert_eq!(mul_i128(x as i128, b), (x as i128).checked_mul(b));
+        }
+
+        #[test]
+        fn div_rem_matches_native(a in any::<i128>(), b in any::<i128>().prop_filter("nonzero", |b| *b != 0)) {
+            prop_assume!(!(a == i128::MIN && b == -1));
+            prop_assert_eq!(div_rem(a, b), slow(a, b));
+        }
+
+        #[test]
+        fn div_rem_by_scale_matches_native(a in any::<i128>()) {
+            prop_assert_eq!(div_rem(a, SCALE), slow(a, SCALE));
+        }
+
+        #[test]
+        fn div_rem_small_matches_native(a in any::<i64>(), b in any::<i64>().prop_filter("nonzero", |b| *b != 0)) {
+            prop_assume!(!(a == i64::MIN && b == -1));
+            prop_assert_eq!(div_rem(a as i128, b as i128), slow(a as i128, b as i128));
+        }
+    }
 
     fn close(a: Fp, b: f64, tol: f64) -> bool {
         (a.to_f64() - b).abs() <= tol * b.abs().max(1.0)

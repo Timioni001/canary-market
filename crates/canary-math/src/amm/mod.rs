@@ -96,6 +96,12 @@ pub trait OutcomeAmm {
         let b = self.cost_to_price(Side::No, dn)?;
         Ok(a.min(b))
     }
+
+    /// YES price and [`depth`](OutcomeAmm::depth) together, for curves that
+    /// can share the work.
+    fn price_depth(&self) -> MResult<(Fp, Fp)> {
+        Ok((self.price(Side::Yes)?, self.depth()?))
+    }
 }
 
 /// What a canary pool needs from its market maker, on top of pricing and

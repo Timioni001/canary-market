@@ -133,6 +133,11 @@ impl<A: PoolCurve + Copy> Book<A> {
         self.amm.depth()
     }
 
+    /// YES price and depth in one pass over the curve.
+    pub fn price_depth(&self) -> MResult<(Fp, Fp)> {
+        self.amm.price_depth()
+    }
+
     /// Collateral (base units) owed to the LP after settlement: its claims
     /// plus the pool's remaining reserves, valued at the outcome, rounded down.
     pub fn lp_payout(&self, outcome: Outcome) -> MResult<u64> {
