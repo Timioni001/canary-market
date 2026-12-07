@@ -1,5 +1,13 @@
 # Changelog
 
+## Devnet activity (December 2026)
+
+- **Real orders from the browser.** With a wallet connected, Simple Mode opens the margin account, deposits the missing test USDC and sends an immediate-or-cancel order on devnet. Portfolio shows the devnet account read from chain.
+- **Real Canary Shield.** Protect buys the 1 hour canary basket for the wallet's devnet position with `execute_hedge`, re-checked by the protection program.
+- **Faucet.** A successful devnet drip also credits the paper balance that canary and Shield simulations use, and marks the first guide step done.
+- **Canary windows.** The oracle aggregator frees a window slot 2 hours after it ends instead of 24, so the 3 by 3 grid keeps rolling (about 126 windows a day on 24 slots). Deployed to devnet.
+- **Operator.** The keeper, agents and indexer run as one Durable Object Worker. It reports per-kind counts for the day on `/health`. Hosting it needs a keyed devnet RPC; see `cloudflare/README.md`.
+
 ## Architecture upgrades (December 2026)
 
 - **U1 Desert Mode.** If no keeper cranks for a day, anyone can make the exchange withdraw-only, settle each market at the 30-minute reference TWAP and exit in the browser or with `npm run desert-exit`.

@@ -4,14 +4,35 @@ Live:
 
 - Site: https://canary-markets.timioni1490.workers.dev
 - API: https://canary-markets-api.timioni1490.workers.dev/health
+- Operator: https://canary-markets-ops.timioni1490.workers.dev/health
 
 | Piece | Where it runs | Config |
 |---|---|---|
 | Web app, docs, litepaper | Workers static assets | `app/wrangler.jsonc` |
-| Faucet, waitlist and prices API | Worker with KV, a rate limit binding and Turnstile | `cloudflare/api/wrangler.jsonc` |
-| Keeper, agents, indexer | Long-running Node processes (any host) | `npm run keeper`, `npm run agents`, `npm run indexer` |
+| Faucet, prices and solvency API | Worker with KV, a rate limit binding and Turnstile | `cloudflare/api/wrangler.jsonc` |
+| Keeper, five trading agents, indexer | One Durable Object with SQLite storage, woken by an alarm every `TICK_MS` and a cron watchdog | `cloudflare/ops/wrangler.jsonc` |
+| Proof of Risk prover | GitHub Actions (Noir and the Groth16 prover need a native toolchain and minutes of CPU) | `.github/workflows` |
 
-The keeper, agents and indexer hold open RPC connections and loop forever, so they run as Node processes for now. Porting them to Durable Objects with alarms is planned and not done. Their `/health` endpoints allow cross-origin reads, so the Status page can show them wherever they run.
+### Operator status and what needs a key
+
+The operator Worker is deployed with `OPS_SECRET_KEY`, `AGENT_KEYS` and `SOLVENCY_PUBLISH_TOKEN`. It still needs `RPC_URL`:
+
+- Public devnet (`api.devnet.solana.com`) refuses requests from Cloudflare IPs.
+- Keyless public endpoints tried from the Worker answer 429 on the first loop (OnFinality) or need a paid plan (dRPC, Ankr).
+- A free keyed devnet RPC works: Helius (free plan) or Alchemy (free plan). Create a devnet URL there and set it with no echo:
+
+```bash
+npx wrangler secret put RPC_URL --name canary-markets-ops
+npx wrangler secret put RPC_URL --name canary-markets-api
+curl https://canary-markets-ops.timioni1490.workers.dev/start
+```
+
+Until then the same Worker runs locally (`npx wrangler dev --port 8799` in `cloudflare/ops`, with `RPC_URL` pointing at a small Node relay to public devnet) and does the same work. Stop the local copy once the hosted one reports `ok`, so two operators never crank with one wallet.
+
+What cannot run in Workers, and where it runs instead:
+
+- The Switchboard SDK needs Node APIs. The Worker bundles a stub, and the reference price is the staked publishers' median.
+- Proof generation (Noir, Groth16) needs native binaries and more CPU than a request allows. It runs on GitHub Actions; the Worker only reads verified proofs.
 
 Secrets never go in the repository. Worker secrets are set with `wrangler secret put`. Local values for `wrangler dev` go in `cloudflare/api/.dev.vars`, which git ignores.
 
