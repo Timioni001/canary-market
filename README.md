@@ -6,7 +6,7 @@ Every perp market on Canary Markets is paired with a grid of small prediction ma
 
 Built for the Solana Perps and Prediction Markets hackathon. Runs on Solana devnet with test tokens only.
 
-> **Status.** All six programs are deployed to Solana devnet (IDs in the table below, built with Agave and Anchor 1.2.2). Their upgrade authority and the dUSDC test mint (`AREgYYFt6Jfgi7KUQVJVQYL6RgkYw3PWZu2BhgqsFQjs`) belong to the owner wallet `8DSyr7upb7gJ2nmibf8njufk7hAQ5W48runcqEauuWdJ`. Markets are not initialized yet: `npm run setup` needs a Switchboard SOL/USD feed, and Switchboard's services did not resolve when this was written. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**. Prices there are live from Pyth for the classic coins the Pyth key covers plus those Pyth updates on devnet. The faucet sends real devnet dUSDC and SOL. Oracle incidents and risk numbers stream from the protocol simulator and are labeled "Devnet · simulation" until the keeper runs.
+> **Status.** All six Anchor programs are deployed to Solana devnet and upgraded with the architecture upgrades below (IDs in the table, built with Agave and Anchor 1.2.2), plus the native `risk_verifier` program for Proof of Risk. Their upgrade authority and the dUSDC test mint (`AREgYYFt6Jfgi7KUQVJVQYL6RgkYw3PWZu2BhgqsFQjs`) belong to the owner wallet `8DSyr7upb7gJ2nmibf8njufk7hAQ5W48runcqEauuWdJ`. `npm run setup` has initialized the SOL-PERP market, the reference feed (a stake-weighted median of staked publishers; Switchboard is optional), the risk market and its risk oracle, both vaults, the keeper registry and all nine canary pools. The keeper has run oracle, risk, funding and settlement cranks on devnet, and a proof of the Canary Score was verified on chain. The keeper, agents and indexer have no always-on host yet, so on-chain numbers go stale while they are stopped. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**. Prices there are live from Pyth for the classic coins the Pyth key covers plus those Pyth updates on devnet. The faucet sends real devnet dUSDC and SOL. Views that need a running indexer stream from the protocol simulator and are labeled "Devnet · simulation".
 
 ---
 
@@ -51,12 +51,13 @@ YES if the running max deviation recorded by the oracle aggregator during the wi
 ```mermaid
 flowchart LR
   PY[Pyth trading feed] --> OA
-  SB[Switchboard reference] --> OA
+  SB[Staked publishers<br/>reference median] --> OA
   OA[oracle_aggregator<br/>drift, health, windows] --> CA[canary<br/>pm-AMM pools, settlement]
   OA --> PE
   CA -- surface --> RC[risk_controller<br/>score, states, limits]
   RC -- live limits --> PE[perp_engine<br/>CLOB, margin, funding, liquidation]
   RC --> PR[protection<br/>tranched LP vault, insurance hedge]
+  RC -- risk oracle --> RV[risk_verifier<br/>Groth16 proof of the score]
   PR -- buys canaries --> CA
   PR -- execute_hedge --> PE
   KR[keeper_registry<br/>permissionless cranks, rewards] --> OA & RC & PE & CA & PR
@@ -69,25 +70,49 @@ flowchart LR
 
 A rendered diagram is also on the landing page (`/#architecture`).
 
-| Program | Role | Program ID (placeholder) |
+### Architecture upgrades
+
+| | Upgrade | What it does | Docs |
+|---|---|---|---|
+| U1 | Desert Mode | If no keeper cranks for a day, anyone can make the exchange withdraw-only and exit at the 30-minute reference TWAP, in the browser or with `npm run desert-exit` | [Clearing](docs/clearing.md#desert-mode) |
+| U2 | Staked reference oracle | Stake-weighted median of up to 8 staked publishers with strikes and slashing; capped mark and funding | [Pricing](docs/pricing.md) |
+| U3 | Liquidation receipts | Every liquidation emits both prices and both health checks, viewable at `/app/receipt?sig=` | [Clearing](docs/clearing.md#liquidation-receipts) |
+| U4 | Proof of solvency | A Merkle root of every balance every ten minutes; Verify my balance rebuilds it in the browser | [Clearing](docs/clearing.md#proof-of-solvency) |
+| U5 | Simple and Pro modes | A three-tap trade screen with Canary Shield on by default, and the full terminal | [App](https://canary-markets.timioni1490.workers.dev/app) |
+| U6 | Risk oracle | A versioned account per market, the `canary-risk-oracle` crate, a TypeScript reader and `examples/canary-lender` | [API](docs/api.md#the-risk-oracle-account) |
+| U7 | Bonded markets | Permissionless listing with an isolated-margin bond priced by the market's own canary odds | [Markets](docs/markets.md#bonded-permissionless-markets) |
+| U8 | Outcome tokens | YES and NO tokens with split, merge, redeem, nested merges and an escrowed order book | [Markets](docs/markets.md#outcome-tokens) |
+| U9 | Ghost fills | A queued maker fill locks withdrawals and Desert exits for that account until it is cranked | [Clearing](docs/clearing.md#escrow-at-match-time) |
+| U10 | Optimistic resolution | Bonded propose and dispute when a pool's oracle record is missing, with stake votes | [Markets](docs/markets.md#optimistic-resolution) |
+| U11 | Clearing layer | Liquidation, insurance, junior tranche, senior tranche, then auto-deleveraging after a grace period | [Clearing](docs/clearing.md#the-loss-waterfall) |
+| U12 | Proof of Risk | A Noir circuit proves the score's surface term from the risk oracle; verified on devnet in 507,828 compute units | [Proof of Risk](docs/proof-of-risk.md) |
+| U13 | Private positions | Researched and designed (Arcium encrypted batches, Token-2022 confidential balances, viewing keys); not built | [Roadmap](docs/private-positions.md) |
+
+Every change is listed in [CHANGELOG.md](CHANGELOG.md).
+
+| Program | Role | Program ID |
 |---|---|---|
-| `oracle_aggregator` | Normalizes Pyth (trading) and Switchboard (reference), records drift per update, keeps per-window max drift and data gaps, reference failover while diverging | `ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk` |
+| `oracle_aggregator` | Normalizes Pyth (trading) and builds the reference as a stake-weighted median of staked publishers (Switchboard optional), records drift per update, keeps per-window max drift and data gaps, reference failover while diverging | `ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk` |
 | `canary` | pm-AMM YES/NO pools per grid cell, freeze, deterministic settle, redeem, LP claims, `arb_rebalance` for monotonicity | `3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx` |
 | `risk_controller` | Liquidity-weighted score, EMA, rate caps, hysteresis, limits | `5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26` |
 | `perp_engine` | Central limit order book with crank-matched event queue, cross margin, funding, dual-price liquidation waterfall, ADL | `4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph` |
 | `protection` | Senior/junior LP vault, insurance-hedge vault, `auto_protect`, one-tap `execute_hedge`, `collect` | `934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse` |
 | `keeper_registry` | Permissionless crank wrappers with rewards and task dedupe | `5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy` |
+| `risk_verifier` | Native program (`zk/verifier`): verifies a Groth16 proof of the Canary Score surface term against the risk oracle | `4ot5FPHGWwTvA2T8mt92QSS9152Edv1D7JZusPAGJC81` |
 
 Repository layout:
 
 ```
 programs/         six Anchor 1.2 programs (zero-copy feed, book and queue)
 crates/canary-math  fixed point, normal CDF, pm-AMM and LMSR, funding, margin, risk score, controller, hedge optimizer
+crates/canary-risk-oracle  reader for the risk oracle account, for other programs
+examples/canary-lender     example program that sets its LTV from the risk oracle
+zk/               Noir circuit for the Canary Score (risk_score) and its Solana verifier
 sim/              event-driven simulator and incident replays (Canary on vs off)
 client/           TypeScript client: PDAs, decoders, AMM and hedge math, Trader
 keeper/           crank scheduler and planner; keeper/agents trading agents
 indexer/          event ingest, Postgres or in-memory store, REST, WebSocket, Helius webhook
-scripts/          setup.ts (devnet bootstrap), demo.ts (section 7 scenario runner)
+scripts/          setup.ts (devnet bootstrap), demo.ts (section 7 scenario runner), desert-exit.ts, prove-risk.ts
 app/              Next.js web app: landing page and seven app screens
 docs/charts/      replay charts and results table
 ```
@@ -117,10 +142,12 @@ Requirements: Node 22+, Rust stable. For the programs: Solana CLI (Agave) and An
 
 ```bash
 npm install && (cd app && npm install) && (cd cloudflare/api && npm install)
-cargo test --workspace          # 100 Rust tests: math, programs (host-checked logic), simulator
-npm test                        # 35 TypeScript tests: client, keeper, agents, indexer, scripts
-(cd app && npm test)            # 14 app tests: pm-AMM math, Pyth accounts, market catalog, price merge, price format
-(cd cloudflare/api && npm test) # 15 API Worker tests: faucet, waitlist, Turnstile, drip transaction, prices
+cargo test --workspace          # 147 Rust tests: math, programs (host-checked logic), risk oracle crate, example lender, simulator
+cargo test --manifest-path zk/verifier/Cargo.toml  # 3 Proof of Risk verifier tests
+nargo test --program-dir zk/risk_score             # 3 circuit tests (Noir 1.0.0-beta.22)
+npm test                        # 63 TypeScript tests: client, keeper, agents, indexer, scripts
+(cd app && npm test)            # 23 app tests: pm-AMM math, Pyth accounts, market catalog, chain reads, modes, docs
+(cd cloudflare/api && npm test) # 16 API Worker tests: faucet, waitlist, Turnstile, drip transaction, prices
 npm run typecheck
 ```
 
@@ -143,12 +170,14 @@ anchor deploy --provider.cluster devnet  # about 5.6 SOL of buffers and rent for
 
 export RPC_URL=https://devnet.helius-rpc.com/?api-key=...   # or any devnet RPC
 export KEYPAIR=~/.config/solana/id.json                      # ~3 devnet SOL
-export SWITCHBOARD_FEED=<Switchboard On-Demand SOL/USD pull feed on devnet>
+export SWITCHBOARD_FEED=<optional: a Switchboard On-Demand SOL/USD pull feed as an extra reference source>
 npm run setup        # dUSDC mint, feed, risk market, registry, vaults, exchange, SOL-PERP, canary grid, agent wallets
 npm run keeper       # KEEPER_ROLL_GRID=1 COLLATERAL_MINT=<dUSDC> to keep the grid rolling; /health and /metrics on KEEPER_PORT
 npm run agents       # market makers, momentum, canary MMs, informed traders, hedgers
 npm run indexer      # DATABASE_URL (optional Postgres), INDEXER_PORT (8787), WEBHOOK_SECRET for Helius webhooks
 npm run demo         # section 7 scenario
+npm run prove-risk   # NARGO and SUNSPOT binaries: prove the Canary Score and verify it on chain
+npm run desert-exit  # Desert Mode: leave with your funds if keepers stop
 ```
 
 `setup` writes `.canary/devnet.json`; agent keypairs go to `.agents/`. Both are git-ignored.
@@ -219,7 +248,9 @@ Legal pages: `/legal/risk` (risk disclosure) and `/legal/terms`. The terms are a
 
 ## Known gaps
 
-- **Deployed, not initialized.** The six programs are on devnet and pass the logic-level tests (`cargo test`). `npm run setup` stops at the oracle feed step until a Switchboard SOL/USD feed is available, so no market, canary or vault account exists on chain yet. Anchor integration tests against a local validator are still to be written.
+- **Integration tests.** The programs are deployed, initialized and cranked on devnet and pass the logic-level tests (`cargo test`). Anchor integration tests against a local validator are still to be written.
+- **Proof of Risk checks the score but does not gate it.** `update_risk` applies the score on chain at once; the proof is an independent check. Gating would need about 1.5M compute units in one transaction, above Solana's 1.4M limit. The proving keys come from a single-party setup, which is fine for devnet only. See [Proof of Risk](docs/proof-of-risk.md#limits).
+- **Private positions** (U13) are designed, not built. See [the roadmap](docs/private-positions.md).
 - **Keeper, agents and indexer** run as Node processes, not on Cloudflare yet. See [cloudflare/README.md](cloudflare/README.md).
 - **Trident fuzzing** targets for perp_engine, canary and protection are not written yet; the solvency and monotonicity invariants are covered by property tests in `canary-math`.
 - **Simulated data in the app** is labeled as such everywhere. Prices are live from Pyth; oracle incidents and risk numbers are simulated until the keeper runs. The order book on the Trade screen shows generated depth around the mark until the indexer is connected.
