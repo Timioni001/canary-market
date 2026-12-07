@@ -557,6 +557,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "canary-lender"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "canary-risk-oracle",
+ "solana-program",
+]
+
+[[package]]
 name = "canary-math"
 version = "0.1.0"
 dependencies = [

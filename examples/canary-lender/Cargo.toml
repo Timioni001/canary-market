@@ -1,0 +1,25 @@
+[package]
+name = "canary-lender"
+description = "Example: a lending program that sets its loan-to-value ratio from the Canary Markets risk oracle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+no-entrypoint = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+solana-program = "6.0.0"
+canary-risk-oracle = { path = "../../crates/canary-risk-oracle" }
+
+[dev-dependencies]
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

@@ -38,6 +38,44 @@ const risk = await programs.riskController.account.riskMarket.fetch(riskMarketKe
 const halted = risk.state === 3;
 ```
 
+### The risk oracle account
+
+For programs that should not depend on the risk controller's internal layout, every market also has a **risk oracle** account: a frozen, versioned copy of what an integrator needs, rewritten on every `update_risk`. It lives at the PDA `["risk_oracle", risk_market]` under the risk controller and is 320 bytes: an 8-byte discriminator, then `RiskOracleV1`.
+
+| Field | Meaning |
+|---|---|
+| `version` | 1. New fields only ever go in a new version |
+| `state` | 0 Normal, 1 Elevated, 2 Stressed, 3 Halted |
+| `reduce_only`, `stale` | 1 when the market is reduce-only, or the trading feed was stale at the update |
+| `score_bps`, `ema_bps` | Canary Score and its smoothed value, 0 to 10,000 |
+| `deviation_bps` | Trading feed against the independent reference |
+| `margin_mult_bps`, `max_leverage_milli` | Live margin multiplier (10,000 = 1x) and max leverage times 1,000 |
+| `oi_cap`, `account_cap` | Live caps, whole quote units |
+| `slot`, `unix_ts` | When it was written |
+| `thresholds_bps`, `horizons_secs`, `odds_bps` | The canary grid and the YES odds of each cell |
+
+**Rust.** The `canary-risk-oracle` crate (`crates/canary-risk-oracle`, `no_std`, depends only on `bytemuck`) checks the owner, discriminator and version, then views the data in place:
+
+```rust
+let oracle = canary_risk_oracle::read(account.owner.as_ref(), &account.try_borrow_data()?)?;
+if oracle.is_stale(clock.slot, 150) { /* refuse */ }
+let odds = oracle.odds(500, 3_600);                       // YES odds of a 5% drift within an hour
+let ltv = canary_risk_oracle::example_ltv_bps(oracle, 8_000);
+```
+
+**Example program.** `examples/canary-lender` is a complete native program that sets a loan-to-value ratio from the oracle. It refuses data older than 150 slots, lends nothing on a halted or stale feed, scales the base LTV by the room left under the score and returns the result as return data.
+
+**TypeScript.** `client/risk-oracle.ts` applies the same checks and the same example policy:
+
+```ts
+import { readRiskOracle, isStale, oddsFor, exampleLtvBps } from "./client/risk-oracle.ts";
+import { riskOraclePda } from "./client/pda.ts";
+
+const info = await connection.getAccountInfo(riskOraclePda(riskMarketKey));
+const oracle = readRiskOracle(info!.owner, info!.data);
+const ltv = exampleLtvBps(oracle, 8_000);
+```
+
 ## 2. REST
 
 Base URL: the indexer (`NEXT_PUBLIC_INDEXER_URL`). All routes are `GET`, return JSON, newest first, and accept `?limit=` up to 1000. CORS is open.
