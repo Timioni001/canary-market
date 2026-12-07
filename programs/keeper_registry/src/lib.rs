@@ -60,6 +60,8 @@ pub mod keeper_registry {
         k.registry = ctx.accounts.registry.key();
         k.stake = k.stake.checked_add(amount).ok_or(error!(KeeperError::Overflow))?;
         k.unstake_at = 0;
+        let r = &mut ctx.accounts.registry;
+        r.total_stake = r.total_stake.checked_add(amount).ok_or(error!(KeeperError::Overflow))?;
         require!(k.stake >= ctx.accounts.registry.min_stake, KeeperError::StakeTooLow);
         emit!(KeeperStaked { keeper: k.owner, stake: k.stake });
         Ok(())
@@ -92,6 +94,7 @@ pub mod keeper_registry {
             ),
             amount,
         )?;
+        ctx.accounts.registry.total_stake = ctx.accounts.registry.total_stake.saturating_sub(amount);
         let k = &mut ctx.accounts.keeper;
         k.stake = 0;
         k.unstake_at = 0;
@@ -192,6 +195,7 @@ pub mod keeper_registry {
                 )?;
             }
         }
+        ctx.accounts.registry.total_stake = ctx.accounts.registry.total_stake.saturating_sub(to_reporter + to_vault);
         let k = &mut ctx.accounts.keeper;
         k.stake -= to_reporter + to_vault;
         k.slashed += to_reporter + to_vault;
@@ -244,10 +248,120 @@ pub mod keeper_registry {
             ),
             index,
         )?;
+        ctx.accounts.registry.total_stake = ctx.accounts.registry.total_stake.saturating_sub(to_reporter + to_vault);
         let k = &mut ctx.accounts.keeper;
         k.stake -= to_reporter + to_vault;
         k.slashed += to_reporter + to_vault;
         emit!(PublisherSlashed { keeper: k.owner, market_feed: ctx.accounts.market_feed.key(), amount: to_reporter + to_vault });
+        Ok(())
+    }
+
+    // ----- Governance: stake-weighted votes -----
+
+    /// A staked keeper opens a vote. `kind` 0: settle the disputed canary
+    /// pool `target` (choices 1 YES, 2 NO, 3 Void). `kind` 1: slash
+    /// `amount` of bonded perp market `target`'s listing bond (choices
+    /// 0 no, 1 yes).
+    pub fn propose(ctx: Context<Propose>, kind: u8, target: Pubkey, id: u64, amount: u64) -> Result<()> {
+        require!(kind <= logic::PROPOSAL_SLASH_BOND, KeeperError::InvalidConfig);
+        let k = &ctx.accounts.keeper;
+        require!(k.unstake_at == 0 && k.stake >= ctx.accounts.registry.min_stake, KeeperError::StakeTooLow);
+        let now = Clock::get()?.unix_timestamp;
+        let p = &mut ctx.accounts.proposal;
+        p.registry = ctx.accounts.registry.key();
+        p.kind = kind;
+        p.target = target;
+        p.id = id;
+        p.amount = amount;
+        p.proposer = ctx.accounts.owner.key();
+        p.deadline = now + logic::VOTE_SECS;
+        p.bump = ctx.bumps.proposal;
+        emit!(ProposalOpened { proposal: p.key(), kind, target, amount, deadline: p.deadline });
+        Ok(())
+    }
+
+    /// One vote per keeper, weighted by its stake.
+    pub fn vote(ctx: Context<CastVote>, choice: u8) -> Result<()> {
+        let p = &ctx.accounts.proposal;
+        require!(!p.executed && Clock::get()?.unix_timestamp < p.deadline, KeeperError::VoteClosed);
+        let valid = if p.kind == logic::PROPOSAL_RESOLVE { (1..=3).contains(&choice) } else { choice <= 1 };
+        require!(valid, KeeperError::InvalidConfig);
+        let k = &ctx.accounts.keeper;
+        require!(k.unstake_at == 0 && k.stake > 0, KeeperError::StakeTooLow);
+        let weight = k.stake;
+        let v = &mut ctx.accounts.vote_record;
+        v.proposal = p.key();
+        v.keeper = k.key();
+        v.choice = choice;
+        v.weight = weight;
+        let p = &mut ctx.accounts.proposal;
+        p.tally[choice as usize] = p.tally[choice as usize].checked_add(weight).ok_or(error!(KeeperError::Overflow))?;
+        emit!(VoteCast { proposal: p.key(), keeper: k.owner, choice, weight });
+        Ok(())
+    }
+
+    /// Execute a resolution vote: CPI the canary program with the voted
+    /// outcome, signed by the registry PDA. `to_collateral` belongs to the
+    /// side the vote agreed with.
+    pub fn execute_resolution(ctx: Context<ExecuteResolution>) -> Result<()> {
+        let p = &ctx.accounts.proposal;
+        require!(p.kind == logic::PROPOSAL_RESOLVE && !p.executed, KeeperError::VoteClosed);
+        require_keys_eq!(p.target, ctx.accounts.pool.key(), KeeperError::InvalidTask);
+        let now = Clock::get()?.unix_timestamp;
+        let outcome = logic::vote_result(p.kind, &p.tally, ctx.accounts.registry.total_stake, now >= p.deadline).ok_or(error!(KeeperError::VoteOpen))?;
+        let seeds: &[&[u8]] = &[b"registry", &[ctx.accounts.registry.bump]];
+        canary::cpi::resolve_by_vote(
+            CpiContext::new_with_signer(
+                canary::ID,
+                canary::cpi::accounts::ResolveByVote {
+                    pool: ctx.accounts.pool.to_account_info(),
+                    resolution: ctx.accounts.resolution.to_account_info(),
+                    bond_vault: ctx.accounts.bond_vault.to_account_info(),
+                    to_collateral: ctx.accounts.to_collateral.to_account_info(),
+                    registry: ctx.accounts.registry.to_account_info(),
+                    token_program: ctx.accounts.token_program.to_account_info(),
+                },
+                &[seeds],
+            ),
+            outcome,
+        )?;
+        let p = &mut ctx.accounts.proposal;
+        p.executed = true;
+        p.result = outcome;
+        emit!(ProposalExecuted { proposal: p.key(), result: outcome });
+        Ok(())
+    }
+
+    /// Execute a bond-slash vote: if it passed, CPI the perp engine to move
+    /// the bond into the insurance fund.
+    pub fn execute_slash(ctx: Context<ExecuteSlash>) -> Result<()> {
+        let p = &ctx.accounts.proposal;
+        require!(p.kind == logic::PROPOSAL_SLASH_BOND && !p.executed, KeeperError::VoteClosed);
+        require_keys_eq!(p.target, ctx.accounts.market.key(), KeeperError::InvalidTask);
+        let now = Clock::get()?.unix_timestamp;
+        let result = logic::vote_result(p.kind, &p.tally, ctx.accounts.registry.total_stake, now >= p.deadline).ok_or(error!(KeeperError::VoteOpen))?;
+        if result == 1 {
+            let seeds: &[&[u8]] = &[b"registry", &[ctx.accounts.registry.bump]];
+            perp_engine::cpi::slash_market_bond(
+                CpiContext::new_with_signer(
+                    perp_engine::ID,
+                    perp_engine::cpi::accounts::SlashBond {
+                        exchange: ctx.accounts.exchange.to_account_info(),
+                        vault: ctx.accounts.vault.to_account_info(),
+                        market: ctx.accounts.market.to_account_info(),
+                        bond_vault: ctx.accounts.bond_vault.to_account_info(),
+                        registry: ctx.accounts.registry.to_account_info(),
+                        token_program: ctx.accounts.token_program.to_account_info(),
+                    },
+                    &[seeds],
+                ),
+                p.amount,
+            )?;
+        }
+        let p = &mut ctx.accounts.proposal;
+        p.executed = true;
+        p.result = result;
+        emit!(ProposalExecuted { proposal: p.key(), result });
         Ok(())
     }
 
@@ -405,6 +519,8 @@ pub struct Registry {
     pub rewards: [u64; logic::N_TASKS],
     pub duty_bonus: u64,
     pub bump: u8,
+    /// All registered stake, the denominator of governance votes.
+    pub total_stake: u64,
 }
 
 #[account]
@@ -450,7 +566,7 @@ pub struct InitRegistry<'info> {
 
 #[derive(Accounts)]
 pub struct Stake<'info> {
-    #[account(has_one = stake_vault)]
+    #[account(mut, has_one = stake_vault)]
     pub registry: Box<Account<'info, Registry>>,
     #[account(mut)]
     pub stake_vault: Box<Account<'info, TokenAccount>>,
@@ -473,7 +589,7 @@ pub struct KeeperOwner<'info> {
 
 #[derive(Accounts)]
 pub struct Unstake<'info> {
-    #[account(has_one = stake_vault)]
+    #[account(mut, has_one = stake_vault)]
     pub registry: Box<Account<'info, Registry>>,
     #[account(mut)]
     pub stake_vault: Box<Account<'info, TokenAccount>>,
@@ -523,7 +639,7 @@ pub struct ReleaseDuty<'info> {
 
 #[derive(Accounts)]
 pub struct Slash<'info> {
-    #[account(has_one = stake_vault, has_one = reward_vault)]
+    #[account(mut, has_one = stake_vault, has_one = reward_vault)]
     pub registry: Box<Account<'info, Registry>>,
     #[account(mut)]
     pub stake_vault: Box<Account<'info, TokenAccount>>,
@@ -543,7 +659,7 @@ pub struct Slash<'info> {
 
 #[derive(Accounts)]
 pub struct SlashPublisher<'info> {
-    #[account(has_one = stake_vault, has_one = reward_vault)]
+    #[account(mut, has_one = stake_vault, has_one = reward_vault)]
     pub registry: Box<Account<'info, Registry>>,
     #[account(mut)]
     pub stake_vault: Box<Account<'info, TokenAccount>>,
@@ -652,6 +768,128 @@ crank_accounts!(CrankSettle, TaskKind::Settle, pool, {
     pub canary_program: UncheckedAccount<'info>,
 });
 
+#[account]
+#[derive(InitSpace)]
+pub struct Proposal {
+    pub registry: Pubkey,
+    pub kind: u8,
+    pub target: Pubkey,
+    pub id: u64,
+    pub amount: u64,
+    pub proposer: Pubkey,
+    pub deadline: i64,
+    /// Stake behind each choice.
+    pub tally: [u64; 4],
+    pub executed: bool,
+    pub result: u8,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct VoteRecord {
+    pub proposal: Pubkey,
+    pub keeper: Pubkey,
+    pub choice: u8,
+    pub weight: u64,
+}
+
+#[derive(Accounts)]
+#[instruction(kind: u8, target: Pubkey, id: u64)]
+pub struct Propose<'info> {
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(has_one = owner, has_one = registry)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(init, payer = owner, space = 8 + Proposal::INIT_SPACE, seeds = [b"proposal".as_ref(), &[kind], target.as_ref(), &id.to_le_bytes()], bump)]
+    pub proposal: Box<Account<'info, Proposal>>,
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct CastVote<'info> {
+    #[account(mut, has_one = registry)]
+    pub proposal: Box<Account<'info, Proposal>>,
+    pub registry: Box<Account<'info, Registry>>,
+    #[account(has_one = owner, has_one = registry)]
+    pub keeper: Box<Account<'info, Keeper>>,
+    #[account(init, payer = owner, space = 8 + VoteRecord::INIT_SPACE, seeds = [b"vote", proposal.key().as_ref(), keeper.key().as_ref()], bump)]
+    pub vote_record: Box<Account<'info, VoteRecord>>,
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct ExecuteResolution<'info> {
+    #[account(mut, has_one = registry)]
+    pub proposal: Box<Account<'info, Proposal>>,
+    pub registry: Box<Account<'info, Registry>>,
+    /// CHECK: validated by the canary program.
+    #[account(mut)]
+    pub pool: UncheckedAccount<'info>,
+    /// CHECK: validated by the canary program.
+    #[account(mut)]
+    pub resolution: UncheckedAccount<'info>,
+    /// CHECK: validated by the canary program.
+    #[account(mut)]
+    pub bond_vault: UncheckedAccount<'info>,
+    /// CHECK: validated by the canary program (owner is the winning side).
+    #[account(mut)]
+    pub to_collateral: UncheckedAccount<'info>,
+    /// CHECK: address-checked.
+    #[account(address = canary::ID)]
+    pub canary_program: UncheckedAccount<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct ExecuteSlash<'info> {
+    #[account(mut, has_one = registry)]
+    pub proposal: Box<Account<'info, Proposal>>,
+    pub registry: Box<Account<'info, Registry>>,
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub exchange: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub vault: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub market: UncheckedAccount<'info>,
+    /// CHECK: validated by the perp engine.
+    #[account(mut)]
+    pub bond_vault: UncheckedAccount<'info>,
+    /// CHECK: address-checked.
+    #[account(address = perp_engine::ID)]
+    pub perp_program: UncheckedAccount<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[event]
+pub struct ProposalOpened {
+    pub proposal: Pubkey,
+    pub kind: u8,
+    pub target: Pubkey,
+    pub amount: u64,
+    pub deadline: i64,
+}
+
+#[event]
+pub struct VoteCast {
+    pub proposal: Pubkey,
+    pub keeper: Pubkey,
+    pub choice: u8,
+    pub weight: u64,
+}
+
+#[event]
+pub struct ProposalExecuted {
+    pub proposal: Pubkey,
+    pub result: u8,
+}
+
 #[event]
 pub struct KeeperStaked {
     pub keeper: Pubkey,
@@ -699,6 +937,10 @@ pub struct TaskDone {
 pub enum KeeperError {
     #[msg("Invalid configuration")]
     InvalidConfig,
+    #[msg("Vote closed or already executed")]
+    VoteClosed,
+    #[msg("Vote still open without a majority")]
+    VoteOpen,
     #[msg("Stake below minimum or unstaking")]
     StakeTooLow,
     #[msg("Unstake cooldown not finished")]
@@ -728,6 +970,16 @@ pub enum KeeperError {
 #[cfg(test)]
 mod publisher_tests {
     use super::*;
+
+    #[test]
+    fn canary_reads_the_real_desert_flag() {
+        use anchor_lang::Discriminator;
+        assert_eq!(canary::EXCHANGE_DESERT_OFFSET, perp_engine::DESERT_FLAG_OFFSET);
+        assert_eq!(&canary::EXCHANGE_DISCRIMINATOR[..], perp_engine::Exchange::DISCRIMINATOR);
+        assert_eq!(canary::PERP_ENGINE_ID, perp_engine::ID);
+        assert_eq!(canary::KEEPER_REGISTRY_ID, crate::ID);
+        assert_eq!(oracle_aggregator::KEEPER_REGISTRY_ID, crate::ID);
+    }
 
     #[test]
     fn the_oracle_reads_the_real_keeper_layout() {

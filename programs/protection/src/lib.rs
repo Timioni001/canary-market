@@ -10,6 +10,13 @@
 //!   and absorbs first loss. Funded by a share of trading fees. When the
 //!   market's risk state rises, anyone can trigger `auto_protect`, which buys
 //!   canary YES for the vault within a daily budget.
+//! - **Clearing layer**: the tranched vault is the default waterfall's
+//!   third and fourth lines. After liquidation and the insurance fund, the
+//!   junior tranche, then the senior tranche, pays down the perp engine's
+//!   bad debt (`backstop`) before auto-deleveraging may touch traders.
+//! - **Desert Mode**: when the perp exchange is in Desert Mode, LPs exit
+//!   with `desert_withdraw` in seniority order, with no keeper and no
+//!   fresh NAV needed.
 //! - **Insurance hedge** (`VaultKind::Insurance`): receives a share of fees,
 //!   auto-buys canary YES the same way, and sweeps payouts into the perp
 //!   engine's insurance fund, so insurance grows when feed risk materializes.
@@ -313,6 +320,107 @@ pub mod protection {
         Ok(())
     }
 
+    // ----- Desert Mode and the clearing waterfall -----
+
+    /// Desert Mode exit in seniority order: senior from idle cash first,
+    /// junior only from cash beyond the whole senior claim. Shares burn in
+    /// proportion to what is paid, so an unpaid remainder stays claimable.
+    pub fn desert_withdraw(ctx: Context<DesertWithdraw>, tranche: u8, shares: i128) -> Result<()> {
+        let v = &ctx.accounts.vault;
+        require!(v.kind == 0 && tranche <= 1 && shares > 0, ProtError::InvalidAmount);
+        require_keys_eq!(ctx.accounts.exchange.key(), v.perp_exchange, ProtError::InvalidConfig);
+        require!(ctx.accounts.exchange.desert == 1, ProtError::NotDesert);
+        let lp = &ctx.accounts.lp;
+        let (value, outstanding, held) = if tranche == 0 {
+            (v.senior_value, v.senior_shares, lp.senior_shares)
+        } else {
+            (v.junior_value, v.junior_shares, lp.junior_shares)
+        };
+        require!(shares <= held, ProtError::InvalidAmount);
+        let owed = logic::value_for_shares(Fp(shares), Fp(value), Fp(outstanding)).map_err(math_err)?.to_units_down(DECIMALS).map_err(math_err)?;
+        let senior_units = Fp(v.senior_value).to_units_up(DECIMALS).map_err(math_err)?;
+        let amount = logic::desert_payable(tranche == 0, owed, ctx.accounts.vault_token.amount, senior_units);
+        require!(amount > 0, ProtError::InsufficientIdle);
+        let burned = if amount >= owed { shares } else { shares * amount as i128 / owed as i128 };
+        let seeds = v.seeds();
+        let seeds: &[&[u8]] = &seeds.iter().map(|s| s.as_slice()).collect::<Vec<_>>();
+        token::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.key(),
+                Transfer {
+                    from: ctx.accounts.vault_token.to_account_info(),
+                    to: ctx.accounts.owner_collateral.to_account_info(),
+                    authority: ctx.accounts.vault.to_account_info(),
+                },
+                &[seeds],
+            ),
+            amount,
+        )?;
+        let paid = units(amount)?;
+        let v = &mut ctx.accounts.vault;
+        let lp = &mut ctx.accounts.lp;
+        if tranche == 0 {
+            v.senior_value -= paid.raw();
+            v.senior_shares -= burned;
+            lp.senior_shares -= burned;
+        } else {
+            v.junior_value -= paid.raw();
+            v.junior_shares -= burned;
+            lp.junior_shares -= burned;
+        }
+        v.last_nav -= paid.raw();
+        emit!(TrancheFlow { vault: v.key(), owner: lp.owner, tranche, amount: -paid.raw(), shares: -burned });
+        Ok(())
+    }
+
+    /// Permissionless. Once the perp engine's insurance fund is empty and
+    /// bad debt remains, pay it down from this vault: the loss hits the
+    /// junior tranche first, then the senior tranche. Auto-deleveraging
+    /// waits `ADL_BACKSTOP_SLOTS` for this.
+    pub fn backstop(ctx: Context<Backstop>) -> Result<()> {
+        let v = &ctx.accounts.vault;
+        require!(v.kind == 0, ProtError::InvalidConfig);
+        require_keys_eq!(ctx.accounts.exchange.key(), v.perp_exchange, ProtError::InvalidConfig);
+        let e = &ctx.accounts.exchange;
+        require!(e.insurance == 0 && e.adl_deficit > 0, ProtError::NothingToBackstop);
+        let deficit = Fp(e.adl_deficit).to_units_down(DECIMALS).map_err(math_err)?;
+        let tranches = Fp(v.senior_value).add(Fp(v.junior_value)).map_err(math_err)?.to_units_down(DECIMALS).map_err(math_err)?;
+        let amount = logic::backstop_amount(deficit, ctx.accounts.vault_token.amount, tranches);
+        require!(amount > 0, ProtError::NothingToBackstop);
+        let seeds = v.seeds();
+        let seeds: &[&[u8]] = &seeds.iter().map(|s| s.as_slice()).collect::<Vec<_>>();
+        perp_engine::cpi::repay_deficit(
+            CpiContext::new_with_signer(
+                perp_engine::ID,
+                perp_engine::cpi::accounts::FundInsurance {
+                    exchange: ctx.accounts.exchange.to_account_info(),
+                    vault: ctx.accounts.perp_vault.to_account_info(),
+                    funder_collateral: ctx.accounts.vault_token.to_account_info(),
+                    funder: ctx.accounts.vault.to_account_info(),
+                    token_program: ctx.accounts.token_program.to_account_info(),
+                },
+                &[seeds],
+            ),
+            amount,
+        )?;
+        let loss = units(amount)?;
+        let v = &mut ctx.accounts.vault;
+        let mut t = Tranches { senior: Fp(v.senior_value), junior: Fp(v.junior_value) };
+        let junior_before = t.junior;
+        t.apply_pnl(loss.neg().map_err(math_err)?, v.senior_target_bps, 0).map_err(math_err)?;
+        v.senior_value = t.senior.raw();
+        v.junior_value = t.junior.raw();
+        v.last_nav = Fp(v.last_nav).sub(loss).map_err(math_err)?.raw();
+        emit!(Backstopped {
+            vault: v.key(),
+            amount,
+            from_junior: junior_before.sub(t.junior).map_err(math_err)?.raw(),
+            senior_left: v.senior_value,
+            junior_left: v.junior_value,
+        });
+        Ok(())
+    }
+
     // ----- One-tap hedge -----
 
     /// Verify and execute a hedge for the signer's perp position. Remaining
@@ -587,6 +695,38 @@ pub struct Collect<'info> {
 }
 
 #[derive(Accounts)]
+pub struct DesertWithdraw<'info> {
+    #[account(mut, has_one = vault_token)]
+    pub vault: Box<Account<'info, Vault>>,
+    #[account(mut)]
+    pub vault_token: Box<Account<'info, TokenAccount>>,
+    pub exchange: Box<Account<'info, perp_engine::Exchange>>,
+    #[account(mut, seeds = [b"lp", vault.key().as_ref(), owner.key().as_ref()], bump, has_one = owner)]
+    pub lp: Box<Account<'info, LpPosition>>,
+    #[account(mut, token::mint = vault.collateral_mint)]
+    pub owner_collateral: Box<Account<'info, TokenAccount>>,
+    pub owner: Signer<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+pub struct Backstop<'info> {
+    #[account(mut, has_one = vault_token)]
+    pub vault: Box<Account<'info, Vault>>,
+    #[account(mut)]
+    pub vault_token: Box<Account<'info, TokenAccount>>,
+    #[account(mut)]
+    pub exchange: Box<Account<'info, perp_engine::Exchange>>,
+    /// CHECK: validated by the perp engine (has_one = vault).
+    #[account(mut)]
+    pub perp_vault: UncheckedAccount<'info>,
+    /// CHECK: address-checked perp engine program.
+    #[account(address = perp_engine::ID)]
+    pub perp_program: UncheckedAccount<'info>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
 pub struct Sweep<'info> {
     #[account(mut, has_one = vault_token)]
     pub vault: Box<Account<'info, Vault>>,
@@ -621,6 +761,15 @@ pub struct ExecuteHedge<'info> {
     #[account(address = canary::ID)]
     pub canary_program: UncheckedAccount<'info>,
     pub token_program: Program<'info, Token>,
+}
+
+#[event]
+pub struct Backstopped {
+    pub vault: Pubkey,
+    pub amount: u64,
+    pub from_junior: i128,
+    pub senior_left: i128,
+    pub junior_left: i128,
 }
 
 #[event]
@@ -678,6 +827,10 @@ pub struct HedgeExecuted {
 pub enum ProtError {
     #[msg("Invalid configuration")]
     InvalidConfig,
+    #[msg("The perp exchange is not in Desert Mode")]
+    NotDesert,
+    #[msg("No bad debt to backstop, or insurance still covers it")]
+    NothingToBackstop,
     #[msg("Invalid amount")]
     InvalidAmount,
     #[msg("Withdrawals paused while the market is Critical or Halted")]

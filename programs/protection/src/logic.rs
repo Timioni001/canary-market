@@ -61,6 +61,23 @@ pub fn value_for_shares(burn: Fp, value: Fp, shares: Fp) -> MResult<Fp> {
     value.mul_down(burn)?.div_down(shares)
 }
 
+/// Desert Mode withdrawal in seniority order. The senior tranche is paid
+/// first from idle cash; the junior tranche only from cash beyond what the
+/// whole senior tranche is owed. Returns the amount payable now (base units).
+pub fn desert_payable(senior: bool, owed: u64, idle: u64, senior_value: u64) -> u64 {
+    if senior {
+        owed.min(idle)
+    } else {
+        owed.min(idle.saturating_sub(senior_value))
+    }
+}
+
+/// Clearing backstop: how much of the perp engine's bad debt the vault
+/// covers now, limited by its idle cash and the tranches' total value.
+pub fn backstop_amount(deficit: u64, idle: u64, tranche_value: u64) -> u64 {
+    deficit.min(idle).min(tranche_value)
+}
+
 /// Remaining auto-protection budget in the current epoch.
 pub fn budget_left(nav: Fp, budget_bps: u32, spent: Fp) -> MResult<Fp> {
     nav.mul_down(Fp::from_bps(budget_bps as i64))?.sub_floor0(spent)
@@ -135,4 +152,24 @@ mod tests {
         short[0] = short[0].div_int(2).unwrap();
         assert!(check_hedge(scen, &offers, &short, alpha, 1_500).is_err());
     }
+
+    #[test]
+    fn desert_withdrawals_follow_seniority() {
+        // 100 idle, senior owed 80 in total.
+        assert_eq!(desert_payable(true, 50, 100, 80), 50);
+        assert_eq!(desert_payable(false, 50, 100, 80), 20, "junior only beyond the senior claim");
+        // Cash short: senior still first, junior nothing.
+        assert_eq!(desert_payable(true, 80, 60, 80), 60);
+        assert_eq!(desert_payable(false, 10, 60, 80), 0);
+    }
+
+    #[test]
+    fn backstop_takes_junior_before_senior() {
+        assert_eq!(backstop_amount(30, 100, 70), 30);
+        assert_eq!(backstop_amount(300, 100, 70), 70);
+        let mut t = Tranches { senior: Fp::from_int(50), junior: Fp::from_int(20) };
+        t.apply_pnl(Fp::from_int(-30), 500, 0).unwrap();
+        assert_eq!((t.junior, t.senior), (Fp::ZERO, Fp::from_int(40)), "junior absorbs first loss");
+    }
+
 }

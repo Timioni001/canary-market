@@ -69,6 +69,29 @@ pub fn slash_split(stake: u64, slash_bps: u32) -> (u64, u64) {
     (to_reporter, total - to_reporter)
 }
 
+/// Seconds a stake vote stays open.
+pub const VOTE_SECS: i64 = 86_400;
+pub const PROPOSAL_RESOLVE: u8 = 0;
+pub const PROPOSAL_SLASH_BOND: u8 = 1;
+
+/// Result of a stake vote. `tally[c]` is the stake behind choice `c`.
+/// A choice wins once it holds a majority of all registered stake (it may
+/// execute early). At the deadline without a majority: a resolution vote
+/// settles Void (3), a slash vote fails (0). None while still open.
+pub fn vote_result(kind: u8, tally: &[u64; 4], total_stake: u64, after_deadline: bool) -> Option<u8> {
+    let choices: &[u8] = if kind == PROPOSAL_RESOLVE { &[1, 2, 3] } else { &[0, 1] };
+    for &c in choices {
+        if (tally[c as usize] as u128) * 2 > total_stake as u128 {
+            return Some(c);
+        }
+    }
+    if after_deadline {
+        Some(if kind == PROPOSAL_RESOLVE { 3 } else { 0 })
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,4 +116,16 @@ mod tests {
         assert_eq!(slash_split(3, 5_000), (0, 1));
         assert!(TaskKind::RiskUpdate.is_critical() && !TaskKind::Settle.is_critical());
     }
+
+    #[test]
+    fn stake_majority_decides() {
+        // 1000 staked in total.
+        assert_eq!(vote_result(PROPOSAL_RESOLVE, &[0, 300, 200, 0], 1_000, false), None);
+        assert_eq!(vote_result(PROPOSAL_RESOLVE, &[0, 501, 200, 0], 1_000, false), Some(1), "early majority");
+        assert_eq!(vote_result(PROPOSAL_RESOLVE, &[0, 400, 400, 0], 1_000, true), Some(3), "no majority: void");
+        assert_eq!(vote_result(PROPOSAL_SLASH_BOND, &[0, 600, 0, 0], 1_000, false), Some(1));
+        assert_eq!(vote_result(PROPOSAL_SLASH_BOND, &[100, 450, 0, 0], 1_000, true), Some(0), "slash needs a majority");
+        assert_eq!(vote_result(PROPOSAL_RESOLVE, &[999, 0, 0, 0], 1_000, false), None, "choice 0 is not an outcome");
+    }
+
 }
