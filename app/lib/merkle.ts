@@ -60,7 +60,7 @@ async function sha256(parts: Uint8Array[]): Promise<Uint8Array> {
   const buf = new Uint8Array(len);
   let o = 0;
   for (const p of parts) { buf.set(p, o); o += p.length; }
-  return new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", buf));
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
 }
 
 function i128le(v: bigint): Uint8Array {
