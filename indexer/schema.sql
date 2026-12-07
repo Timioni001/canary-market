@@ -99,3 +99,33 @@ create index if not exists feed_updates_market on feed_updates (market_id, slot 
 create table if not exists cursor (
   program text primary key, last_sig text, last_slot bigint
 );
+
+-- U3: one receipt per liquidation, with the account's health at both feeds.
+create table if not exists liquidation_receipts (
+  sig text not null, ix int not null, slot bigint not null, ts timestamptz,
+  account text not null, owner text not null, market text not null, unix_ts bigint,
+  trading_price numeric, reference_price numeric, mark_price numeric, deviation_bps int,
+  equity_at_trading numeric, maintenance_at_trading numeric, margin_ratio_trading_bps numeric,
+  equity_at_reference numeric, maintenance_at_reference numeric, margin_ratio_reference_bps numeric,
+  unhealthy_at_trading boolean, unhealthy_at_reference boolean,
+  dual_feed_required boolean, confirmations smallint, required smallint,
+  primary key (sig, ix)
+);
+create index if not exists receipts_owner on liquidation_receipts (owner, slot desc);
+create index if not exists receipts_account on liquidation_receipts (account, slot desc);
+
+-- U4: every posted proof of solvency root.
+create table if not exists solvency_roots (
+  sig text not null, ix int not null, slot bigint not null, ts timestamptz,
+  root text not null, n_accounts int, liabilities numeric, vault_balance numeric, snapshot_slot bigint, seq bigint,
+  primary key (sig, ix)
+);
+create index if not exists solvency_roots_slot on solvency_roots (slot desc);
+
+-- U1, U7, U10, U11: Desert Mode, bonds, the clearing waterfall and governance, one row per event.
+create table if not exists clearing_events (
+  sig text not null, ix int not null, slot bigint not null, ts timestamptz,
+  name text not null, subject text, amount numeric, data jsonb not null,
+  primary key (sig, ix)
+);
+create index if not exists clearing_events_name on clearing_events (name, slot desc);

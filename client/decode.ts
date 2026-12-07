@@ -2,7 +2,7 @@
  * Decoders for the zero-copy accounts (MarketFeed, OrderBook, EventQueue).
  * Anchor's TS coder handles Borsh accounts; these are bytemuck layouts, so
  * we read them by offset. Offsets are pinned by the Rust layout tests
- * (MarketFeed 6312 bytes, OrderBook 9272, EventQueue 13368).
+ * (MarketFeed 7112 bytes, OrderBook 9272, EventQueue 13368).
  */
 import { PublicKey } from "@solana/web3.js";
 
@@ -12,7 +12,11 @@ const pk = (b: Buffer, o: number) => new PublicKey(b.subarray(o, o + 32));
 export interface FeedHealth {
   lastSlot: bigint; lastTs: bigint; trading: bigint; reference: bigint;
   deviationBps: number; confBps: number; divergenceStreak: number; updates: bigint;
+  /** Sources in the last reference median, and whether Switchboard was one of them. */
+  sources: number; sbUsed: boolean;
 }
+/** A staked keeper that publishes reference prices (U2). */
+export interface Publisher { authority: PublicKey; keeper: PublicKey; stake: bigint; price: bigint; ts: bigint; strikes: number; active: boolean }
 export interface Observation { slot: bigint; ts: bigint; trading: bigint; reference: bigint; deviationBps: number; confBps: number }
 export interface FeedWindow { start: bigint; end: bigint; lastObsTs: bigint; maxDevBps: number; maxGapSecs: number; active: boolean }
 export interface MarketFeed {
@@ -20,14 +24,17 @@ export interface MarketFeed {
   maxAgeSecs: bigint; maxRefStalenessSlots: bigint; maxGapSecs: bigint; demoPrice: bigint;
   maxConfBps: number; alertBps: number; head: number; count: number; demoMode: boolean;
   health: FeedHealth; observations: Observation[]; windows: FeedWindow[];
+  sbWeight: bigint; minPublisherStake: bigint; maxPubAgeSecs: bigint; slashDevBps: number; strikeLimit: number; minSources: number;
+  publishers: Publisher[];
 }
 
-export const FEED = { size: 6312, health: DISC + 168, ring: DISC + 224, obs: 40, ringLen: 128, windows: DISC + 5344, window: 40, maxWindows: 24 };
+export const FEED = { size: 7112, health: DISC + 168, ring: DISC + 224, obs: 40, ringLen: 128, windows: DISC + 5344, window: 40, maxWindows: 24, config: DISC + 6304, publishers: DISC + 6336, publisher: 96, maxPublishers: 8 };
 
 function health(b: Buffer, o: number): FeedHealth {
   return {
     lastSlot: b.readBigUInt64LE(o), lastTs: b.readBigInt64LE(o + 8), trading: b.readBigInt64LE(o + 16), reference: b.readBigInt64LE(o + 24),
     deviationBps: b.readUInt32LE(o + 32), confBps: b.readUInt32LE(o + 36), divergenceStreak: b.readUInt16LE(o + 40), updates: b.readBigUInt64LE(o + 48),
+    sources: b[o + 42], sbUsed: b[o + 43] === 1,
   };
 }
 
@@ -47,12 +54,20 @@ export function decodeFeed(b: Buffer): MarketFeed {
     const p = FEED.windows + i * FEED.window;
     windows.push({ start: b.readBigInt64LE(p), end: b.readBigInt64LE(p + 8), lastObsTs: b.readBigInt64LE(p + 16), maxDevBps: b.readUInt32LE(p + 24), maxGapSecs: b.readUInt32LE(p + 28), active: b[p + 32] === 1 });
   }
+  const publishers: Publisher[] = [];
+  for (let i = 0; i < FEED.maxPublishers; i++) {
+    const p = FEED.publishers + i * FEED.publisher;
+    publishers.push({ authority: pk(b, p), keeper: pk(b, p + 32), stake: b.readBigUInt64LE(p + 64), price: b.readBigInt64LE(p + 72), ts: b.readBigInt64LE(p + 80), strikes: b.readUInt16LE(p + 88), active: b[p + 90] === 1 });
+  }
+  const c = FEED.config;
   return {
     admin: pk(b, o), switchboardFeed: pk(b, o + 32), pythFeedId: b.subarray(o + 64, o + 96).toString("hex"),
     marketId: b.subarray(o + 96, o + 112).toString("utf8").replace(/\0+$/, ""),
     maxAgeSecs: b.readBigInt64LE(o + 112), maxRefStalenessSlots: b.readBigUInt64LE(o + 120), maxGapSecs: b.readBigInt64LE(o + 128), demoPrice: b.readBigInt64LE(o + 136),
     maxConfBps: b.readUInt32LE(o + 144), alertBps: b.readUInt32LE(o + 148), head, count, demoMode: b[o + 160] === 1,
     health: health(b, FEED.health), observations, windows,
+    sbWeight: b.readBigUInt64LE(c), minPublisherStake: b.readBigUInt64LE(c + 8), maxPubAgeSecs: b.readBigInt64LE(c + 16),
+    slashDevBps: b.readUInt32LE(c + 24), strikeLimit: b.readUInt16LE(c + 28), minSources: b[c + 30], publishers,
   };
 }
 

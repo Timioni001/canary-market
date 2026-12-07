@@ -74,6 +74,39 @@ export function rows(ev: DecodedEvent, c: TxCtx): Row[] {
     case "StateChanged":
       add("limit_changes", { risk_market: d.riskMarket, field: "state", old_value: d.from, new_value: d.to, target: null, state: d.to });
       break;
+    case "LiquidationReceipt":
+      add("liquidation_receipts", {
+        account: d.account, owner: d.owner, market: d.market, unix_ts: d.unixTs,
+        trading_price: d.tradingPrice, reference_price: d.referencePrice, mark_price: d.markPrice, deviation_bps: d.deviationBps,
+        equity_at_trading: d.equityAtTrading, maintenance_at_trading: d.maintenanceAtTrading, margin_ratio_trading_bps: d.marginRatioTradingBps,
+        equity_at_reference: d.equityAtReference, maintenance_at_reference: d.maintenanceAtReference, margin_ratio_reference_bps: d.marginRatioReferenceBps,
+        unhealthy_at_trading: d.unhealthyAtTrading, unhealthy_at_reference: d.unhealthyAtReference,
+        dual_feed_required: d.dualFeedRequired, confirmations: d.confirmations, required: d.required,
+      });
+      break;
+    case "SolvencyRootPosted":
+      add("solvency_roots", { root: Buffer.from((ev.data as { root: number[] }).root).toString("hex"), n_accounts: d.nAccounts, liabilities: d.liabilities, vault_balance: d.vaultBalance, snapshot_slot: d.snapshotSlot, seq: d.seq });
+      break;
+    case "DesertModeTriggered":
+    case "MarketSettledDesert":
+    case "DesertExited":
+    case "DeficitRepaid":
+    case "Backstopped":
+    case "MarketBonded":
+    case "BondChecked":
+    case "BondSlashed":
+    case "ProposalOpened":
+    case "VoteCast":
+    case "ProposalExecuted":
+    case "OutcomeProposed":
+    case "OutcomeDisputed":
+      add("clearing_events", {
+        name: ev.name,
+        subject: d.account ?? d.market ?? d.vault ?? d.proposal ?? d.pool ?? d.by ?? null,
+        amount: d.paid ?? d.amount ?? d.bond ?? d.price ?? d.weight ?? null,
+        data: d,
+      });
+      break;
     case "FeedUpdated":
       add("feed_updates", { market_id: d.marketId, trading: d.trading, reference: d.reference, deviation_bps: d.deviationBps, conf_bps: d.confBps, divergence_streak: d.divergenceStreak });
       break;

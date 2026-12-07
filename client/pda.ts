@@ -23,15 +23,26 @@ export const poolPda = (feed: PublicKey, thresholdBps: number, start: bigint | n
 export const yesMintPda = (pool: PublicKey) => pda([enc("yes"), pool.toBuffer()], P.canary);
 export const noMintPda = (pool: PublicKey) => pda([enc("no"), pool.toBuffer()], P.canary);
 export const poolVaultPda = (pool: PublicKey) => pda([enc("vault"), pool.toBuffer()], P.canary);
+const u64 = (v: bigint | number) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); return b; };
+export const nestPda = (strict: PublicKey, loose: PublicKey) => pda([enc("nest"), strict.toBuffer(), loose.toBuffer()], P.canary);
+export const canaryOrderPda = (pool: PublicKey, owner: PublicKey, nonce: bigint | number) =>
+  pda([enc("order"), pool.toBuffer(), owner.toBuffer(), u64(nonce)], P.canary);
+export const orderEscrowPda = (order: PublicKey) => pda([enc("escrow"), order.toBuffer()], P.canary);
+export const resolutionPda = (pool: PublicKey) => pda([enc("resolution"), pool.toBuffer()], P.canary);
+export const resolutionBondPda = (pool: PublicKey) => pda([enc("rbond"), pool.toBuffer()], P.canary);
 
 // risk_controller
 export const riskPda = (feed: PublicKey) => pda([enc("risk"), feed.toBuffer()], P.riskController);
+/** Versioned read-only risk oracle (U6), one per risk market. */
+export const riskOraclePda = (riskMarket: PublicKey) => pda([enc("risk_oracle"), riskMarket.toBuffer()], P.riskController);
 
 // perp_engine
 export const exchangePda = () => pda([enc("exchange")], P.perpEngine);
 export const exchangeVaultPda = (exchange: PublicKey) => pda([enc("vault"), exchange.toBuffer()], P.perpEngine);
 export const perpMarketPda = (index: number) => pda([enc("market"), u16(index)], P.perpEngine);
 export const marginPda = (exchange: PublicKey, owner: PublicKey) => pda([enc("margin"), exchange.toBuffer(), owner.toBuffer()], P.perpEngine);
+export const solvencyPda = (exchange: PublicKey) => pda([enc("solvency"), exchange.toBuffer()], P.perpEngine);
+export const bondVaultPda = (market: PublicKey) => pda([enc("bond"), market.toBuffer()], P.perpEngine);
 
 // protection
 export const protVaultPda = (risk: PublicKey, kind: 0 | 1) => pda([enc("vault"), risk.toBuffer(), Buffer.from([kind])], P.protection);
@@ -46,6 +57,9 @@ export const stakeVaultPda = (reg: PublicKey) => pda([enc("stake"), reg.toBuffer
 export const rewardVaultPda = (reg: PublicKey) => pda([enc("rewards"), reg.toBuffer()], P.keeperRegistry);
 export const keeperPda = (reg: PublicKey, owner: PublicKey) => pda([enc("keeper"), reg.toBuffer(), owner.toBuffer()], P.keeperRegistry);
 export const taskPda = (target: PublicKey, kind: number) => pda([enc("task"), target.toBuffer(), Buffer.from([kind])], P.keeperRegistry);
+export const proposalPda = (kind: number, target: PublicKey, id: bigint | number) =>
+  pda([enc("proposal"), Buffer.from([kind]), target.toBuffer(), u64(id)], P.keeperRegistry);
+export const votePda = (proposal: PublicKey, keeper: PublicKey) => pda([enc("vote"), proposal.toBuffer(), keeper.toBuffer()], P.keeperRegistry);
 
 /**
  * Pyth sponsored price feed account (push oracle), same derivation as

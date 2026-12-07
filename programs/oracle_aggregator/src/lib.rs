@@ -726,4 +726,23 @@ mod layout {
         assert!(size <= 10_240, "{size}");
         println!("MarketFeed account size: {size}");
     }
+
+    /// Offsets the TypeScript decoder (client/decode.ts FEED) reads.
+    #[test]
+    fn offsets_match_the_client() {
+        use core::mem::offset_of;
+        use super::{FeedHealth, MarketFeed, Publisher};
+        assert_eq!(8 + core::mem::size_of::<MarketFeed>(), 7112);
+        assert_eq!(offset_of!(MarketFeed, health), 168);
+        assert_eq!(offset_of!(MarketFeed, ring), 224);
+        assert_eq!(offset_of!(MarketFeed, windows), 5344);
+        assert_eq!(offset_of!(MarketFeed, sb_weight), 6304);
+        assert_eq!(offset_of!(MarketFeed, min_sources), 6334);
+        assert_eq!(offset_of!(MarketFeed, publishers), 6336);
+        assert_eq!(core::mem::size_of::<Publisher>(), 96);
+        assert_eq!(offset_of!(Publisher, strikes), 88);
+        assert_eq!(offset_of!(Publisher, active), 90);
+        assert_eq!(offset_of!(FeedHealth, sources), 42);
+        assert_eq!(offset_of!(FeedHealth, sb_used), 43);
+    }
 }

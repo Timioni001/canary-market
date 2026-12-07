@@ -1,16 +1,20 @@
 /**
  * Devnet bootstrap. Idempotent: every step is skipped if its account exists.
  *
- *   SWITCHBOARD_FEED=<SOL/USD pull feed on devnet> npm run setup
+ *   npm run setup
  *
- * Env: RPC_URL, KEYPAIR (admin, needs ~3 devnet SOL), SWITCHBOARD_FEED
- * (required: pick the SOL/USD pull feed for devnet from Switchboard's
- * explorer), AGENTS (agents per role, default 2).
+ * Env: RPC_URL, KEYPAIR (admin, needs ~3 devnet SOL), AGENTS (agents per
+ * role, default 2), SWITCHBOARD_FEED (optional: a SOL/USD pull feed to add
+ * to the reference median; without it the reference is the stake-weighted
+ * median of keeper publishers).
  *
  * Creates:
  *   - dUSDC, a 6-decimal test collateral mint we control (devnet USDC is
  *     not mintable), recorded in .canary/devnet.json
- *   - SOL-PERP market feed (Pyth SOL/USD trading feed, Switchboard reference)
+ *   - SOL-PERP market feed (Pyth SOL/USD trading feed; reference from staked
+ *     keeper publishers, plus Switchboard when SWITCHBOARD_FEED is set)
+ *   - the admin's keeper registered as the first reference publisher
+ *   - the public risk oracle account (U6)
  *   - risk market with the 3 x 3 canary grid (2/5/10% x 15m/1h/4h)
  *   - keeper registry, protection vaults (tranched LP + insurance hedge)
  *   - perp exchange and SOL-PERP market (book and queue pre-allocated)
@@ -27,6 +31,7 @@ import { PROGRAM_IDS as P, PYTH_SOL_USD, THRESHOLDS_BPS, HORIZONS_SECS } from ".
 import { ORDER_BOOK_SIZE, EVENT_QUEUE_SIZE } from "../client/layout.ts";
 import { fromNumber } from "../client/fp.ts";
 import * as pda from "../client/pda.ts";
+import { decodeFeed } from "../client/decode.ts";
 import { ensureGrid } from "./lib/grid.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -69,10 +74,14 @@ async function main() {
   const feed = pda.feedPda(marketId);
   if (!(await exists(admin, feed))) {
     const sb = process.env.SWITCHBOARD_FEED;
-    if (!sb) throw new Error("set SWITCHBOARD_FEED to the devnet SOL/USD Switchboard pull feed address");
     await admin.send([await p.oracle_aggregator.methods.initMarketFeed({
-      marketId: [...marketId], pythFeedId: [...Buffer.from(PYTH_SOL_USD, "hex")], switchboardFeed: new PublicKey(sb),
+      marketId: [...marketId], pythFeedId: [...Buffer.from(PYTH_SOL_USD, "hex")], switchboardFeed: sb ? new PublicKey(sb) : PublicKey.default,
       maxAgeSecs: new BN(60), maxRefStalenessSlots: new BN(150), maxConfBps: 100, alertBps: 150,
+      reference: {
+        // Switchboard counts as much as 1,000 dUSDC of keeper stake when configured.
+        sbWeight: new BN(sb ? units(1_000).toString() : 0), minSources: 1, maxPubAgeSecs: new BN(60),
+        minPublisherStake: new BN(units(100).toString()), slashDevBps: 300, strikeLimit: 5,
+      },
     }).accounts({ marketFeed: feed, admin: admin.me, systemProgram: SystemProgram.programId }).instruction()]);
     log("feed initialized", { feed: feed.toBase58() });
   }
@@ -84,6 +93,12 @@ async function main() {
       thresholdsBps: [...THRESHOLDS_BPS], horizonsSecs: [...HORIZONS_SECS], oiCap: new BN(5_000_000), accountCap: new BN(500_000),
     }).accounts({ riskMarket: risk, feed, admin: admin.me, systemProgram: SystemProgram.programId }).instruction()]);
     log("risk market initialized", { risk: risk.toBase58() });
+  }
+  const riskOracle = pda.riskOraclePda(risk);
+  if (!(await exists(admin, riskOracle))) {
+    await admin.send([await p.risk_controller.methods.initRiskOracle()
+      .accounts({ riskMarket: risk, riskOracle, payer: admin.me, systemProgram: SystemProgram.programId }).instruction()]);
+    log("risk oracle initialized", { riskOracle: riskOracle.toBase58() });
   }
 
   // ---- keeper registry (rewards paid in dUSDC)
@@ -106,6 +121,12 @@ async function main() {
     }).instruction()]);
     log("admin registered as keeper");
   }
+  const feedState = decodeFeed((await c.getAccountInfo(feed))!.data as Buffer);
+  if (!feedState.publishers.some((x) => x.active && x.authority.equals(admin.me))) {
+    await admin.send([await p.oracle_aggregator.methods.registerPublisher()
+      .accounts({ marketFeed: feed, keeper: myKeeper, authority: admin.me }).instruction()]);
+    log("admin keeper registered as reference publisher");
+  }
 
   // ---- protection vaults
   const exchange = pda.exchangePda();
@@ -126,6 +147,10 @@ async function main() {
     await admin.send([await p.perp_engine.methods.initExchange({
       protectionFeeAccount: pda.protTokenPda(vaults[0]), keeperFeeAccount: pda.rewardVaultPda(registry),
       insuranceShareBps: 4_000, protectionShareBps: 4_000, keeperShareBps: 2_000,
+      // About a day of slots (400 ms each) without any keeper crank.
+      desertAfterSlots: new BN(216_000),
+      baseBond: new BN(units(10_000).toString()),
+      bondOddsMultBps: 100_000,
     }).accounts({ exchange, collateralMint: mint, vault: pda.exchangeVaultPda(exchange), admin: admin.me, tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId }).instruction()]);
     log("exchange initialized", { exchange: exchange.toBase58() });
   }

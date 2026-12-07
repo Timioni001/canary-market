@@ -5,6 +5,8 @@
 // POST /waitlist { email, token }   join the waitlist
 // GET  /prices                      { t, prices: { SOL: [price, conf, publishTime] } } for every market
 // GET  /health                      { ok, faucet, prices } where each flag says whether it is configured
+// GET  /solvency                    latest proof of solvency tree: { root, snapshotSlot, signature, leaves }
+// POST /solvency                    the keeper publishes the tree (Authorization: Bearer SOLVENCY_PUBLISH_TOKEN)
 
 import { isAddress } from "@solana/kit";
 import { verifyTurnstile } from "./turnstile.ts";
@@ -29,6 +31,8 @@ export interface ApiEnv {
   FAUCET_SECRET_KEY?: string;
   RPC_URL?: string;
   PYTH_API_KEY?: string;
+  /** Shared with the keeper that posts solvency roots. A Workers Secret. */
+  SOLVENCY_PUBLISH_TOKEN?: string;
 }
 
 export interface Deps {
@@ -41,6 +45,8 @@ export interface Deps {
 const DAY = 86_400;
 const MAX_BODY = 4_096;
 const IP_DRIPS_PER_DAY = 3;
+const MAX_TREE = 5_000_000;
+const SOLVENCY_KEY = "solvency:latest";
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 
 export async function handle(req: Request, env: ApiEnv, deps: Deps): Promise<Response> {
@@ -56,7 +62,30 @@ export async function handle(req: Request, env: ApiEnv, deps: Deps): Promise<Res
       headers: { ...cors, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" },
     });
   }
-  if (req.method === "GET" && path === "/health") return json(200, { ok: true, faucet: faucetReady(env), prices: Boolean(env.PYTH_API_KEY) });
+  if (req.method === "GET" && path === "/health") return json(200, { ok: true, faucet: faucetReady(env), prices: Boolean(env.PYTH_API_KEY), solvency: Boolean(env.SOLVENCY_PUBLISH_TOKEN) });
+  if (req.method === "GET" && path === "/solvency") {
+    const tree = await env.KV.get(SOLVENCY_KEY);
+    if (!tree) return json(404, { error: "no_tree", message: "No solvency tree has been published yet." });
+    return new Response(tree, { headers: { ...cors, "content-type": "application/json", "cache-control": "public, max-age=30" } });
+  }
+  if (req.method === "POST" && path === "/solvency") {
+    // Server to server: the keeper, not a browser. No origin or Turnstile check.
+    if (!env.SOLVENCY_PUBLISH_TOKEN || !(await sameSecret(req.headers.get("authorization") ?? "", `Bearer ${env.SOLVENCY_PUBLISH_TOKEN}`))) {
+      return json(401, { error: "unauthorized" });
+    }
+    if (Number(req.headers.get("content-length") ?? 0) > MAX_TREE) return json(413, { error: "too_large" });
+    const text = await req.text();
+    if (text.length > MAX_TREE) return json(413, { error: "too_large" });
+    let tree: unknown;
+    try {
+      tree = JSON.parse(text);
+    } catch {
+      return json(400, { error: "bad_json" });
+    }
+    if (!validTree(tree)) return json(400, { error: "bad_tree" });
+    await env.KV.put(SOLVENCY_KEY, text);
+    return json(200, { ok: true, leaves: tree.leaves.length });
+  }
   if (req.method === "GET" && path === "/prices") {
     // Polled every few seconds by every open app, so it skips the per-IP limit;
     // the quote cache keeps calls to Pyth to one batch per instance per 2 seconds.
@@ -127,4 +156,21 @@ function faucetReady(env: ApiEnv): boolean {
 async function human(env: ApiEnv, token: unknown, ip: string | null, deps: Deps): Promise<boolean> {
   if (!env.TURNSTILE_SECRET_KEY) return false;
   return (await verifyTurnstile(env.TURNSTILE_SECRET_KEY, token, ip, deps.fetch)).ok;
+}
+
+interface PublishedTree { root: string; snapshotSlot: number; signature: string; leaves: { kind: number; account: string; owner: string; amount: string }[] }
+
+export function validTree(t: unknown): t is PublishedTree {
+  const x = t as PublishedTree;
+  return Boolean(x) && typeof x.root === "string" && /^[0-9a-f]{64}$/.test(x.root) && Number.isSafeInteger(x.snapshotSlot) && typeof x.signature === "string"
+    && Array.isArray(x.leaves) && x.leaves.every((l) => (l.kind === 0 || l.kind === 1) && isAddress(l.account) && isAddress(l.owner) && /^-?\d{1,40}$/.test(l.amount));
+}
+
+/** Compares secrets by their SHA-256 digests, so the time taken does not depend on where they differ. */
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const h = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  const [x, y] = await Promise.all([h(a), h(b)]);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
 }

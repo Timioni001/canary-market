@@ -53,8 +53,8 @@ function setup(over: Partial<ApiEnv> = {}, opts: { human?: boolean; limited?: bo
 }
 
 test("health reports whether the faucet and prices are configured", async () => {
-  assert.deepEqual(await (await setup().call("/health")).json(), { ok: true, faucet: true, prices: false });
-  assert.deepEqual(await (await setup({ USDC_MINT: "", PYTH_API_KEY: "pyth-key" }).call("/health")).json(), { ok: true, faucet: false, prices: true });
+  assert.deepEqual(await (await setup().call("/health")).json(), { ok: true, faucet: true, prices: false, solvency: false });
+  assert.deepEqual(await (await setup({ USDC_MINT: "", PYTH_API_KEY: "pyth-key" }).call("/health")).json(), { ok: true, faucet: false, prices: true, solvency: false });
 });
 
 test("prices need the Pyth key, skip the per-IP limit and allow listed origins", async () => {
@@ -124,4 +124,22 @@ test("preflight allows listed origins only; unknown routes are 404", async () =>
   assert.equal(pre.status, 204);
   const bad = await handle(new Request("https://api.example/faucet", { method: "OPTIONS", headers: { origin: "https://evil.example" } }), s.env, {} as Deps);
   assert.equal(bad.status, 403);
+});
+
+test("solvency tree: only the keeper's token may publish, anyone may read", async () => {
+  const s = setup({ SOLVENCY_PUBLISH_TOKEN: "t0ken" });
+  const tree = { root: "ab".repeat(32), snapshotSlot: 5, signature: "sig", leaves: [{ kind: 0, account: WALLET, owner: WALLET, amount: "-12" }] };
+  assert.equal((await s.call("/solvency")).status, 404);
+  assert.equal((await s.call("/solvency", tree)).status, 401, "no token");
+  assert.equal((await s.call("/solvency", tree, { authorization: "Bearer wrong" })).status, 401);
+  assert.equal((await s.call("/solvency", { ...tree, root: "xyz" }, { authorization: "Bearer t0ken" })).status, 400);
+  assert.equal((await s.call("/solvency", { ...tree, leaves: [{ kind: 0, account: "nope", owner: WALLET, amount: "1" }] }, { authorization: "Bearer t0ken" })).status, 400);
+  const ok = await s.call("/solvency", tree, { authorization: "Bearer t0ken" });
+  assert.deepEqual(await ok.json(), { ok: true, leaves: 1 });
+  const got = await s.call("/solvency");
+  assert.equal(got.status, 200);
+  assert.deepEqual(await got.json(), tree);
+  assert.match(got.headers.get("cache-control") ?? "", /max-age=30/);
+  // Without the secret configured nobody can publish.
+  assert.equal((await setup().call("/solvency", tree, { authorization: "Bearer " })).status, 401);
 });

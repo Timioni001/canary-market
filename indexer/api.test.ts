@@ -47,3 +47,10 @@ test("REST, webhook auth and WebSocket stream", async () => {
     server.closeAllConnections();
   }
 });
+
+test("receipt, solvency and clearing routes", async () => {
+  const { toQuery } = await import("./api.ts");
+  assert.deepEqual(toQuery(new URL("http://x/receipts?owner=O&sig=S")), { table: "liquidation_receipts", where: { owner: "O", sig: "S" }, orderBy: "slot", limit: 100 });
+  assert.equal(toQuery(new URL("http://x/solvency/roots"))?.table, "solvency_roots");
+  assert.deepEqual(toQuery(new URL("http://x/clearing?name=DesertExited"))?.where, { name: "DesertExited" });
+});

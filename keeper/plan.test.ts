@@ -52,3 +52,28 @@ test("vaults auto-protect at or above their state, within budget, rate limited",
   assert.equal(at(2, { budgetLeft: 0n }).length, 0);
   assert.equal(at(2, { lastProtectTs: 9_990 }).length, 0);
 });
+
+test("Desert Mode stops ordinary cranks but keeps the event crank", () => {
+  const p = plan({
+    ...base,
+    exchange: { desert: true, insurance: 0n, adlDeficit: 0n },
+    accounts: [{ key: "A", equity: 90n, maintenance: 100n }],
+    feeds: [{ key: "F", lastSlot: 0 }],
+    risks: [{ key: "R", feed: "F", lastSlot: 0 }],
+    markets: [{ key: "M", index: 0, fundingLastTs: 0, queueCount: 2 }],
+  });
+  assert.deepEqual(p.map((t) => t.key), ["events:M"]);
+});
+
+test("vault backstop runs only when insurance is empty and a deficit is open", () => {
+  const s = { ...base, backstopVaults: ["V"] };
+  assert.deepEqual(plan({ ...s, exchange: { desert: false, insurance: 0n, adlDeficit: 5n } }).map((t) => t.key), ["backstop:V"]);
+  assert.deepEqual(plan({ ...s, exchange: { desert: false, insurance: 1n, adlDeficit: 5n } }), []);
+  assert.deepEqual(plan({ ...s, exchange: { desert: false, insurance: 0n, adlDeficit: 0n } }), []);
+});
+
+test("solvency root is posted on its interval", () => {
+  assert.deepEqual(plan({ ...base, solvencyTs: 0 }).map((t) => t.key), ["solvency"]);
+  assert.deepEqual(plan({ ...base, solvencyTs: 9_900 }), []);
+  assert.deepEqual(plan(base), [], "not planned without a solvency snapshot");
+});

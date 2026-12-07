@@ -192,6 +192,20 @@ mod tests {
         assert_eq!(read(&RISK_CONTROLLER_ID, &v2), Err(ReadError::UnknownVersion(2)));
     }
 
+    /// Offsets the TypeScript SDK (client/risk-oracle.ts) reads.
+    #[test]
+    fn offsets_match_the_ts_sdk() {
+        use core::mem::offset_of;
+        assert_eq!(LEN, 320);
+        assert_eq!(offset_of!(RiskOracleV1, score_bps), 8);
+        assert_eq!(offset_of!(RiskOracleV1, max_leverage_milli), 24);
+        assert_eq!(offset_of!(RiskOracleV1, slot), 48);
+        assert_eq!(offset_of!(RiskOracleV1, risk_market), 64);
+        assert_eq!(offset_of!(RiskOracleV1, thresholds_bps), 128);
+        assert_eq!(offset_of!(RiskOracleV1, horizons_secs), 152);
+        assert_eq!(offset_of!(RiskOracleV1, odds_bps), 176);
+    }
+
     #[test]
     fn example_ltv_policy() {
         let buf = sample();

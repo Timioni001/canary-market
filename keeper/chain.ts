@@ -11,9 +11,12 @@ import { ammFor } from "../client/amm.ts";
 import type { Programs } from "../client/programs.ts";
 import { PROGRAM_IDS as P, TASK } from "../client/ids.ts";
 import * as pda from "../client/pda.ts";
-import { decodeFeed, decodeQueue, windowFinalized, type MarketFeed } from "../client/decode.ts";
+import { decodeFeed, decodeQueue, windowFinalized, FEED, type MarketFeed } from "../client/decode.ts";
 import { health, type MarketRiskView, type SlotView } from "../client/health.ts";
 import type { Snapshot, Planned } from "./plan.ts";
+import { quote, symbolOf, type Quote } from "./publisher.ts";
+import { solvencyLeaves } from "./solvency.ts";
+import { buildTree, fromHex } from "../client/merkle.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Acc<T = any> = { publicKey: PublicKey; account: T };
@@ -27,6 +30,10 @@ export interface World {
   margins: Acc[];
   pools: Acc[];
   vaults: Acc[];
+  /** Protection LP positions, for the solvency tree. */
+  lps: Acc[];
+  /** The posted solvency root, if any. */
+  solvency: any | null;
   exchange: PublicKey;
   /** The Exchange account (insurance, fee pool, collateral, ADL deficit), if initialized. */
   exchangeAccount: any | null;
@@ -35,18 +42,20 @@ export interface World {
 export async function loadWorld(p: Programs): Promise<World> {
   const acc = (prog: keyof Programs, name: string) => ((p[prog] as any).account[name].all() as Promise<Acc[]>);
   const exchange = pda.exchangePda();
-  const [risks, markets, margins, pools, vaults, feedInfos, exchangeAccount] = await Promise.all([
+  const [risks, markets, margins, pools, vaults, feedInfos, exchangeAccount, lps, solvency] = await Promise.all([
     acc("risk_controller", "riskMarket"),
     acc("perp_engine", "perpMarket"),
     acc("perp_engine", "marginAccount"),
     acc("canary", "pool"),
     acc("protection", "vault"),
-    p.connection.getProgramAccounts(P.oracleAggregator, { filters: [{ dataSize: 6312 }] }),
+    p.connection.getProgramAccounts(P.oracleAggregator, { filters: [{ dataSize: FEED.size }] }),
     (p.perp_engine as any).account.exchange.fetchNullable(exchange) as Promise<any>,
+    acc("protection", "lpPosition"),
+    (p.perp_engine as any).account.solvencyRoot.fetchNullable(pda.solvencyPda(exchange)) as Promise<any>,
   ]);
   const feeds = new Map<string, { key: PublicKey; feed: MarketFeed }>();
   for (const f of feedInfos) feeds.set(f.pubkey.toBase58(), { key: f.pubkey, feed: decodeFeed(f.account.data as Buffer) });
-  return { feeds, risks, markets, margins, pools, vaults, exchange, exchangeAccount };
+  return { feeds, risks, markets, margins, pools, vaults, lps, solvency, exchange, exchangeAccount };
 }
 
 /** Market risk views for off-chain health, from PerpMarket + RiskMarket. */
@@ -106,6 +115,13 @@ export async function snapshot(p: Programs, w: World): Promise<Snapshot> {
       return { key: pl.publicKey.toBase58(), status: pl.account.status, windowEnd: num(pl.account.windowEnd), freezeSecs: num(pl.account.freezeSecs), finalized: fin === true };
     }),
     riskState: Object.fromEntries(w.risks.map((r) => [r.publicKey.toBase58(), r.account.state as number])),
+    exchange: w.exchangeAccount
+      ? { desert: w.exchangeAccount.desert === 1, insurance: big(w.exchangeAccount.insurance), adlDeficit: big(w.exchangeAccount.adlDeficit) }
+      : undefined,
+    backstopVaults: w.vaults
+      .filter((v) => v.account.kind === 0 && v.account.perpExchange.equals(w.exchange) && big(v.account.seniorValue) + big(v.account.juniorValue) > 0n)
+      .map((v) => v.publicKey.toBase58()),
+    solvencyTs: w.exchangeAccount && w.margins.length > 0 ? (w.solvency ? num(w.solvency.postedTs) : 0) : undefined,
     vaults: w.vaults.map((v) => ({
       key: v.publicKey.toBase58(),
       risk: v.account.riskMarket.toBase58(),
@@ -161,18 +177,49 @@ export class Actions {
     return sig;
   }
 
-  /** Switchboard crank + Pyth sponsored feed, then update_feeds, in one tx. */
+  private quotes = new Map<string, { at: number; q: Quote | null }>();
+
+  /** Exchange median for a market, cached for 5 seconds. */
+  private async refQuote(marketId: string): Promise<Quote | null> {
+    const sym = symbolOf(marketId);
+    const c = this.quotes.get(sym);
+    if (c && Date.now() - c.at < 5_000) return c.q;
+    const q = await quote(sym);
+    this.quotes.set(sym, { at: Date.now(), q });
+    return q;
+  }
+
+  /**
+   * One transaction: this keeper's reference price (if it is a publisher on
+   * the feed), the Switchboard crank (only when the feed has one), then
+   * update_feeds with the Pyth sponsored feed.
+   */
   async oracle(feedKey: PublicKey): Promise<string> {
     const f = this.w().feeds.get(feedKey.toBase58());
     if (!f) throw new Error("unknown feed");
-    this.sb ??= AnchorUtils.loadProgramFromConnection(this.p.connection as any);
-    const pull = new PullFeed(await this.sb, f.feed.switchboardFeed);
-    const [sbIxs, , , luts] = await pull.fetchUpdateIx({ numSignatures: 1, payer: this.owner });
+    const ixs: TransactionInstruction[] = [];
+    let luts: AddressLookupTableAccount[] = [];
+    const keeper = pda.keeperPda(pda.registryPda(), this.owner);
+    if (f.feed.publishers.some((x) => x.active && x.authority.equals(this.owner))) {
+      const q = await this.refQuote(f.feed.marketId);
+      if (q) {
+        ixs.push(await (this.p.oracle_aggregator.methods as any).submitPrice(new BN(q.price.toString()))
+          .accounts({ marketFeed: feedKey, keeper, authority: this.owner })
+          .instruction());
+      }
+    }
+    if (!f.feed.switchboardFeed.equals(PublicKey.default)) {
+      this.sb ??= AnchorUtils.loadProgramFromConnection(this.p.connection as any);
+      const pull = new PullFeed(await this.sb, f.feed.switchboardFeed);
+      const [sbIxs, , , sbLuts] = await pull.fetchUpdateIx({ numSignatures: 1, payer: this.owner });
+      ixs.push(...(sbIxs ?? []));
+      luts = sbLuts ?? [];
+    }
     const priceUpdate = pda.pythPriceFeedAccount(f.feed.pythFeedId);
-    const ix = await (this.p.keeper_registry.methods as any).crankUpdateFeeds()
+    ixs.push(await (this.p.keeper_registry.methods as any).crankUpdateFeeds()
       .accounts({ ...this.crank(TASK.OracleUpdate, feedKey), marketFeed: feedKey, priceUpdate, switchboardFeed: f.feed.switchboardFeed, oracleProgram: P.oracleAggregator })
-      .instruction();
-    return this.send([...(sbIxs ?? []), ix], luts);
+      .instruction());
+    return this.send(ixs, luts);
   }
 
   async risk(riskKey: PublicKey): Promise<string> {
@@ -180,7 +227,7 @@ export class Actions {
     if (!r) throw new Error("unknown risk market");
     const pools = (r.account.pools as PublicKey[][]).flat().filter((k) => !k.equals(PublicKey.default));
     const ix = await (this.p.keeper_registry.methods as any).crankUpdateRisk()
-      .accounts({ ...this.crank(TASK.RiskUpdate, riskKey), riskMarket: riskKey, feed: r.account.feed, riskProgram: P.riskController })
+      .accounts({ ...this.crank(TASK.RiskUpdate, riskKey), riskMarket: riskKey, feed: r.account.feed, riskOracle: pda.riskOraclePda(riskKey), riskProgram: P.riskController })
       .remainingAccounts(pools.map((pubkey) => ({ pubkey, isSigner: false, isWritable: false })))
       .instruction();
     return this.send([ix]);
@@ -189,7 +236,7 @@ export class Actions {
   async funding(marketKey: PublicKey): Promise<string> {
     const m = this.market(marketKey);
     const ix = await (this.p.keeper_registry.methods as any).crankFunding()
-      .accounts({ ...this.crank(TASK.Funding, marketKey), market: marketKey, feed: m.feed, riskMarket: m.riskMarket, book: m.book, perpProgram: P.perpEngine })
+      .accounts({ ...this.crank(TASK.Funding, marketKey), exchange: this.w().exchange, market: marketKey, feed: m.feed, riskMarket: m.riskMarket, book: m.book, perpProgram: P.perpEngine })
       .instruction();
     return this.send([ix]);
   }
@@ -279,6 +326,52 @@ export class Actions {
     return sig;
   }
 
+  /** Vault waterfall: junior then senior repay the exchange deficit once insurance is empty. */
+  async backstop(vaultKey: PublicKey): Promise<string> {
+    const w = this.w();
+    const v = w.vaults.find((x) => x.publicKey.equals(vaultKey));
+    if (!v) throw new Error("unknown vault");
+    const ix = await (this.p.protection.methods as any).backstop()
+      .accounts({ vault: vaultKey, vaultToken: v.account.vaultToken, exchange: w.exchange, perpVault: pda.exchangeVaultPda(w.exchange), perpProgram: P.perpEngine, tokenProgram: TOKEN_PROGRAM_ID })
+      .instruction();
+    return this.send([ix]);
+  }
+
+  /**
+   * Proof of solvency: hash every account's equity and every LP position
+   * into a Merkle tree, post the root on chain, then publish the leaves so
+   * anyone can rebuild the root and find their own balance.
+   */
+  async solvency(): Promise<string> {
+    const w = this.w();
+    const slot = await this.p.connection.getSlot("confirmed");
+    const views = riskViews(w);
+    const margins = w.margins.map((a) => ({
+      account: a.publicKey.toBase58(), owner: a.account.owner.toBase58(),
+      equityFp: health(big(a.account.collateral), slotViews(a.account), views).equity,
+    }));
+    const vaults = w.vaults.map((v) => ({
+      key: v.publicKey.toBase58(), seniorValue: big(v.account.seniorValue), juniorValue: big(v.account.juniorValue),
+      seniorShares: big(v.account.seniorShares), juniorShares: big(v.account.juniorShares),
+    }));
+    const lps = w.lps.map((l) => ({
+      account: l.publicKey.toBase58(), owner: l.account.owner.toBase58(), vault: l.account.vault.toBase58(),
+      seniorShares: big(l.account.seniorShares), juniorShares: big(l.account.juniorShares),
+    }));
+    const { leaves, marginLiabilities } = solvencyLeaves(margins, vaults, lps);
+    const tree = await buildTree(leaves);
+    const ix = await (this.p.perp_engine.methods as any)
+      .postSolvencyRoot(Array.from(fromHex(tree.root)), leaves.length, new BN(marginLiabilities.toString()), new BN(slot))
+      .accounts({
+        exchange: w.exchange, vault: pda.exchangeVaultPda(w.exchange), solvency: pda.solvencyPda(w.exchange),
+        keeper: pda.keeperPda(pda.registryPda(), this.owner), publisher: this.owner, systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+    const sig = await this.send([ix]);
+    await publishTree({ root: tree.root, snapshotSlot: slot, signature: sig, marginLiabilities: marginLiabilities.toString(), leaves: tree.leaves.map((l) => ({ ...l, amount: l.amount.toString() })) });
+    return sig;
+  }
+
   private market(k: PublicKey): any {
     const m = this.w().markets.find((x) => x.publicKey.equals(k));
     if (!m) throw new Error("unknown market");
@@ -287,7 +380,7 @@ export class Actions {
 
   /** Dispatch a planned task. */
   run(t: Planned): Promise<string> {
-    const k = new PublicKey(t.target);
+    const k = t.kind === "solvency" ? PublicKey.default : new PublicKey(t.target);
     switch (t.kind) {
       case "liquidate": return this.liquidate(k);
       case "oracle": return this.oracle(k);
@@ -296,6 +389,8 @@ export class Actions {
       case "events": return this.events(k);
       case "settle": return this.pool(k, t.action ?? "settle");
       case "protect": return this.protect(k);
+      case "backstop": return this.backstop(k);
+      case "solvency": return this.solvency();
       default: throw new Error(`no action for ${t.kind}`);
     }
   }
@@ -334,3 +429,16 @@ function dedupe<T extends { pubkey: PublicKey }>(xs: T[]): T[] {
   return out;
 }
 
+
+/**
+ * Publish the solvency tree leaves to the API Worker (POST /solvency, bearer
+ * SOLVENCY_PUBLISH_TOKEN, a Workers Secret on the other side). Without both
+ * env vars the root is still posted on chain; only the public leaf list is
+ * skipped.
+ */
+export async function publishTree(body: unknown): Promise<void> {
+  const url = process.env.SOLVENCY_PUBLISH_URL, token = process.env.SOLVENCY_PUBLISH_TOKEN;
+  if (!url || !token) return;
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`publish tree: HTTP ${r.status}`);
+}

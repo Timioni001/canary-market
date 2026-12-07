@@ -33,3 +33,27 @@ test("fills, liquidations and limit changes map to their tables", () => {
 
   assert.equal(rows({ name: "Unknown", data: {} }, ctx).length, 1, "kept in events only");
 });
+
+test("liquidation receipts, solvency roots and clearing events map to their tables", () => {
+  const k = Keypair.generate().publicKey;
+  const r = rows({ name: "LiquidationReceipt", data: {
+    account: k, owner: k, market: k, slot: new BN(10), unix_ts: new BN(99), trading_price: new BN(100), reference_price: new BN(101), mark_price: new BN(100),
+    deviation_bps: 100, equity_at_trading: new BN(5), maintenance_at_trading: new BN(8), margin_ratio_trading_bps: new BN(6250),
+    equity_at_reference: new BN(6), maintenance_at_reference: new BN(8), margin_ratio_reference_bps: new BN(7500),
+    unhealthy_at_trading: true, unhealthy_at_reference: true, dual_feed_required: true, confirmations: 2, required: 2,
+  } }, ctx);
+  assert.deepEqual(r.map((x) => x.table), ["events", "liquidation_receipts"]);
+  assert.equal(r[1].values.owner, k.toBase58());
+  assert.equal(r[1].values.margin_ratio_reference_bps, "7500");
+  assert.equal(r[1].values.unhealthy_at_reference, true);
+  assert.equal(r[1].values.sig, "S", "the receipt carries the transaction signature");
+
+  const root = Array.from({ length: 32 }, (_, i) => i);
+  const s = rows({ name: "SolvencyRootPosted", data: { root, n_accounts: 3, liabilities: new BN(7), vault_balance: new BN(9), snapshot_slot: new BN(8), seq: new BN(1) } }, ctx);
+  assert.equal(s[1].values.root, Buffer.from(root).toString("hex"));
+
+  const ex = rows({ name: "DesertExited", data: { account: k, pnl: new BN(-3), paid: new BN(42), insurance_used: new BN(0), deficit_added: new BN(0) } }, ctx);
+  assert.equal(ex[1].table, "clearing_events");
+  assert.equal(ex[1].values.subject, k.toBase58());
+  assert.equal(ex[1].values.amount, "42");
+});

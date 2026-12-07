@@ -10,7 +10,7 @@
  * - Metrics per kind for /health and /metrics.
  */
 
-export type TaskKind = "liquidate" | "risk" | "oracle" | "events" | "funding" | "settle" | "arb" | "protect";
+export type TaskKind = "liquidate" | "risk" | "oracle" | "events" | "funding" | "settle" | "arb" | "protect" | "backstop" | "solvency";
 
 export const PRIORITY: Record<TaskKind, number> = {
   liquidate: 0,
@@ -21,6 +21,8 @@ export const PRIORITY: Record<TaskKind, number> = {
   funding: 4,
   settle: 5,
   arb: 6,
+  backstop: 0,
+  solvency: 6,
 };
 
 export const DEFAULT_CONCURRENCY: Record<TaskKind, number> = {
@@ -32,6 +34,8 @@ export const DEFAULT_CONCURRENCY: Record<TaskKind, number> = {
   funding: 1,
   settle: 2,
   arb: 1,
+  backstop: 1,
+  solvency: 1,
 };
 
 export interface Task {

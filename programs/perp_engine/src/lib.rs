@@ -1959,6 +1959,23 @@ mod layout_tests {
     use super::*;
 
     #[test]
+    /// Offsets the TypeScript readers (client/desert.ts decodeMarket) use.
+    #[test]
+    fn market_offsets_match_the_client() {
+        let mut m = PerpMarket::try_from_slice(&vec![0u8; PerpMarket::INIT_SPACE]).unwrap();
+        m.event_queue = Pubkey::new_from_array([7; 32]);
+        m.index = 0x0a0b;
+        m.mark = 0x1111_2222;
+        m.settle_price = 0x3333_4444;
+        let mut b = Vec::new();
+        m.serialize(&mut b).unwrap();
+        let at = |needle: &[u8]| 8 + b.windows(needle.len()).position(|w| w == needle).unwrap();
+        assert_eq!(at(&[7; 32]), 136);
+        assert_eq!(at(&0x0a0bu16.to_le_bytes()), 168);
+        assert_eq!(at(&0x1111_2222i128.to_le_bytes()), 278);
+        assert_eq!(at(&0x3333_4444i128.to_le_bytes()), 423);
+    }
+
     fn desert_flag_offset_is_stable() {
         let mut e = Exchange {
             admin: Pubkey::default(),

@@ -12,6 +12,9 @@
  *   /risk/feed?risk_market=         limit and state changes (the Risk Feed screen)
  *   /feed?market_id=                trading vs reference observations
  *   /events?name=                   every decoded event
+ *   /receipts?owner=&account=&sig=  liquidation receipts (U3)
+ *   /solvency/roots                 posted proof of solvency roots (U4)
+ *   /clearing?name=&subject=        Desert Mode, waterfall, bond and governance events
  * WebSocket: ws://host/stream       {type:"row", table, values} and {type:"live", ...}
  * POST /webhook                     Helius raw webhook (Authorization: WEBHOOK_SECRET)
  */
@@ -31,6 +34,9 @@ export const ROUTES: Record<string, { table: string; filters: string[]; orderBy:
   "/risk/feed": { table: "limit_changes", filters: ["risk_market", "field"], orderBy: "slot" },
   "/feed": { table: "feed_updates", filters: ["market_id"], orderBy: "slot" },
   "/events": { table: "events", filters: ["name", "program"], orderBy: "slot" },
+  "/receipts": { table: "liquidation_receipts", filters: ["owner", "account", "market", "sig"], orderBy: "slot" },
+  "/solvency/roots": { table: "solvency_roots", filters: [], orderBy: "slot" },
+  "/clearing": { table: "clearing_events", filters: ["name", "subject"], orderBy: "slot" },
 };
 
 /** Build a store query from a request URL, or null for unknown paths. */
