@@ -1,0 +1,39 @@
+// Canary Markets operator: keeper, trading agents and indexer in one Durable
+// Object on an alarm loop. See ../README.md for secrets and the free-plan budget.
+{
+  "$schema": "../api/node_modules/wrangler/config-schema.json",
+  "name": "canary-markets-ops",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // The Switchboard SDK needs Node networking; the hosted keeper does not use it.
+  "alias": { "@switchboard-xyz/on-demand": "./src/stub-switchboard.ts" },
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
+  "durable_objects": { "bindings": [{ "name": "OPS", "class_name": "Operator" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Operator"] }],
+  // No Cron Trigger: the Free plan's 5 per account are in use elsewhere. The
+  // alarm always reschedules itself, and any request re-arms it if missing.
+  "triggers": { "crons": [] },
+  "vars": {
+    "COLLATERAL_MINT": "AREgYYFt6Jfgi7KUQVJVQYL6RgkYw3PWZu2BhgqsFQjs",
+    "ROLL_GRID": "1",
+    "SOLVENCY_PUBLISH_URL": "https://canary-markets-api.timioni1490.workers.dev/solvency",
+    // Loop budget for a free RPC plan (about 30k calls a day). Milliseconds.
+    "TICK_MS": "10000",
+    "WORLD_MS": "60000",
+    "INDEX_MS": "60000",
+    "ROLL_MS": "120000",
+    "MAX_TASKS": "3",
+    "TASK_MIN_MS": "{\"oracle\":60000,\"risk\":120000,\"funding\":300000}",
+    // Agent timers are multiplied by this (base 4 to 30 seconds).
+    "AGENT_SCALE": "15"
+  }
+  // Secrets (wrangler secret put <NAME>, never in this file):
+  //   RPC_URL                 devnet RPC with an API key (public devnet blocks Cloudflare)
+  //   OPS_SECRET_KEY          the operator wallet: 64-number JSON array (keeper, publisher, grid roller)
+  //   AGENT_KEYS              JSON object {"mm-0": [64 numbers], ...}, one keypair per agent
+  //   SOLVENCY_PUBLISH_TOKEN  same value as on the API Worker
+}

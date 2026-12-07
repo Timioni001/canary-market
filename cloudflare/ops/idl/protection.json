@@ -1,0 +1,2020 @@
+{
+  "address": "934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse",
+  "metadata": {
+    "name": "protection",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Canary Markets: one-tap hedges verified on-chain, senior/junior LP vault with auto-protection, insurance canary hedge"
+  },
+  "instructions": [
+    {
+      "name": "auto_protect",
+      "docs": [
+        "Permissionless. When the market's risk state is at or above the",
+        "vault's trigger, buy canary YES on a pool registered in the risk",
+        "surface, within the daily budget (share of NAV)."
+      ],
+      "discriminator": [
+        206,
+        192,
+        172,
+        12,
+        57,
+        113,
+        15,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "risk_market",
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "pool_vault",
+          "writable": true
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "vault_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  121,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_no",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  110,
+                  111
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "canary_program",
+          "address": "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "shares",
+          "type": "u64"
+        },
+        {
+          "name": "max_cost",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "backstop",
+      "docs": [
+        "Permissionless. Once the perp engine's insurance fund is empty and",
+        "bad debt remains, pay it down from this vault: the loss hits the",
+        "junior tranche first, then the senior tranche. Auto-deleveraging",
+        "waits `ADL_BACKSTOP_SLOTS` for this."
+      ],
+      "discriminator": [
+        208,
+        127,
+        153,
+        19,
+        132,
+        252,
+        146,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "perp_vault",
+          "writable": true
+        },
+        {
+          "name": "perp_program",
+          "address": "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "collect",
+      "docs": [
+        "Permissionless. Redeem a settled holding into idle collateral."
+      ],
+      "discriminator": [
+        208,
+        47,
+        194,
+        155,
+        17,
+        98,
+        82,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "pool_vault",
+          "writable": true
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "vault_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  121,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_no",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  110,
+                  111
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "canary_program",
+          "address": "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "deposit",
+      "discriminator": [
+        242,
+        35,
+        198,
+        137,
+        82,
+        225,
+        242,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "risk_market",
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "lp",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_collateral",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "tranche",
+          "type": "u8"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "desert_withdraw",
+      "docs": [
+        "Desert Mode exit in seniority order: senior from idle cash first,",
+        "junior only from cash beyond the whole senior claim. Shares burn in",
+        "proportion to what is paid, so an unpaid remainder stays claimable."
+      ],
+      "discriminator": [
+        83,
+        129,
+        206,
+        229,
+        167,
+        143,
+        169,
+        96
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "exchange"
+        },
+        {
+          "name": "lp",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_collateral",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "lp"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "tranche",
+          "type": "u8"
+        },
+        {
+          "name": "shares",
+          "type": "i128"
+        }
+      ]
+    },
+    {
+      "name": "execute_hedge",
+      "docs": [
+        "Verify and execute a hedge for the signer's perp position. Remaining",
+        "accounts, 6 per leg in ascending threshold order: pool, pool vault,",
+        "YES mint, NO mint, user YES account, user NO account."
+      ],
+      "discriminator": [
+        54,
+        71,
+        105,
+        233,
+        42,
+        151,
+        154,
+        110
+      ],
+      "accounts": [
+        {
+          "name": "perp_market"
+        },
+        {
+          "name": "margin"
+        },
+        {
+          "name": "owner",
+          "docs": [
+            "The margin account's owner; must be the signer."
+          ],
+          "relations": [
+            "margin"
+          ]
+        },
+        {
+          "name": "user_collateral",
+          "writable": true
+        },
+        {
+          "name": "user",
+          "signer": true
+        },
+        {
+          "name": "canary_program",
+          "address": "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "HedgeArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "init_vault",
+      "discriminator": [
+        77,
+        79,
+        85,
+        150,
+        33,
+        217,
+        52,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "risk_market"
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  116,
+                  111,
+                  107,
+                  101,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "InitVaultArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "sweep_to_insurance",
+      "docs": [
+        "Permissionless (insurance hedge only). Move collected canary payouts",
+        "into the perp engine's insurance fund."
+      ],
+      "discriminator": [
+        133,
+        2,
+        100,
+        125,
+        59,
+        160,
+        106,
+        60
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "exchange",
+          "docs": [
+            "validated by the perp engine during the CPI."
+          ],
+          "writable": true
+        },
+        {
+          "name": "perp_vault",
+          "writable": true
+        },
+        {
+          "name": "perp_program",
+          "address": "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_nav",
+      "docs": [
+        "Permissionless. Mark the vault: idle collateral plus canary YES",
+        "holdings at pool prices (or payouts once settled), then distribute",
+        "the change through the tranche waterfall. Remaining accounts:",
+        "(Pool, vault YES token account) for each holding, in order."
+      ],
+      "discriminator": [
+        56,
+        16,
+        234,
+        109,
+        155,
+        165,
+        5,
+        0
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "relations": [
+            "vault"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "withdraw",
+      "docs": [
+        "Paused while the market is Critical or Halted, so LPs cannot exit",
+        "ahead of a loss the canaries are already pricing."
+      ],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "vault_token",
+          "writable": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "risk_market",
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "lp",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_collateral",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "tranche",
+          "type": "u8"
+        },
+        {
+          "name": "shares",
+          "type": "i128"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "LpPosition",
+      "discriminator": [
+        105,
+        241,
+        37,
+        200,
+        224,
+        2,
+        252,
+        90
+      ]
+    },
+    {
+      "name": "Vault",
+      "discriminator": [
+        211,
+        8,
+        232,
+        43,
+        2,
+        152,
+        117,
+        119
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "AutoProtected",
+      "discriminator": [
+        140,
+        104,
+        95,
+        51,
+        47,
+        100,
+        209,
+        105
+      ]
+    },
+    {
+      "name": "Backstopped",
+      "discriminator": [
+        19,
+        157,
+        206,
+        187,
+        33,
+        218,
+        79,
+        12
+      ]
+    },
+    {
+      "name": "HedgeExecuted",
+      "discriminator": [
+        189,
+        3,
+        18,
+        254,
+        68,
+        185,
+        228,
+        211
+      ]
+    },
+    {
+      "name": "InsuranceSwept",
+      "discriminator": [
+        71,
+        241,
+        247,
+        53,
+        59,
+        217,
+        227,
+        251
+      ]
+    },
+    {
+      "name": "NavUpdated",
+      "discriminator": [
+        182,
+        153,
+        142,
+        26,
+        205,
+        24,
+        110,
+        154
+      ]
+    },
+    {
+      "name": "ProtectionCollected",
+      "discriminator": [
+        81,
+        186,
+        22,
+        190,
+        28,
+        210,
+        108,
+        147
+      ]
+    },
+    {
+      "name": "TrancheFlow",
+      "discriminator": [
+        85,
+        201,
+        52,
+        255,
+        208,
+        73,
+        76,
+        66
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidConfig",
+      "msg": "Invalid configuration"
+    },
+    {
+      "code": 6001,
+      "name": "NotDesert",
+      "msg": "The perp exchange is not in Desert Mode"
+    },
+    {
+      "code": 6002,
+      "name": "NothingToBackstop",
+      "msg": "No bad debt to backstop, or insurance still covers it"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidAmount",
+      "msg": "Invalid amount"
+    },
+    {
+      "code": 6004,
+      "name": "WithdrawalsPaused",
+      "msg": "Withdrawals paused while the market is Critical or Halted"
+    },
+    {
+      "code": 6005,
+      "name": "InsufficientIdle",
+      "msg": "Not enough idle collateral"
+    },
+    {
+      "code": 6006,
+      "name": "StaleNav",
+      "msg": "NAV must be updated in this slot"
+    },
+    {
+      "code": 6007,
+      "name": "HoldingsMismatch",
+      "msg": "Holdings accounts do not match the vault"
+    },
+    {
+      "code": 6008,
+      "name": "RiskTooLow",
+      "msg": "Risk state below the auto-protection trigger"
+    },
+    {
+      "code": 6009,
+      "name": "PoolNotInSurface",
+      "msg": "Pool is not part of the market's risk surface"
+    },
+    {
+      "code": 6010,
+      "name": "BudgetExhausted",
+      "msg": "Auto-protection budget exhausted for this epoch"
+    },
+    {
+      "code": 6011,
+      "name": "TooManyHoldings",
+      "msg": "Too many holdings"
+    },
+    {
+      "code": 6012,
+      "name": "NothingToSweep",
+      "msg": "Nothing to sweep"
+    },
+    {
+      "code": 6013,
+      "name": "InvalidHedge",
+      "msg": "Invalid hedge"
+    },
+    {
+      "code": 6014,
+      "name": "NoPosition",
+      "msg": "No perp position to hedge"
+    },
+    {
+      "code": 6015,
+      "name": "InsufficientCoverage",
+      "msg": "Hedge does not cover the required share of the loss"
+    },
+    {
+      "code": 6016,
+      "name": "Slippage",
+      "msg": "Total cost above limit"
+    },
+    {
+      "code": 6017,
+      "name": "MathError",
+      "msg": "Math error"
+    }
+  ],
+  "types": [
+    {
+      "name": "AutoProtected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "shares",
+            "type": "u64"
+          },
+          {
+            "name": "cost",
+            "type": "u64"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Backstopped",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "from_junior",
+            "type": "i128"
+          },
+          {
+            "name": "senior_left",
+            "type": "i128"
+          },
+          {
+            "name": "junior_left",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Exchange",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "protection_fee_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper_fee_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "insurance",
+            "type": "i128"
+          },
+          {
+            "name": "fee_pool",
+            "type": "i128"
+          },
+          {
+            "name": "total_collateral",
+            "docs": [
+              "Algebraic sum of all margin account collateral."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "adl_deficit",
+            "docs": [
+              "Bad debt beyond the insurance fund, awaiting auto-deleveraging."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "n_markets",
+            "type": "u16"
+          },
+          {
+            "name": "insurance_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "protection_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "keeper_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "desert",
+            "docs": [
+              "1 once Desert Mode is triggered. At byte `DESERT_FLAG_OFFSET`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "desert_slot",
+            "type": "u64"
+          },
+          {
+            "name": "desert_ts",
+            "type": "i64"
+          },
+          {
+            "name": "last_crank_slot",
+            "docs": [
+              "Last slot a keeper crank landed (mark and funding refresh or a",
+              "liquidation, both of which need a fresh oracle price)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "desert_after_slots",
+            "type": "u64"
+          },
+          {
+            "name": "pnl_settled",
+            "docs": [
+              "Net trading PnL and funding credited to collateral (see the solvency",
+              "note in the crate docs)."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "deficit_since_slot",
+            "docs": [
+              "Slot the current bad debt first appeared."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "base_bond",
+            "type": "u64"
+          },
+          {
+            "name": "bond_odds_mult_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "HedgeArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "alpha_bps",
+            "docs": [
+              "Share of the loss curve to cover."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "worst_drift_bps",
+            "type": "u32"
+          },
+          {
+            "name": "shares",
+            "docs": [
+              "Shares per leg, in token base units."
+            ],
+            "type": {
+              "vec": "u64"
+            }
+          },
+          {
+            "name": "max_costs",
+            "type": {
+              "vec": "u64"
+            }
+          },
+          {
+            "name": "max_total_cost",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "HedgeExecuted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "legs",
+            "type": "u8"
+          },
+          {
+            "name": "cost",
+            "type": "u64"
+          },
+          {
+            "name": "expected_loss",
+            "type": "i128"
+          },
+          {
+            "name": "worst_loss",
+            "type": "i128"
+          },
+          {
+            "name": "alpha_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitVaultArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "kind",
+            "docs": [
+              "0 tranched LP vault, 1 insurance hedge."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "senior_target_bps",
+            "type": "u32"
+          },
+          {
+            "name": "budget_bps",
+            "docs": [
+              "Daily auto-protection budget as a share of NAV."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "protect_state_min",
+            "docs": [
+              "Risk state that enables auto-protection (1 Elevated .. 3 Halted)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "perp_exchange",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InsuranceSwept",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LpPosition",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "senior_shares",
+            "type": "i128"
+          },
+          {
+            "name": "junior_shares",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarginAccount",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "exchange",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral",
+            "type": "i128"
+          },
+          {
+            "name": "slots",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "SlotData"
+                  }
+                },
+                8
+              ]
+            }
+          },
+          {
+            "name": "liq_count",
+            "type": "u8"
+          },
+          {
+            "name": "liq_last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "isolated",
+            "docs": [
+              "1 while the account holds an isolated (bonded) market."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "NavUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "nav",
+            "type": "i128"
+          },
+          {
+            "name": "pnl",
+            "type": "i128"
+          },
+          {
+            "name": "senior",
+            "type": "i128"
+          },
+          {
+            "name": "junior",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpMarket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "exchange",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "risk_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "book",
+            "type": "pubkey"
+          },
+          {
+            "name": "event_queue",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u16"
+          },
+          {
+            "name": "tick_size",
+            "type": "i128"
+          },
+          {
+            "name": "lot_size",
+            "type": "i128"
+          },
+          {
+            "name": "im_weight",
+            "type": "i128"
+          },
+          {
+            "name": "mm_weight",
+            "type": "i128"
+          },
+          {
+            "name": "taker_fee",
+            "type": "i128"
+          },
+          {
+            "name": "band_bps",
+            "type": "u32"
+          },
+          {
+            "name": "max_price_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "ema_basis",
+            "type": "i128"
+          },
+          {
+            "name": "mark",
+            "type": "i128"
+          },
+          {
+            "name": "cum_funding",
+            "type": "i128"
+          },
+          {
+            "name": "funding_last_ts",
+            "type": "i64"
+          },
+          {
+            "name": "ema_mark",
+            "docs": [
+              "EMA of the mark, for the per-update move cap."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "last_mid_ts",
+            "docs": [
+              "Unix seconds of the last refresh that saw a two-sided book."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "mark_basis",
+            "docs": [
+              "Mark minus index at the last refresh."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "ema_premium",
+            "docs": [
+              "EMA of the sampled funding premium."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "oi_long",
+            "type": "i128"
+          },
+          {
+            "name": "oi_short",
+            "type": "i128"
+          },
+          {
+            "name": "volume",
+            "type": "u128"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "settle_price",
+            "docs": [
+              "Desert Mode settlement price (0 until settled)."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "isolated",
+            "docs": [
+              "Bonded markets: isolated margin, the listing bond and its vault."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bond_short",
+            "docs": [
+              "1 when the bond is below what the current canary odds require."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "deployer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "max_oi_notional",
+            "docs": [
+              "Notional OI cap for this asset (0 = only the risk controller's cap)."
+            ],
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pool",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "no_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "threshold_bps",
+            "type": "u32"
+          },
+          {
+            "name": "window_index",
+            "type": "u8"
+          },
+          {
+            "name": "window_start",
+            "type": "i64"
+          },
+          {
+            "name": "window_end",
+            "type": "i64"
+          },
+          {
+            "name": "freeze_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_trade_bps",
+            "type": "u32"
+          },
+          {
+            "name": "l0",
+            "type": "i128"
+          },
+          {
+            "name": "u",
+            "type": "i128"
+          },
+          {
+            "name": "x",
+            "type": "i128"
+          },
+          {
+            "name": "y",
+            "type": "i128"
+          },
+          {
+            "name": "t_start",
+            "type": "i64"
+          },
+          {
+            "name": "now",
+            "type": "i64"
+          },
+          {
+            "name": "sets",
+            "type": "i128"
+          },
+          {
+            "name": "lp_yes",
+            "type": "i128"
+          },
+          {
+            "name": "lp_no",
+            "type": "i128"
+          },
+          {
+            "name": "volume",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "outcome",
+            "type": "u8"
+          },
+          {
+            "name": "settled_max_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "lp_claimed",
+            "type": "u8"
+          },
+          {
+            "name": "amm_kind",
+            "docs": [
+              "Market maker backend (see `backend`): 0 = native pm-AMM."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "amm_program",
+            "docs": [
+              "External AMM program when `amm_kind` is `AMM_EXTERNAL`; default otherwise."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "settled_via",
+            "docs": [
+              "VIA_ORACLE, VIA_PROPOSAL or VIA_VOTE."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "nest_in",
+            "docs": [
+              "Nested merges: collateral this (loose) pool paid ahead, and NO tokens",
+              "this (strict) pool's holders burned, with what it has since paid out."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "nest_out",
+            "type": "u64"
+          },
+          {
+            "name": "nest_out_paid",
+            "type": "u64"
+          },
+          {
+            "name": "nests_open",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProtectionCollected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiskMarket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "n_thresholds",
+            "type": "u8"
+          },
+          {
+            "name": "n_horizons",
+            "type": "u8"
+          },
+          {
+            "name": "thresholds_bps",
+            "type": {
+              "array": [
+                "u32",
+                6
+              ]
+            }
+          },
+          {
+            "name": "horizons_secs",
+            "type": {
+              "array": [
+                "u32",
+                6
+              ]
+            }
+          },
+          {
+            "name": "pools",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "pubkey",
+                    6
+                  ]
+                },
+                6
+              ]
+            }
+          },
+          {
+            "name": "oi_cap",
+            "type": "u64"
+          },
+          {
+            "name": "account_cap",
+            "type": "u64"
+          },
+          {
+            "name": "ema",
+            "type": "i128"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          },
+          {
+            "name": "pending",
+            "type": "u8"
+          },
+          {
+            "name": "pending_count",
+            "type": "u16"
+          },
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "max_leverage",
+            "type": "i128"
+          },
+          {
+            "name": "oi_cap_live",
+            "type": "i128"
+          },
+          {
+            "name": "account_cap_live",
+            "type": "i128"
+          },
+          {
+            "name": "margin_mult",
+            "type": "i128"
+          },
+          {
+            "name": "reduce_only",
+            "type": "u8"
+          },
+          {
+            "name": "last_score",
+            "type": "i128"
+          },
+          {
+            "name": "last_surface",
+            "type": "i128"
+          },
+          {
+            "name": "last_deviation",
+            "type": "i128"
+          },
+          {
+            "name": "last_conf",
+            "type": "i128"
+          },
+          {
+            "name": "last_streak",
+            "type": "i128"
+          },
+          {
+            "name": "last_stale",
+            "type": "u8"
+          },
+          {
+            "name": "live_cells",
+            "type": "u8"
+          },
+          {
+            "name": "updates",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SlotData",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "u16"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "base",
+            "type": "i128"
+          },
+          {
+            "name": "quote",
+            "type": "i128"
+          },
+          {
+            "name": "last_cum_funding",
+            "type": "i128"
+          },
+          {
+            "name": "open_bids",
+            "type": "i128"
+          },
+          {
+            "name": "open_asks",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TrancheFlow",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "tranche",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "i128"
+          },
+          {
+            "name": "shares",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Vault",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "risk_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault_token",
+            "type": "pubkey"
+          },
+          {
+            "name": "perp_exchange",
+            "type": "pubkey"
+          },
+          {
+            "name": "senior_target_bps",
+            "type": "u32"
+          },
+          {
+            "name": "budget_bps",
+            "type": "u32"
+          },
+          {
+            "name": "protect_state_min",
+            "type": "u8"
+          },
+          {
+            "name": "senior_value",
+            "type": "i128"
+          },
+          {
+            "name": "junior_value",
+            "type": "i128"
+          },
+          {
+            "name": "senior_shares",
+            "type": "i128"
+          },
+          {
+            "name": "junior_shares",
+            "type": "i128"
+          },
+          {
+            "name": "last_nav",
+            "type": "i128"
+          },
+          {
+            "name": "nav_slot",
+            "type": "u64"
+          },
+          {
+            "name": "nav_ts",
+            "type": "i64"
+          },
+          {
+            "name": "epoch_start",
+            "type": "i64"
+          },
+          {
+            "name": "epoch_spent",
+            "type": "i128"
+          },
+          {
+            "name": "payouts_pending",
+            "type": "u64"
+          },
+          {
+            "name": "n_holdings",
+            "type": "u8"
+          },
+          {
+            "name": "holdings",
+            "type": {
+              "array": [
+                "pubkey",
+                16
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ]
+}

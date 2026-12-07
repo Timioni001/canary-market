@@ -1,0 +1,2952 @@
+{
+  "address": "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx",
+  "metadata": {
+    "name": "canary",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Canary Markets: pm-AMM prediction markets on oracle divergence, settled on the independent reference"
+  },
+  "instructions": [
+    {
+      "name": "arb_rebalance",
+      "docs": [
+        "Permissionless monotonicity arbitrage. `strict` asks a harder question",
+        "than `loose` (higher threshold, window inside the other's window, same",
+        "feed), so P(strict) must not exceed P(loose). When it does, buying",
+        "`shares` NO on `strict` and YES on `loose` pays at least `shares` in",
+        "every non-void outcome. The instruction executes both legs and fails",
+        "unless the combined cost is below `shares` and `max_total_cost`."
+      ],
+      "discriminator": [
+        103,
+        200,
+        138,
+        225,
+        175,
+        122,
+        30,
+        70
+      ],
+      "accounts": [
+        {
+          "name": "strict",
+          "writable": true
+        },
+        {
+          "name": "loose",
+          "writable": true
+        },
+        {
+          "name": "strict_vault",
+          "writable": true
+        },
+        {
+          "name": "loose_vault",
+          "writable": true
+        },
+        {
+          "name": "strict_no_mint",
+          "writable": true
+        },
+        {
+          "name": "loose_yes_mint",
+          "writable": true
+        },
+        {
+          "name": "trader_collateral",
+          "writable": true
+        },
+        {
+          "name": "trader_strict_no",
+          "writable": true
+        },
+        {
+          "name": "trader_loose_yes",
+          "writable": true
+        },
+        {
+          "name": "trader",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "shares",
+          "type": "u64"
+        },
+        {
+          "name": "max_total_cost",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "buy",
+      "discriminator": [
+        102,
+        6,
+        61,
+        18,
+        1,
+        218,
+        235,
+        234
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "yes_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "no_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "trader_collateral",
+          "writable": true
+        },
+        {
+          "name": "trader_yes",
+          "writable": true
+        },
+        {
+          "name": "trader_no",
+          "writable": true
+        },
+        {
+          "name": "trader",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "shares",
+          "type": "u64"
+        },
+        {
+          "name": "max_cost",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "cancel_canary_order",
+      "docs": [
+        "Return the escrow and close the order."
+      ],
+      "discriminator": [
+        67,
+        54,
+        151,
+        102,
+        217,
+        54,
+        141,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "order",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "relations": [
+            "order"
+          ]
+        },
+        {
+          "name": "owner_dest",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "order"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_lp",
+      "docs": [
+        "The liquidity provider collects its claims and the pool's reserves."
+      ],
+      "discriminator": [
+        4,
+        196,
+        142,
+        10,
+        43,
+        200,
+        164,
+        3
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "creator_collateral",
+          "writable": true
+        },
+        {
+          "name": "creator",
+          "signer": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_pool",
+      "discriminator": [
+        233,
+        146,
+        209,
+        142,
+        207,
+        104,
+        64,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "feed"
+              },
+              {
+                "kind": "arg",
+                "path": "args.threshold_bps"
+              },
+              {
+                "kind": "arg",
+                "path": "args.window_start"
+              },
+              {
+                "kind": "arg",
+                "path": "args.window_end"
+              }
+            ]
+          }
+        },
+        {
+          "name": "feed"
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "yes_mint",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  121,
+                  101,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "no_mint",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  110,
+                  111
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "creator_collateral",
+          "writable": true
+        },
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "CreateArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "desert_freeze",
+      "docs": [
+        "Permissionless: once the perp exchange is in Desert Mode, freeze an",
+        "open pool. It then settles on its existing rules."
+      ],
+      "discriminator": [
+        83,
+        80,
+        157,
+        82,
+        99,
+        134,
+        95,
+        172
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "exchange",
+          "docs": [
+            "checked in the handler."
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "dispute_outcome",
+      "docs": [
+        "Within the dispute window, match the bond to send the question to",
+        "the keeper registry's stake-weighted vote."
+      ],
+      "discriminator": [
+        15,
+        64,
+        50,
+        164,
+        253,
+        143,
+        219,
+        208
+      ],
+      "accounts": [
+        {
+          "name": "resolution",
+          "writable": true
+        },
+        {
+          "name": "pool",
+          "relations": [
+            "resolution"
+          ]
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "disputer_collateral",
+          "writable": true
+        },
+        {
+          "name": "disputer",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "finalize_outcome",
+      "docs": [
+        "Undisputed after the window: settle with the proposal, return the bond."
+      ],
+      "discriminator": [
+        122,
+        242,
+        226,
+        81,
+        187,
+        211,
+        79,
+        179
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true,
+          "relations": [
+            "resolution"
+          ]
+        },
+        {
+          "name": "resolution",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "to_collateral",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "freeze",
+      "docs": [
+        "Permissionless. Marks the pool frozen once the pre-expiry freeze has",
+        "started. Trading checks the clock anyway; this makes the state",
+        "visible to indexers and the UI."
+      ],
+      "discriminator": [
+        255,
+        91,
+        207,
+        84,
+        251,
+        194,
+        254,
+        63
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "match_canary_orders",
+      "docs": [
+        "Permissionless matcher: `kind` 0 direct, 1 mint, 2 merge (see",
+        "`clob`). Only escrowed balances move."
+      ],
+      "discriminator": [
+        171,
+        69,
+        221,
+        7,
+        66,
+        148,
+        74,
+        101
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "yes_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "no_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "order_a",
+          "writable": true
+        },
+        {
+          "name": "escrow_a",
+          "writable": true
+        },
+        {
+          "name": "order_b",
+          "writable": true
+        },
+        {
+          "name": "escrow_b",
+          "writable": true
+        },
+        {
+          "name": "a_collateral",
+          "writable": true
+        },
+        {
+          "name": "a_tokens",
+          "writable": true
+        },
+        {
+          "name": "b_collateral",
+          "writable": true
+        },
+        {
+          "name": "b_tokens",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "size",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "merge",
+      "docs": [
+        "One YES and one NO per unit in, collateral out. Any time."
+      ],
+      "discriminator": [
+        148,
+        141,
+        236,
+        47,
+        174,
+        126,
+        69,
+        111
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "yes_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "no_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "trader_collateral",
+          "writable": true
+        },
+        {
+          "name": "trader_yes",
+          "writable": true
+        },
+        {
+          "name": "trader_no",
+          "writable": true
+        },
+        {
+          "name": "trader",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "merge_nested",
+      "docs": [
+        "Grid linkage. `strict` and `loose` share feed and window and strict",
+        "has the higher threshold, so YES(strict) implies YES(loose) and",
+        "NO(strict) + YES(loose) pays at least one unit in every outcome.",
+        "Burn `amount` of each and receive `amount` collateral now from the",
+        "loose pool. The strict pool owes the loose pool exactly what its",
+        "over-issued NO side needs, moved by `settle_nest` after settlement."
+      ],
+      "discriminator": [
+        107,
+        184,
+        48,
+        166,
+        200,
+        196,
+        142,
+        230
+      ],
+      "accounts": [
+        {
+          "name": "strict",
+          "writable": true
+        },
+        {
+          "name": "loose",
+          "writable": true
+        },
+        {
+          "name": "loose_vault",
+          "writable": true
+        },
+        {
+          "name": "strict_no_mint",
+          "writable": true
+        },
+        {
+          "name": "loose_yes_mint",
+          "writable": true
+        },
+        {
+          "name": "nest",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  110,
+                  101,
+                  115,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "strict"
+              },
+              {
+                "kind": "account",
+                "path": "loose"
+              }
+            ]
+          }
+        },
+        {
+          "name": "trader_collateral",
+          "writable": true
+        },
+        {
+          "name": "trader_strict_no",
+          "writable": true
+        },
+        {
+          "name": "trader_loose_yes",
+          "writable": true
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "place_canary_order",
+      "docs": [
+        "Rest an order. A buy escrows `size * price / 10 000` collateral, a",
+        "sell escrows `size` outcome tokens, both in a PDA token account."
+      ],
+      "discriminator": [
+        78,
+        27,
+        234,
+        50,
+        71,
+        81,
+        49,
+        201
+      ],
+      "accounts": [
+        {
+          "name": "pool"
+        },
+        {
+          "name": "order",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  111,
+                  114,
+                  100,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "arg",
+                "path": "nonce"
+              }
+            ]
+          }
+        },
+        {
+          "name": "escrow",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "order"
+              }
+            ]
+          }
+        },
+        {
+          "name": "escrow_mint"
+        },
+        {
+          "name": "owner_source",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "buy",
+          "type": "bool"
+        },
+        {
+          "name": "price_bps",
+          "type": "u16"
+        },
+        {
+          "name": "size",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "propose_outcome",
+      "docs": [
+        "The window's oracle record is still missing an hour after it ended:",
+        "propose an outcome (1 YES, 2 NO, 3 Void) with a bond."
+      ],
+      "discriminator": [
+        147,
+        78,
+        55,
+        89,
+        179,
+        236,
+        26,
+        248
+      ],
+      "accounts": [
+        {
+          "name": "pool"
+        },
+        {
+          "name": "feed",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "collateral_mint",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "resolution",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  115,
+                  111,
+                  108,
+                  117,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "proposer_collateral",
+          "writable": true
+        },
+        {
+          "name": "proposer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": "u8"
+        },
+        {
+          "name": "bond",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "reclaim_bond",
+      "docs": [
+        "The oracle record arrived and the pool settled normally while a",
+        "proposal was open: return each bond to its owner."
+      ],
+      "discriminator": [
+        18,
+        133,
+        105,
+        58,
+        246,
+        52,
+        103,
+        31
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "relations": [
+            "resolution"
+          ]
+        },
+        {
+          "name": "resolution",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "to_collateral",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "redeem",
+      "docs": [
+        "Burn outcome tokens for collateral after settlement."
+      ],
+      "discriminator": [
+        184,
+        12,
+        86,
+        149,
+        70,
+        196,
+        97,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "yes_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "no_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "trader_collateral",
+          "writable": true
+        },
+        {
+          "name": "trader_yes",
+          "writable": true
+        },
+        {
+          "name": "trader_no",
+          "writable": true
+        },
+        {
+          "name": "trader",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "resolve_by_vote",
+      "docs": [
+        "Signed by the keeper registry after its stake vote on a disputed",
+        "proposal: settle with the voted outcome; both bonds go to the side",
+        "the vote agreed with (the disputer if the vote differs from the",
+        "proposal)."
+      ],
+      "discriminator": [
+        211,
+        63,
+        243,
+        17,
+        239,
+        51,
+        135,
+        126
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true,
+          "relations": [
+            "resolution"
+          ]
+        },
+        {
+          "name": "resolution",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "to_collateral",
+          "writable": true
+        },
+        {
+          "name": "registry",
+          "docs": [
+            "The keeper registry's registry PDA, signing through CPI."
+          ],
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "sell",
+      "discriminator": [
+        51,
+        230,
+        133,
+        164,
+        1,
+        127,
+        131,
+        173
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "yes_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "no_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "trader_collateral",
+          "writable": true
+        },
+        {
+          "name": "trader_yes",
+          "writable": true
+        },
+        {
+          "name": "trader_no",
+          "writable": true
+        },
+        {
+          "name": "trader",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "shares",
+          "type": "u64"
+        },
+        {
+          "name": "min_out",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "settle",
+      "docs": [
+        "Permissionless. Settles from the aggregator's window record once an",
+        "observation at or after `window_end` exists."
+      ],
+      "discriminator": [
+        175,
+        42,
+        185,
+        87,
+        144,
+        131,
+        102,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "feed",
+          "relations": [
+            "pool"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle_nest",
+      "docs": [
+        "Permissionless once both pools settled: move what the strict pool",
+        "owes the loose pool for their nested merges."
+      ],
+      "discriminator": [
+        0,
+        210,
+        94,
+        74,
+        93,
+        191,
+        6,
+        85
+      ],
+      "accounts": [
+        {
+          "name": "strict",
+          "writable": true
+        },
+        {
+          "name": "loose",
+          "writable": true
+        },
+        {
+          "name": "strict_vault",
+          "writable": true
+        },
+        {
+          "name": "loose_vault",
+          "writable": true
+        },
+        {
+          "name": "nest",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  110,
+                  101,
+                  115,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "strict"
+              },
+              {
+                "kind": "account",
+                "path": "loose"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "split",
+      "docs": [
+        "Collateral in, one YES and one NO per unit out."
+      ],
+      "discriminator": [
+        124,
+        189,
+        27,
+        43,
+        216,
+        40,
+        147,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "yes_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "no_mint",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "trader_collateral",
+          "writable": true
+        },
+        {
+          "name": "trader_yes",
+          "writable": true
+        },
+        {
+          "name": "trader_no",
+          "writable": true
+        },
+        {
+          "name": "trader",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "CanaryOrder",
+      "discriminator": [
+        78,
+        157,
+        117,
+        122,
+        235,
+        227,
+        167,
+        199
+      ]
+    },
+    {
+      "name": "Nest",
+      "discriminator": [
+        230,
+        248,
+        228,
+        97,
+        178,
+        146,
+        242,
+        39
+      ]
+    },
+    {
+      "name": "Pool",
+      "discriminator": [
+        241,
+        154,
+        109,
+        4,
+        17,
+        177,
+        109,
+        188
+      ]
+    },
+    {
+      "name": "Resolution",
+      "discriminator": [
+        31,
+        13,
+        235,
+        201,
+        17,
+        66,
+        5,
+        138
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Arbitraged",
+      "discriminator": [
+        195,
+        20,
+        229,
+        21,
+        164,
+        161,
+        100,
+        220
+      ]
+    },
+    {
+      "name": "CanaryOrderCancelled",
+      "discriminator": [
+        107,
+        155,
+        137,
+        65,
+        5,
+        20,
+        240,
+        2
+      ]
+    },
+    {
+      "name": "CanaryOrderPlaced",
+      "discriminator": [
+        229,
+        230,
+        178,
+        240,
+        181,
+        127,
+        138,
+        244
+      ]
+    },
+    {
+      "name": "CanaryOrdersMatched",
+      "discriminator": [
+        142,
+        222,
+        43,
+        194,
+        69,
+        56,
+        237,
+        36
+      ]
+    },
+    {
+      "name": "LpClaimed",
+      "discriminator": [
+        10,
+        0,
+        30,
+        33,
+        125,
+        180,
+        171,
+        129
+      ]
+    },
+    {
+      "name": "NestSettled",
+      "discriminator": [
+        41,
+        20,
+        83,
+        131,
+        102,
+        189,
+        163,
+        86
+      ]
+    },
+    {
+      "name": "NestedMerged",
+      "discriminator": [
+        14,
+        164,
+        193,
+        192,
+        17,
+        9,
+        254,
+        34
+      ]
+    },
+    {
+      "name": "OutcomeDisputed",
+      "discriminator": [
+        245,
+        28,
+        241,
+        123,
+        136,
+        138,
+        136,
+        108
+      ]
+    },
+    {
+      "name": "OutcomeProposed",
+      "discriminator": [
+        100,
+        79,
+        89,
+        60,
+        234,
+        81,
+        68,
+        43
+      ]
+    },
+    {
+      "name": "PoolCreated",
+      "discriminator": [
+        202,
+        44,
+        41,
+        88,
+        104,
+        220,
+        157,
+        82
+      ]
+    },
+    {
+      "name": "PoolFrozen",
+      "discriminator": [
+        128,
+        186,
+        182,
+        180,
+        215,
+        31,
+        85,
+        175
+      ]
+    },
+    {
+      "name": "PoolSettled",
+      "discriminator": [
+        71,
+        220,
+        136,
+        147,
+        65,
+        185,
+        90,
+        47
+      ]
+    },
+    {
+      "name": "Redeemed",
+      "discriminator": [
+        14,
+        29,
+        183,
+        71,
+        31,
+        165,
+        107,
+        38
+      ]
+    },
+    {
+      "name": "SetsChanged",
+      "discriminator": [
+        138,
+        5,
+        42,
+        192,
+        21,
+        155,
+        229,
+        29
+      ]
+    },
+    {
+      "name": "Traded",
+      "discriminator": [
+        225,
+        202,
+        73,
+        175,
+        147,
+        43,
+        160,
+        150
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "AmmBackendUnavailable",
+      "msg": "This pool's AMM backend is not available in this build"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidConfig",
+      "msg": "Invalid configuration"
+    },
+    {
+      "code": 6002,
+      "name": "UnknownWindow",
+      "msg": "Window not registered with the oracle aggregator, or already finalized"
+    },
+    {
+      "code": 6003,
+      "name": "WindowOpen",
+      "msg": "Window has not finished"
+    },
+    {
+      "code": 6004,
+      "name": "Frozen",
+      "msg": "Trading is frozen before expiry"
+    },
+    {
+      "code": 6005,
+      "name": "NotYetFrozen",
+      "msg": "Freeze has not started"
+    },
+    {
+      "code": 6006,
+      "name": "NotOpen",
+      "msg": "Pool is not open"
+    },
+    {
+      "code": 6007,
+      "name": "AlreadySettled",
+      "msg": "Pool already settled"
+    },
+    {
+      "code": 6008,
+      "name": "NotSettled",
+      "msg": "Pool not settled"
+    },
+    {
+      "code": 6009,
+      "name": "AlreadyClaimed",
+      "msg": "LP already claimed"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidSide",
+      "msg": "Side must be 0 (YES) or 1 (NO)"
+    },
+    {
+      "code": 6011,
+      "name": "InvalidAmount",
+      "msg": "Amount must be positive"
+    },
+    {
+      "code": 6012,
+      "name": "TradeTooLarge",
+      "msg": "Trade exceeds the per-trade cap"
+    },
+    {
+      "code": 6013,
+      "name": "Slippage",
+      "msg": "Slippage limit exceeded"
+    },
+    {
+      "code": 6014,
+      "name": "InsufficientLiquidity",
+      "msg": "Not enough liquidity"
+    },
+    {
+      "code": 6015,
+      "name": "Insolvent",
+      "msg": "Solvency check failed"
+    },
+    {
+      "code": 6016,
+      "name": "NotComparable",
+      "msg": "Pools are not comparable"
+    },
+    {
+      "code": 6017,
+      "name": "NoViolation",
+      "msg": "No monotonicity violation to arbitrage"
+    },
+    {
+      "code": 6018,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6019,
+      "name": "NotDesert",
+      "msg": "The perp exchange is not in Desert Mode"
+    },
+    {
+      "code": 6020,
+      "name": "NestOpen",
+      "msg": "Nested merges still open; settle them first"
+    },
+    {
+      "code": 6021,
+      "name": "NoMatch",
+      "msg": "Orders do not match"
+    },
+    {
+      "code": 6022,
+      "name": "WrongAccount",
+      "msg": "Account does not belong to the order owner or has the wrong mint"
+    },
+    {
+      "code": 6023,
+      "name": "NotMissing",
+      "msg": "The window's oracle record is not missing"
+    },
+    {
+      "code": 6024,
+      "name": "NotDisputable",
+      "msg": "Not disputable now"
+    },
+    {
+      "code": 6025,
+      "name": "NotFinalizable",
+      "msg": "Not finalizable yet"
+    },
+    {
+      "code": 6026,
+      "name": "NotRegistry",
+      "msg": "Signer is not the keeper registry"
+    }
+  ],
+  "types": [
+    {
+      "name": "Arbitraged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "strict",
+            "type": "pubkey"
+          },
+          {
+            "name": "loose",
+            "type": "pubkey"
+          },
+          {
+            "name": "shares",
+            "type": "u64"
+          },
+          {
+            "name": "cost",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CanaryOrder",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "buy",
+            "type": "bool"
+          },
+          {
+            "name": "price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "remaining",
+            "type": "u64"
+          },
+          {
+            "name": "escrow",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CanaryOrderCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "order",
+            "type": "pubkey"
+          },
+          {
+            "name": "returned",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CanaryOrderPlaced",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "order",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "buy",
+            "type": "bool"
+          },
+          {
+            "name": "price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CanaryOrdersMatched",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "order_a",
+            "type": "pubkey"
+          },
+          {
+            "name": "order_b",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreateArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "threshold_bps",
+            "type": "u32"
+          },
+          {
+            "name": "window_index",
+            "type": "u8"
+          },
+          {
+            "name": "window_start",
+            "type": "i64"
+          },
+          {
+            "name": "window_end",
+            "type": "i64"
+          },
+          {
+            "name": "liquidity",
+            "docs": [
+              "Starting pm-AMM liquidity L0, in whole collateral units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "init_price_bps",
+            "type": "u32"
+          },
+          {
+            "name": "freeze_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_trade_bps",
+            "docs": [
+              "Largest single trade as a share of current liquidity, in bps."
+            ],
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeedHealth",
+      "docs": [
+        "Public health of the trading feed, read by the risk controller."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "last_ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "divergence_streak",
+            "type": "u16"
+          },
+          {
+            "name": "sources",
+            "docs": [
+              "Fresh reference sources behind the last reference price."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "sb_used",
+            "docs": [
+              "1 if Switchboard was one of them."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "updates",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LpClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketFeed",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "switchboard_feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "pyth_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "max_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_ref_staleness_slots",
+            "type": "u64"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "i64"
+          },
+          {
+            "name": "demo_price",
+            "type": "i64"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "alert_bps",
+            "type": "u32"
+          },
+          {
+            "name": "head",
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "demo_mode",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                6
+              ]
+            }
+          },
+          {
+            "name": "health",
+            "type": {
+              "defined": {
+                "name": "FeedHealth"
+              }
+            }
+          },
+          {
+            "name": "ring",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Observation"
+                  }
+                },
+                128
+              ]
+            }
+          },
+          {
+            "name": "windows",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Window"
+                  }
+                },
+                24
+              ]
+            }
+          },
+          {
+            "name": "sb_weight",
+            "type": "u64"
+          },
+          {
+            "name": "min_publisher_stake",
+            "type": "u64"
+          },
+          {
+            "name": "max_pub_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "slash_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "strike_limit",
+            "type": "u16"
+          },
+          {
+            "name": "min_sources",
+            "type": "u8"
+          },
+          {
+            "name": "_pad2",
+            "type": {
+              "array": [
+                "u8",
+                1
+              ]
+            }
+          },
+          {
+            "name": "publishers",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Publisher"
+                  }
+                },
+                8
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Nest",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "strict",
+            "type": "pubkey"
+          },
+          {
+            "name": "loose",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "settled",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "NestSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "strict",
+            "type": "pubkey"
+          },
+          {
+            "name": "loose",
+            "type": "pubkey"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "NestedMerged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "strict",
+            "type": "pubkey"
+          },
+          {
+            "name": "loose",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Observation",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OutcomeDisputed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "disputer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OutcomeProposed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "outcome",
+            "type": "u8"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pool",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "no_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "threshold_bps",
+            "type": "u32"
+          },
+          {
+            "name": "window_index",
+            "type": "u8"
+          },
+          {
+            "name": "window_start",
+            "type": "i64"
+          },
+          {
+            "name": "window_end",
+            "type": "i64"
+          },
+          {
+            "name": "freeze_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_trade_bps",
+            "type": "u32"
+          },
+          {
+            "name": "l0",
+            "type": "i128"
+          },
+          {
+            "name": "u",
+            "type": "i128"
+          },
+          {
+            "name": "x",
+            "type": "i128"
+          },
+          {
+            "name": "y",
+            "type": "i128"
+          },
+          {
+            "name": "t_start",
+            "type": "i64"
+          },
+          {
+            "name": "now",
+            "type": "i64"
+          },
+          {
+            "name": "sets",
+            "type": "i128"
+          },
+          {
+            "name": "lp_yes",
+            "type": "i128"
+          },
+          {
+            "name": "lp_no",
+            "type": "i128"
+          },
+          {
+            "name": "volume",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "outcome",
+            "type": "u8"
+          },
+          {
+            "name": "settled_max_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "lp_claimed",
+            "type": "u8"
+          },
+          {
+            "name": "amm_kind",
+            "docs": [
+              "Market maker backend (see `backend`): 0 = native pm-AMM."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "amm_program",
+            "docs": [
+              "External AMM program when `amm_kind` is `AMM_EXTERNAL`; default otherwise."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "settled_via",
+            "docs": [
+              "VIA_ORACLE, VIA_PROPOSAL or VIA_VOTE."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "nest_in",
+            "docs": [
+              "Nested merges: collateral this (loose) pool paid ahead, and NO tokens",
+              "this (strict) pool's holders burned, with what it has since paid out."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "nest_out",
+            "type": "u64"
+          },
+          {
+            "name": "nest_out_paid",
+            "type": "u64"
+          },
+          {
+            "name": "nests_open",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "threshold_bps",
+            "type": "u32"
+          },
+          {
+            "name": "window_start",
+            "type": "i64"
+          },
+          {
+            "name": "window_end",
+            "type": "i64"
+          },
+          {
+            "name": "liquidity",
+            "type": "u64"
+          },
+          {
+            "name": "deposit",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolFrozen",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "outcome",
+            "type": "u8"
+          },
+          {
+            "name": "max_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Publisher",
+      "docs": [
+        "A staked reference publisher."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "docs": [
+              "Its keeper registry account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "docs": [
+              "Weight: stake at the last submission."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "strikes",
+            "type": "u16"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Redeemed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Resolution",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "outcome",
+            "type": "u8"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "proposed_ts",
+            "type": "i64"
+          },
+          {
+            "name": "disputer",
+            "type": "pubkey"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          },
+          {
+            "name": "proposer_reclaimed",
+            "type": "bool"
+          },
+          {
+            "name": "disputer_reclaimed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SetsChanged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "Positive for split, negative for merge."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Traded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "buy",
+            "type": "bool"
+          },
+          {
+            "name": "shares",
+            "type": "u64"
+          },
+          {
+            "name": "collateral",
+            "type": "u64"
+          },
+          {
+            "name": "price_yes_bps",
+            "docs": [
+              "YES price after the trade, in bps."
+            ],
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Window",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "start",
+            "type": "i64"
+          },
+          {
+            "name": "end",
+            "type": "i64"
+          },
+          {
+            "name": "last_obs_ts",
+            "type": "i64"
+          },
+          {
+            "name": "max_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "u32"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

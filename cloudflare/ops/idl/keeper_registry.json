@@ -1,0 +1,2283 @@
+{
+  "address": "5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy",
+  "metadata": {
+    "name": "keeper_registry",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Canary Markets: keeper staking, rate-limited task rewards via CPI crank wrappers, slashing for lapsed critical duties"
+  },
+  "instructions": [
+    {
+      "name": "claim_rewards",
+      "discriminator": [
+        4,
+        144,
+        132,
+        71,
+        116,
+        23,
+        151,
+        80
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "reward_vault",
+          "writable": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "owner_tokens",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "crank_events",
+      "docs": [
+        "Remaining accounts: maker margin accounts, as consume_events expects."
+      ],
+      "discriminator": [
+        146,
+        226,
+        154,
+        177,
+        120,
+        2,
+        109,
+        243
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "vault"
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "event_queue",
+          "writable": true
+        },
+        {
+          "name": "perp_program",
+          "address": "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph"
+        }
+      ],
+      "args": [
+        {
+          "name": "limit",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "crank_funding",
+      "discriminator": [
+        83,
+        30,
+        120,
+        80,
+        177,
+        60,
+        27,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "feed"
+        },
+        {
+          "name": "risk_market"
+        },
+        {
+          "name": "book"
+        },
+        {
+          "name": "perp_program",
+          "address": "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "crank_settle",
+      "discriminator": [
+        103,
+        68,
+        217,
+        130,
+        163,
+        137,
+        13,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "feed"
+        },
+        {
+          "name": "canary_program",
+          "address": "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "crank_update_feeds",
+      "discriminator": [
+        121,
+        174,
+        108,
+        193,
+        251,
+        40,
+        176,
+        1
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "market_feed",
+          "writable": true
+        },
+        {
+          "name": "price_update"
+        },
+        {
+          "name": "switchboard_feed"
+        },
+        {
+          "name": "oracle_program",
+          "address": "ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "crank_update_risk",
+      "docs": [
+        "Remaining accounts: the registered canary pools, as update_risk expects."
+      ],
+      "discriminator": [
+        86,
+        38,
+        204,
+        71,
+        244,
+        165,
+        157,
+        186
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "risk_market",
+          "writable": true
+        },
+        {
+          "name": "feed"
+        },
+        {
+          "name": "risk_oracle",
+          "writable": true
+        },
+        {
+          "name": "risk_program",
+          "address": "5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "execute_resolution",
+      "docs": [
+        "Execute a resolution vote: CPI the canary program with the voted",
+        "outcome, signed by the registry PDA. `to_collateral` belongs to the",
+        "side the vote agreed with."
+      ],
+      "discriminator": [
+        1,
+        21,
+        239,
+        205,
+        18,
+        197,
+        46,
+        72
+      ],
+      "accounts": [
+        {
+          "name": "proposal",
+          "writable": true
+        },
+        {
+          "name": "registry",
+          "relations": [
+            "proposal"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true
+        },
+        {
+          "name": "resolution",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true
+        },
+        {
+          "name": "to_collateral",
+          "writable": true
+        },
+        {
+          "name": "canary_program",
+          "address": "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "execute_slash",
+      "docs": [
+        "Execute a bond-slash vote: if it passed, CPI the perp engine to move",
+        "the bond into the insurance fund."
+      ],
+      "discriminator": [
+        15,
+        240,
+        38,
+        73,
+        175,
+        55,
+        88,
+        55
+      ],
+      "accounts": [
+        {
+          "name": "proposal",
+          "writable": true
+        },
+        {
+          "name": "registry",
+          "relations": [
+            "proposal"
+          ]
+        },
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true
+        },
+        {
+          "name": "perp_program",
+          "address": "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "init_registry",
+      "discriminator": [
+        131,
+        22,
+        4,
+        103,
+        24,
+        94,
+        163,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  103,
+                  105,
+                  115,
+                  116,
+                  114,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "stake_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "registry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "reward_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  119,
+                  97,
+                  114,
+                  100,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "registry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "RegistryArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "propose",
+      "docs": [
+        "A staked keeper opens a vote. `kind` 0: settle the disputed canary",
+        "pool `target` (choices 1 YES, 2 NO, 3 Void). `kind` 1: slash",
+        "`amount` of bonded perp market `target`'s listing bond (choices",
+        "0 no, 1 yes)."
+      ],
+      "discriminator": [
+        93,
+        253,
+        82,
+        168,
+        118,
+        33,
+        102,
+        90
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper"
+        },
+        {
+          "name": "proposal",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "target",
+          "type": "pubkey"
+        },
+        {
+          "name": "id",
+          "type": "u64"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "register",
+      "discriminator": [
+        211,
+        124,
+        67,
+        15,
+        211,
+        194,
+        178,
+        240
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "writable": true
+        },
+        {
+          "name": "stake_vault",
+          "writable": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  107,
+                  101,
+                  101,
+                  112,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "registry"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_tokens",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "release_duty",
+      "discriminator": [
+        214,
+        80,
+        230,
+        31,
+        102,
+        77,
+        219,
+        38
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "request_unstake",
+      "discriminator": [
+        44,
+        154,
+        110,
+        253,
+        160,
+        202,
+        54,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "slash_lapsed",
+      "docs": [
+        "Permissionless. Prove a lapse: the task has not been done for more",
+        "than its deadline while the keeper held duty. Slashes `slash_bps` of",
+        "the duty keeper's stake, half to the reporter, half to the reward",
+        "vault, and frees the duty."
+      ],
+      "discriminator": [
+        12,
+        165,
+        65,
+        134,
+        145,
+        63,
+        2,
+        57
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "writable": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "stake_vault",
+          "writable": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "reward_vault",
+          "writable": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "reporter_tokens",
+          "writable": true
+        },
+        {
+          "name": "reporter",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "slash_publisher",
+      "docs": [
+        "Permissionless. Slash a reference publisher whose price sat outside",
+        "the bound around the median for `strike_limit` updates in a row (the",
+        "oracle aggregator counts the strikes). Same split as a lapse: half to",
+        "the reporter, half to the reward vault. Then eject it from the set,",
+        "signing as the registry PDA, so it cannot be slashed twice."
+      ],
+      "discriminator": [
+        41,
+        55,
+        188,
+        148,
+        221,
+        130,
+        150,
+        120
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "writable": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "stake_vault",
+          "writable": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "reward_vault",
+          "writable": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "market_feed",
+          "writable": true
+        },
+        {
+          "name": "reporter_tokens",
+          "writable": true
+        },
+        {
+          "name": "reporter",
+          "signer": true
+        },
+        {
+          "name": "oracle_program",
+          "address": "ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "take_duty",
+      "docs": [
+        "Take duty for a critical task on `target`. Only one duty keeper per",
+        "task; a lapsed duty can be taken over after slashing."
+      ],
+      "discriminator": [
+        24,
+        67,
+        195,
+        176,
+        99,
+        213,
+        193,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "task",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "target",
+          "type": "pubkey"
+        },
+        {
+          "name": "max_gap_slots",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "vote",
+      "docs": [
+        "One vote per keeper, weighted by its stake."
+      ],
+      "discriminator": [
+        227,
+        110,
+        155,
+        23,
+        136,
+        126,
+        172,
+        25
+      ],
+      "accounts": [
+        {
+          "name": "proposal",
+          "writable": true
+        },
+        {
+          "name": "registry",
+          "relations": [
+            "proposal",
+            "keeper"
+          ]
+        },
+        {
+          "name": "keeper"
+        },
+        {
+          "name": "vote_record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  111,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "proposal"
+              },
+              {
+                "kind": "account",
+                "path": "keeper"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "choice",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_stake",
+      "docs": [
+        "After the cooldown, withdraw stake (slashes during the cooldown apply)."
+      ],
+      "discriminator": [
+        153,
+        8,
+        22,
+        138,
+        105,
+        176,
+        87,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "registry",
+          "writable": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "stake_vault",
+          "writable": true,
+          "relations": [
+            "registry"
+          ]
+        },
+        {
+          "name": "keeper",
+          "writable": true
+        },
+        {
+          "name": "owner_tokens",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "keeper"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Keeper",
+      "discriminator": [
+        127,
+        221,
+        194,
+        46,
+        120,
+        73,
+        144,
+        77
+      ]
+    },
+    {
+      "name": "Proposal",
+      "discriminator": [
+        26,
+        94,
+        189,
+        187,
+        116,
+        136,
+        53,
+        33
+      ]
+    },
+    {
+      "name": "Registry",
+      "discriminator": [
+        47,
+        174,
+        110,
+        246,
+        184,
+        182,
+        252,
+        218
+      ]
+    },
+    {
+      "name": "TaskState",
+      "discriminator": [
+        255,
+        33,
+        48,
+        249,
+        220,
+        80,
+        10,
+        9
+      ]
+    },
+    {
+      "name": "VoteRecord",
+      "discriminator": [
+        112,
+        9,
+        123,
+        165,
+        234,
+        9,
+        157,
+        167
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "DutyChanged",
+      "discriminator": [
+        63,
+        189,
+        19,
+        28,
+        215,
+        32,
+        91,
+        13
+      ]
+    },
+    {
+      "name": "KeeperSlashed",
+      "discriminator": [
+        40,
+        75,
+        247,
+        92,
+        165,
+        86,
+        81,
+        28
+      ]
+    },
+    {
+      "name": "KeeperStaked",
+      "discriminator": [
+        193,
+        218,
+        165,
+        124,
+        237,
+        111,
+        211,
+        213
+      ]
+    },
+    {
+      "name": "ProposalExecuted",
+      "discriminator": [
+        92,
+        213,
+        189,
+        201,
+        101,
+        83,
+        111,
+        83
+      ]
+    },
+    {
+      "name": "ProposalOpened",
+      "discriminator": [
+        118,
+        111,
+        242,
+        245,
+        53,
+        115,
+        95,
+        209
+      ]
+    },
+    {
+      "name": "PublisherSlashed",
+      "discriminator": [
+        110,
+        213,
+        27,
+        169,
+        132,
+        60,
+        160,
+        79
+      ]
+    },
+    {
+      "name": "RewardsClaimed",
+      "discriminator": [
+        75,
+        98,
+        88,
+        18,
+        219,
+        112,
+        88,
+        121
+      ]
+    },
+    {
+      "name": "TaskDone",
+      "discriminator": [
+        25,
+        129,
+        192,
+        197,
+        216,
+        68,
+        203,
+        119
+      ]
+    },
+    {
+      "name": "VoteCast",
+      "discriminator": [
+        39,
+        53,
+        195,
+        104,
+        188,
+        17,
+        225,
+        213
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidConfig",
+      "msg": "Invalid configuration"
+    },
+    {
+      "code": 6001,
+      "name": "VoteClosed",
+      "msg": "Vote closed or already executed"
+    },
+    {
+      "code": 6002,
+      "name": "VoteOpen",
+      "msg": "Vote still open without a majority"
+    },
+    {
+      "code": 6003,
+      "name": "StakeTooLow",
+      "msg": "Stake below minimum or unstaking"
+    },
+    {
+      "code": 6004,
+      "name": "Cooldown",
+      "msg": "Unstake cooldown not finished"
+    },
+    {
+      "code": 6005,
+      "name": "OnDuty",
+      "msg": "Keeper holds duties"
+    },
+    {
+      "code": 6006,
+      "name": "NothingOwed",
+      "msg": "Nothing owed"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidTask",
+      "msg": "Invalid task"
+    },
+    {
+      "code": 6008,
+      "name": "DutyTaken",
+      "msg": "Duty already taken"
+    },
+    {
+      "code": 6009,
+      "name": "NotOnDuty",
+      "msg": "Keeper is not on duty for this task"
+    },
+    {
+      "code": 6010,
+      "name": "Lapsed",
+      "msg": "Task has lapsed; duty cannot be released"
+    },
+    {
+      "code": 6011,
+      "name": "NotLapsed",
+      "msg": "Task has not lapsed"
+    },
+    {
+      "code": 6012,
+      "name": "NoWork",
+      "msg": "Crank did no work"
+    },
+    {
+      "code": 6013,
+      "name": "Overflow",
+      "msg": "Overflow"
+    },
+    {
+      "code": 6014,
+      "name": "NotSlashable",
+      "msg": "Publisher is not slashable"
+    }
+  ],
+  "types": [
+    {
+      "name": "DutyChanged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "task",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "on",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EventQueue",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "head",
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "seq",
+            "type": "u64"
+          },
+          {
+            "name": "events",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "FillEvent"
+                  }
+                },
+                128
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeedHealth",
+      "docs": [
+        "Public health of the trading feed, read by the risk controller."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "last_ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "divergence_streak",
+            "type": "u16"
+          },
+          {
+            "name": "sources",
+            "docs": [
+              "Fresh reference sources behind the last reference price."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "sb_used",
+            "docs": [
+              "1 if Switchboard was one of them."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "updates",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FillEvent",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "maker",
+            "type": "pubkey"
+          },
+          {
+            "name": "taker",
+            "type": "pubkey"
+          },
+          {
+            "name": "maker_order_id",
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          },
+          {
+            "name": "seq",
+            "type": "u64"
+          },
+          {
+            "name": "taker_side",
+            "docs": [
+              "Side of the taker: 0 bid (maker sold), 1 ask (maker bought)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Keeper",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "registry",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          },
+          {
+            "name": "owed",
+            "type": "u64"
+          },
+          {
+            "name": "slashed",
+            "type": "u64"
+          },
+          {
+            "name": "unstake_at",
+            "type": "i64"
+          },
+          {
+            "name": "duties",
+            "type": "u16"
+          },
+          {
+            "name": "tasks",
+            "type": {
+              "array": [
+                "u32",
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "KeeperSlashed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "task",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "lapse_slots",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "KeeperStaked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketFeed",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "switchboard_feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "pyth_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "max_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_ref_staleness_slots",
+            "type": "u64"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "i64"
+          },
+          {
+            "name": "demo_price",
+            "type": "i64"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "alert_bps",
+            "type": "u32"
+          },
+          {
+            "name": "head",
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "demo_mode",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                6
+              ]
+            }
+          },
+          {
+            "name": "health",
+            "type": {
+              "defined": {
+                "name": "FeedHealth"
+              }
+            }
+          },
+          {
+            "name": "ring",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Observation"
+                  }
+                },
+                128
+              ]
+            }
+          },
+          {
+            "name": "windows",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Window"
+                  }
+                },
+                24
+              ]
+            }
+          },
+          {
+            "name": "sb_weight",
+            "type": "u64"
+          },
+          {
+            "name": "min_publisher_stake",
+            "type": "u64"
+          },
+          {
+            "name": "max_pub_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "slash_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "strike_limit",
+            "type": "u16"
+          },
+          {
+            "name": "min_sources",
+            "type": "u8"
+          },
+          {
+            "name": "_pad2",
+            "type": {
+              "array": [
+                "u8",
+                1
+              ]
+            }
+          },
+          {
+            "name": "publishers",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Publisher"
+                  }
+                },
+                8
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Observation",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Proposal",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "registry",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "deadline",
+            "type": "i64"
+          },
+          {
+            "name": "tally",
+            "docs": [
+              "Stake behind each choice."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                4
+              ]
+            }
+          },
+          {
+            "name": "executed",
+            "type": "bool"
+          },
+          {
+            "name": "result",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProposalExecuted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proposal",
+            "type": "pubkey"
+          },
+          {
+            "name": "result",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProposalOpened",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proposal",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "deadline",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Publisher",
+      "docs": [
+        "A staked reference publisher."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "docs": [
+              "Its keeper registry account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "docs": [
+              "Weight: stake at the last submission."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "strikes",
+            "type": "u16"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PublisherSlashed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "market_feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Registry",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "reward_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "min_stake",
+            "type": "u64"
+          },
+          {
+            "name": "slash_bps",
+            "type": "u32"
+          },
+          {
+            "name": "rewards",
+            "type": {
+              "array": [
+                "u64",
+                5
+              ]
+            }
+          },
+          {
+            "name": "duty_bonus",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "total_stake",
+            "docs": [
+              "All registered stake, the denominator of governance votes."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RegistryArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "min_stake",
+            "type": "u64"
+          },
+          {
+            "name": "slash_bps",
+            "type": "u32"
+          },
+          {
+            "name": "rewards",
+            "docs": [
+              "Reward per task kind, in token base units."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                5
+              ]
+            }
+          },
+          {
+            "name": "duty_bonus",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RewardsClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TaskDone",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "reward",
+            "type": "u64"
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TaskState",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "last_keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "count",
+            "type": "u64"
+          },
+          {
+            "name": "duty",
+            "type": "pubkey"
+          },
+          {
+            "name": "duty_since",
+            "type": "u64"
+          },
+          {
+            "name": "max_gap_slots",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VoteCast",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proposal",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "choice",
+            "type": "u8"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VoteRecord",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "proposal",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "choice",
+            "type": "u8"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Window",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "start",
+            "type": "i64"
+          },
+          {
+            "name": "end",
+            "type": "i64"
+          },
+          {
+            "name": "last_obs_ts",
+            "type": "i64"
+          },
+          {
+            "name": "max_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "u32"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

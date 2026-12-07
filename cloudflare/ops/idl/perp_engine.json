@@ -1,0 +1,3766 @@
+{
+  "address": "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph",
+  "metadata": {
+    "name": "perp_engine",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Canary Markets: oracle-priced perpetuals against an LP vault, with live limits from the risk controller and reference failover"
+  },
+  "instructions": [
+    {
+      "name": "auto_deleverage",
+      "docs": [
+        "(4) Auto-deleveraging, only once insurance is exhausted: haircut the",
+        "unrealized profit of a profitable position by up to the outstanding",
+        "deficit. The keeper picks the highest `adl_score` (profit x leverage);",
+        "scores are emitted so anyone can audit the ranking."
+      ],
+      "discriminator": [
+        210,
+        69,
+        163,
+        148,
+        44,
+        245,
+        226,
+        170
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "market",
+            "counterparty"
+          ]
+        },
+        {
+          "name": "market"
+        },
+        {
+          "name": "feed",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "risk_market",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "counterparty",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "cancel_order",
+      "discriminator": [
+        95,
+        129,
+        237,
+        240,
+        8,
+        49,
+        223,
+        132
+      ],
+      "accounts": [
+        {
+          "name": "market"
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "margin",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "margin"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "order_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "check_bond",
+      "docs": [
+        "Permissionless: re-price the listing bond at the market's current",
+        "canary odds. A bonded market whose bond falls short is reduce-only",
+        "until topped up and checked again."
+      ],
+      "discriminator": [
+        234,
+        35,
+        0,
+        142,
+        146,
+        30,
+        223,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "risk_oracle"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "consume_events",
+      "docs": [
+        "Permissionless crank: apply queued maker fills. Remaining accounts:",
+        "the maker margin accounts of the next events, in order (each distinct",
+        "account once is enough)."
+      ],
+      "discriminator": [
+        221,
+        145,
+        177,
+        52,
+        31,
+        47,
+        63,
+        201
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "event_queue",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "limit",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "create_margin_account",
+      "discriminator": [
+        98,
+        114,
+        213,
+        184,
+        129,
+        89,
+        90,
+        185
+      ],
+      "accounts": [
+        {
+          "name": "exchange"
+        },
+        {
+          "name": "margin",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  103,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "exchange"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_market_bonded",
+      "docs": [
+        "Permissionless listing. The deployer brings its own oracle feed, risk",
+        "market and canary grid, and posts a bond of at least",
+        "`required_bond(base_bond, odds, bond_odds_mult_bps)`, where `odds` is",
+        "the market's own canary YES odds (smallest threshold, longest",
+        "horizon) from its risk oracle: a feed the canaries call risky costs",
+        "more to list. The market is isolated margin with its own OI cap."
+      ],
+      "discriminator": [
+        241,
+        72,
+        203,
+        42,
+        194,
+        131,
+        8,
+        194
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "exchange.n_markets",
+                "account": "Exchange"
+              }
+            ]
+          }
+        },
+        {
+          "name": "feed"
+        },
+        {
+          "name": "risk_market"
+        },
+        {
+          "name": "risk_oracle",
+          "docs": [
+            "verified by `canary_risk_oracle::read` in `bond_required`."
+          ]
+        },
+        {
+          "name": "book",
+          "writable": true
+        },
+        {
+          "name": "event_queue",
+          "writable": true
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deployer_collateral",
+          "writable": true
+        },
+        {
+          "name": "deployer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "InitMarketArgs"
+            }
+          }
+        },
+        {
+          "name": "bond",
+          "type": "u64"
+        },
+        {
+          "name": "max_oi_notional",
+          "type": "i128"
+        }
+      ]
+    },
+    {
+      "name": "deposit",
+      "discriminator": [
+        242,
+        35,
+        198,
+        137,
+        82,
+        225,
+        242,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "margin"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "margin",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  103,
+                  105,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "exchange"
+              },
+              {
+                "kind": "account",
+                "path": "margin.owner",
+                "account": "MarginAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_collateral",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "docs": [
+            "Anyone may top up any account."
+          ],
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "desert_exit",
+      "docs": [
+        "Desert Mode exit, signed by the owner alone, no keeper or frontend",
+        "needed: close every position at its market's settlement price and",
+        "withdraw the whole balance. A bankrupt balance is covered by",
+        "insurance, then recorded for auto-deleveraging. Remaining accounts:",
+        "(PerpMarket, EventQueue) for every market the account is in."
+      ],
+      "discriminator": [
+        245,
+        185,
+        59,
+        117,
+        154,
+        250,
+        64,
+        16
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "margin"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "margin",
+          "writable": true
+        },
+        {
+          "name": "owner_collateral",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "margin"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "distribute_fees",
+      "docs": [
+        "Permissionless: split accumulated trading fees between the insurance",
+        "fund, the protection vault (auto-hedging budget) and keeper rewards."
+      ],
+      "discriminator": [
+        120,
+        56,
+        27,
+        7,
+        53,
+        176,
+        113,
+        186
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "protection_fee_account",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "keeper_fee_account",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "fund_insurance",
+      "docs": [
+        "Anyone may add collateral to the insurance fund (the protection",
+        "program's insurance hedge returns canary payouts this way)."
+      ],
+      "discriminator": [
+        58,
+        216,
+        37,
+        162,
+        201,
+        50,
+        20,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "funder_collateral",
+          "writable": true
+        },
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "init_exchange",
+      "discriminator": [
+        191,
+        109,
+        156,
+        31,
+        0,
+        83,
+        194,
+        56
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  99,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "exchange"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "InitExchangeArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "init_market",
+      "discriminator": [
+        33,
+        253,
+        15,
+        116,
+        89,
+        25,
+        127,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "exchange.n_markets",
+                "account": "Exchange"
+              }
+            ]
+          }
+        },
+        {
+          "name": "feed"
+        },
+        {
+          "name": "risk_market"
+        },
+        {
+          "name": "book",
+          "docs": [
+            "Pre-allocated by the client (too large for CPI init)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "event_queue",
+          "writable": true
+        },
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "InitMarketArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "liquidate",
+      "docs": [
+        "Permissionless. Each call in a new slot while the target is",
+        "unhealthy adds a confirmation; once the required count is reached:",
+        "cancel the target's orders in this market, (1) close the needed size",
+        "through the book within the price band, (2) let the liquidator take",
+        "over any remainder at the index less a capped incentive, then",
+        "(3) cover a bankrupt account from insurance and queue any rest for",
+        "auto-deleveraging. Remaining accounts: (PerpMarket, MarketFeed,",
+        "RiskMarket) for every other market either account is in."
+      ],
+      "discriminator": [
+        223,
+        179,
+        226,
+        125,
+        48,
+        46,
+        39,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "market",
+            "target",
+            "liquidator_margin"
+          ]
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "feed",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "risk_market",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "event_queue",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "target",
+          "writable": true
+        },
+        {
+          "name": "liquidator_margin",
+          "writable": true
+        },
+        {
+          "name": "liquidator",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "max_lots",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "place_order",
+      "docs": [
+        "Remaining accounts: (PerpMarket, MarketFeed, RiskMarket) for every",
+        "other market the account holds a position or orders in."
+      ],
+      "discriminator": [
+        51,
+        194,
+        155,
+        175,
+        109,
+        130,
+        96,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "market",
+            "margin"
+          ]
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "feed",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "risk_market",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "event_queue",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "margin",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "margin"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "PlaceArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "post_solvency_root",
+      "docs": [
+        "A staked keeper posts the Merkle root of every margin account's",
+        "equity (leaf = sha256(0x00 | account | owner | equity i128 LE),",
+        "node = sha256(0x01 | left | right)) and the total liabilities. The",
+        "vault balance and the on-chain ledger are recorded here, read from",
+        "chain, so the collateral side is never self-reported."
+      ],
+      "discriminator": [
+        129,
+        223,
+        237,
+        218,
+        155,
+        16,
+        31,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "exchange"
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "solvency",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  118,
+                  101,
+                  110,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "exchange"
+              }
+            ]
+          }
+        },
+        {
+          "name": "keeper"
+        },
+        {
+          "name": "publisher",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "root",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "n_accounts",
+          "type": "u32"
+        },
+        {
+          "name": "liabilities",
+          "type": "i128"
+        },
+        {
+          "name": "snapshot_slot",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "repay_deficit",
+      "docs": [
+        "Anyone may pay down bad debt awaiting auto-deleveraging. The",
+        "protection vault's junior, then senior, tranche backstops through",
+        "this before ADL may touch profitable traders."
+      ],
+      "discriminator": [
+        247,
+        95,
+        58,
+        83,
+        199,
+        75,
+        189,
+        154
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "funder_collateral",
+          "writable": true
+        },
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "settle_market_desert",
+      "docs": [
+        "Permissionless, once per market in Desert Mode: fix the settlement",
+        "price at the reference TWAP over the last `DESERT_TWAP_SECS` of the",
+        "oracle ring (the last mark if the ring is empty)."
+      ],
+      "discriminator": [
+        167,
+        254,
+        32,
+        4,
+        1,
+        66,
+        16,
+        124
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "feed",
+          "relations": [
+            "market"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "slash_market_bond",
+      "docs": [
+        "Signed by the keeper registry after a passed stake vote: move part of",
+        "a bonded market's bond into the insurance fund and make the market",
+        "reduce-only."
+      ],
+      "discriminator": [
+        245,
+        59,
+        146,
+        3,
+        237,
+        77,
+        68,
+        38
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "registry",
+          "docs": [
+            "The keeper registry's registry PDA, signing through CPI."
+          ],
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "top_up_bond",
+      "discriminator": [
+        110,
+        37,
+        8,
+        119,
+        210,
+        231,
+        202,
+        197
+      ],
+      "accounts": [
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "bond_vault",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "funder_collateral",
+          "writable": true
+        },
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "trigger_desert_mode",
+      "docs": [
+        "Permissionless once no keeper crank has landed for",
+        "`desert_after_slots`. Irreversible: from here the exchange is",
+        "reduce-only and withdraw-only."
+      ],
+      "discriminator": [
+        64,
+        191,
+        11,
+        147,
+        11,
+        136,
+        214,
+        53
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_mark_funding",
+      "docs": [
+        "Permissionless: refresh the mark (EMA of book basis around the",
+        "index, bounded by oracle confidence) and accrue funding.",
+        "Marks the keeper heartbeat that Desert Mode watches (the refresh",
+        "needs a fresh oracle price, so it only lands while keepers run).",
+        "Frozen in Desert Mode."
+      ],
+      "discriminator": [
+        129,
+        232,
+        105,
+        160,
+        202,
+        194,
+        191,
+        64
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "feed",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "risk_market",
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "book",
+          "relations": [
+            "market"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "withdraw",
+      "docs": [
+        "Remaining accounts: (PerpMarket, MarketFeed, RiskMarket) for every",
+        "market the account holds a position or orders in, then each of those",
+        "markets' EventQueue in the same order. An account with matched fills",
+        "not yet applied cannot withdraw (no ghost fills)."
+      ],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "exchange",
+          "writable": true,
+          "relations": [
+            "margin"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "margin",
+          "writable": true
+        },
+        {
+          "name": "owner_collateral",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "margin"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "EventQueue",
+      "discriminator": [
+        41,
+        208,
+        116,
+        209,
+        173,
+        116,
+        141,
+        68
+      ]
+    },
+    {
+      "name": "Exchange",
+      "discriminator": [
+        30,
+        200,
+        220,
+        149,
+        3,
+        61,
+        104,
+        50
+      ]
+    },
+    {
+      "name": "MarginAccount",
+      "discriminator": [
+        133,
+        220,
+        173,
+        213,
+        179,
+        211,
+        43,
+        238
+      ]
+    },
+    {
+      "name": "OrderBook",
+      "discriminator": [
+        55,
+        230,
+        125,
+        218,
+        149,
+        39,
+        65,
+        248
+      ]
+    },
+    {
+      "name": "PerpMarket",
+      "discriminator": [
+        10,
+        223,
+        12,
+        44,
+        107,
+        245,
+        55,
+        247
+      ]
+    },
+    {
+      "name": "SolvencyRoot",
+      "discriminator": [
+        188,
+        9,
+        101,
+        169,
+        105,
+        72,
+        126,
+        98
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "BondChecked",
+      "discriminator": [
+        30,
+        92,
+        173,
+        159,
+        217,
+        230,
+        228,
+        105
+      ]
+    },
+    {
+      "name": "BondSlashed",
+      "discriminator": [
+        59,
+        7,
+        252,
+        195,
+        234,
+        156,
+        42,
+        54
+      ]
+    },
+    {
+      "name": "CollateralMoved",
+      "discriminator": [
+        54,
+        113,
+        80,
+        108,
+        2,
+        191,
+        63,
+        112
+      ]
+    },
+    {
+      "name": "DeficitRepaid",
+      "discriminator": [
+        41,
+        96,
+        31,
+        245,
+        11,
+        152,
+        131,
+        137
+      ]
+    },
+    {
+      "name": "Deleveraged",
+      "discriminator": [
+        34,
+        71,
+        31,
+        45,
+        212,
+        184,
+        131,
+        185
+      ]
+    },
+    {
+      "name": "DesertExited",
+      "discriminator": [
+        221,
+        111,
+        200,
+        2,
+        216,
+        11,
+        219,
+        117
+      ]
+    },
+    {
+      "name": "DesertModeTriggered",
+      "discriminator": [
+        81,
+        47,
+        186,
+        63,
+        206,
+        79,
+        184,
+        105
+      ]
+    },
+    {
+      "name": "EventsConsumed",
+      "discriminator": [
+        215,
+        189,
+        44,
+        221,
+        117,
+        199,
+        17,
+        252
+      ]
+    },
+    {
+      "name": "FeesDistributed",
+      "discriminator": [
+        209,
+        24,
+        174,
+        200,
+        236,
+        90,
+        154,
+        55
+      ]
+    },
+    {
+      "name": "Fill",
+      "discriminator": [
+        78,
+        225,
+        199,
+        154,
+        86,
+        219,
+        224,
+        169
+      ]
+    },
+    {
+      "name": "InsuranceFunded",
+      "discriminator": [
+        158,
+        72,
+        23,
+        80,
+        138,
+        56,
+        33,
+        206
+      ]
+    },
+    {
+      "name": "Liquidated",
+      "discriminator": [
+        231,
+        57,
+        55,
+        75,
+        0,
+        170,
+        246,
+        68
+      ]
+    },
+    {
+      "name": "LiquidationCheck",
+      "discriminator": [
+        49,
+        13,
+        254,
+        104,
+        101,
+        8,
+        71,
+        102
+      ]
+    },
+    {
+      "name": "LiquidationReceipt",
+      "discriminator": [
+        50,
+        117,
+        108,
+        22,
+        237,
+        182,
+        20,
+        154
+      ]
+    },
+    {
+      "name": "MarkUpdated",
+      "discriminator": [
+        71,
+        137,
+        62,
+        30,
+        195,
+        146,
+        203,
+        0
+      ]
+    },
+    {
+      "name": "MarketBonded",
+      "discriminator": [
+        180,
+        203,
+        67,
+        93,
+        254,
+        52,
+        62,
+        110
+      ]
+    },
+    {
+      "name": "MarketCreated",
+      "discriminator": [
+        88,
+        184,
+        130,
+        231,
+        226,
+        84,
+        6,
+        58
+      ]
+    },
+    {
+      "name": "MarketSettledDesert",
+      "discriminator": [
+        133,
+        52,
+        142,
+        62,
+        52,
+        166,
+        121,
+        104
+      ]
+    },
+    {
+      "name": "OrderCancelled",
+      "discriminator": [
+        108,
+        56,
+        128,
+        68,
+        168,
+        113,
+        168,
+        239
+      ]
+    },
+    {
+      "name": "OrderPlaced",
+      "discriminator": [
+        96,
+        130,
+        204,
+        234,
+        169,
+        219,
+        216,
+        227
+      ]
+    },
+    {
+      "name": "SolvencyRootPosted",
+      "discriminator": [
+        90,
+        173,
+        83,
+        143,
+        218,
+        231,
+        175,
+        121
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidConfig",
+      "msg": "Invalid configuration"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidAmount",
+      "msg": "Amount must be positive"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidOrder",
+      "msg": "Invalid order"
+    },
+    {
+      "code": 6003,
+      "name": "StalePrice",
+      "msg": "Oracle price is stale"
+    },
+    {
+      "code": 6004,
+      "name": "OutsideBand",
+      "msg": "Order price outside the oracle band"
+    },
+    {
+      "code": 6005,
+      "name": "ReduceOnly",
+      "msg": "Reduce-only"
+    },
+    {
+      "code": 6006,
+      "name": "OiCap",
+      "msg": "Open interest cap reached"
+    },
+    {
+      "code": 6007,
+      "name": "AccountCap",
+      "msg": "Account notional cap reached"
+    },
+    {
+      "code": 6008,
+      "name": "InsufficientCollateral",
+      "msg": "Insufficient collateral"
+    },
+    {
+      "code": 6009,
+      "name": "WouldCross",
+      "msg": "Post-only order would cross"
+    },
+    {
+      "code": 6010,
+      "name": "BookFull",
+      "msg": "Order book side is full"
+    },
+    {
+      "code": 6011,
+      "name": "QueueFull",
+      "msg": "Event queue is full; crank consume_events"
+    },
+    {
+      "code": 6012,
+      "name": "OrderNotFound",
+      "msg": "Order not found"
+    },
+    {
+      "code": 6013,
+      "name": "TooManyMarkets",
+      "msg": "Too many markets for one margin account"
+    },
+    {
+      "code": 6014,
+      "name": "MissingMarketAccounts",
+      "msg": "Market accounts for a held position are missing"
+    },
+    {
+      "code": 6015,
+      "name": "WrongExchange",
+      "msg": "Account belongs to another exchange"
+    },
+    {
+      "code": 6016,
+      "name": "PendingFills",
+      "msg": "Target has unprocessed fills; crank first"
+    },
+    {
+      "code": 6017,
+      "name": "NothingToLiquidate",
+      "msg": "No position to liquidate"
+    },
+    {
+      "code": 6018,
+      "name": "SelfLiquidation",
+      "msg": "Cannot liquidate yourself"
+    },
+    {
+      "code": 6019,
+      "name": "AdlNotNeeded",
+      "msg": "Auto-deleveraging not needed or not applicable"
+    },
+    {
+      "code": 6020,
+      "name": "Insolvent",
+      "msg": "Solvency check failed"
+    },
+    {
+      "code": 6021,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6022,
+      "name": "DesertMode",
+      "msg": "The exchange is in Desert Mode"
+    },
+    {
+      "code": 6023,
+      "name": "NotDesert",
+      "msg": "The exchange is not in Desert Mode"
+    },
+    {
+      "code": 6024,
+      "name": "KeepersAlive",
+      "msg": "Keepers are still cranking"
+    },
+    {
+      "code": 6025,
+      "name": "AlreadySettled",
+      "msg": "Market already settled"
+    },
+    {
+      "code": 6026,
+      "name": "NotSettled",
+      "msg": "Market not settled yet"
+    },
+    {
+      "code": 6027,
+      "name": "NotKeeper",
+      "msg": "Not a staked keeper"
+    },
+    {
+      "code": 6028,
+      "name": "NotRegistry",
+      "msg": "Signer is not the keeper registry"
+    },
+    {
+      "code": 6029,
+      "name": "BondTooSmall",
+      "msg": "Bond below what the canary odds require"
+    },
+    {
+      "code": 6030,
+      "name": "BadRiskOracle",
+      "msg": "Risk oracle missing, stale or for another market"
+    },
+    {
+      "code": 6031,
+      "name": "Isolated",
+      "msg": "Isolated markets cannot share a margin account"
+    },
+    {
+      "code": 6032,
+      "name": "BackstopWindow",
+      "msg": "Waiting for the protection backstop before ADL"
+    }
+  ],
+  "types": [
+    {
+      "name": "BondChecked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "required",
+            "type": "u64"
+          },
+          {
+            "name": "short",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BondSlashed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "bond_left",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CollateralMoved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeficitRepaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "by",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "deficit_left",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Deleveraged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "haircut",
+            "type": "i128"
+          },
+          {
+            "name": "adl_score",
+            "type": "i128"
+          },
+          {
+            "name": "deficit_left",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DesertExited",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "pnl",
+            "type": "i128"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          },
+          {
+            "name": "insurance_used",
+            "type": "i128"
+          },
+          {
+            "name": "deficit_added",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DesertModeTriggered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "last_crank_slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EventQueue",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "head",
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "seq",
+            "type": "u64"
+          },
+          {
+            "name": "events",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "FillEvent"
+                  }
+                },
+                128
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "EventsConsumed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "count",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Exchange",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "protection_fee_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper_fee_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "insurance",
+            "type": "i128"
+          },
+          {
+            "name": "fee_pool",
+            "type": "i128"
+          },
+          {
+            "name": "total_collateral",
+            "docs": [
+              "Algebraic sum of all margin account collateral."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "adl_deficit",
+            "docs": [
+              "Bad debt beyond the insurance fund, awaiting auto-deleveraging."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "n_markets",
+            "type": "u16"
+          },
+          {
+            "name": "insurance_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "protection_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "keeper_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "desert",
+            "docs": [
+              "1 once Desert Mode is triggered. At byte `DESERT_FLAG_OFFSET`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "desert_slot",
+            "type": "u64"
+          },
+          {
+            "name": "desert_ts",
+            "type": "i64"
+          },
+          {
+            "name": "last_crank_slot",
+            "docs": [
+              "Last slot a keeper crank landed (mark and funding refresh or a",
+              "liquidation, both of which need a fresh oracle price)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "desert_after_slots",
+            "type": "u64"
+          },
+          {
+            "name": "pnl_settled",
+            "docs": [
+              "Net trading PnL and funding credited to collateral (see the solvency",
+              "note in the crate docs)."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "deficit_since_slot",
+            "docs": [
+              "Slot the current bad debt first appeared."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "base_bond",
+            "type": "u64"
+          },
+          {
+            "name": "bond_odds_mult_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeedHealth",
+      "docs": [
+        "Public health of the trading feed, read by the risk controller."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "last_ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "divergence_streak",
+            "type": "u16"
+          },
+          {
+            "name": "sources",
+            "docs": [
+              "Fresh reference sources behind the last reference price."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "sb_used",
+            "docs": [
+              "1 if Switchboard was one of them."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "updates",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeesDistributed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "insurance",
+            "type": "i128"
+          },
+          {
+            "name": "protection",
+            "type": "u64"
+          },
+          {
+            "name": "keepers",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Fill",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "maker",
+            "type": "pubkey"
+          },
+          {
+            "name": "taker",
+            "type": "pubkey"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          },
+          {
+            "name": "taker_side",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FillEvent",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "maker",
+            "type": "pubkey"
+          },
+          {
+            "name": "taker",
+            "type": "pubkey"
+          },
+          {
+            "name": "maker_order_id",
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          },
+          {
+            "name": "seq",
+            "type": "u64"
+          },
+          {
+            "name": "taker_side",
+            "docs": [
+              "Side of the taker: 0 bid (maker sold), 1 ask (maker bought)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitExchangeArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "protection_fee_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper_fee_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "insurance_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "protection_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "keeper_share_bps",
+            "type": "u16"
+          },
+          {
+            "name": "desert_after_slots",
+            "docs": [
+              "Slots without a keeper crank before anyone may trigger Desert Mode",
+              "(0 disables it)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "base_bond",
+            "docs": [
+              "Minimum listing bond for a permissionless market, collateral base units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bond_odds_mult_bps",
+            "docs": [
+              "Extra bond per unit of canary odds, in bps of the base bond",
+              "(100 000 = ten extra base bonds at certain failure)."
+            ],
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitMarketArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tick_size",
+            "docs": [
+              "Price tick, raw 1e12 fixed point quote per base."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "lot_size",
+            "docs": [
+              "Size lot, raw 1e12 fixed point base."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "im_bps",
+            "type": "u32"
+          },
+          {
+            "name": "mm_bps",
+            "type": "u32"
+          },
+          {
+            "name": "taker_fee_bps",
+            "type": "u32"
+          },
+          {
+            "name": "band_bps",
+            "docs": [
+              "Orders must be within this distance of the oracle index."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "max_price_age_secs",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InsuranceFunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "insurance",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Liquidated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "liquidator",
+            "type": "pubkey"
+          },
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "via_book",
+            "type": "u64"
+          },
+          {
+            "name": "taken_over",
+            "type": "u64"
+          },
+          {
+            "name": "liquidator_fee",
+            "type": "i128"
+          },
+          {
+            "name": "insurance_fee",
+            "type": "i128"
+          },
+          {
+            "name": "insurance_used",
+            "type": "i128"
+          },
+          {
+            "name": "adl_deficit_added",
+            "type": "i128"
+          },
+          {
+            "name": "index_is_reference",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LiquidationCheck",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "confirmations",
+            "type": "u8"
+          },
+          {
+            "name": "required",
+            "type": "u8"
+          },
+          {
+            "name": "healthy",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LiquidationReceipt",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "unix_ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading_price",
+            "type": "i128"
+          },
+          {
+            "name": "reference_price",
+            "type": "i128"
+          },
+          {
+            "name": "mark_price",
+            "type": "i128"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "equity_at_trading",
+            "type": "i128"
+          },
+          {
+            "name": "maintenance_at_trading",
+            "type": "i128"
+          },
+          {
+            "name": "margin_ratio_trading_bps",
+            "type": "u64"
+          },
+          {
+            "name": "equity_at_reference",
+            "type": "i128"
+          },
+          {
+            "name": "maintenance_at_reference",
+            "type": "i128"
+          },
+          {
+            "name": "margin_ratio_reference_bps",
+            "type": "u64"
+          },
+          {
+            "name": "unhealthy_at_trading",
+            "type": "bool"
+          },
+          {
+            "name": "unhealthy_at_reference",
+            "type": "bool"
+          },
+          {
+            "name": "dual_feed_required",
+            "docs": [
+              "A held market was diverging, so both feeds had to agree."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "confirmations",
+            "type": "u8"
+          },
+          {
+            "name": "required",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarginAccount",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "exchange",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral",
+            "type": "i128"
+          },
+          {
+            "name": "slots",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "SlotData"
+                  }
+                },
+                8
+              ]
+            }
+          },
+          {
+            "name": "liq_count",
+            "type": "u8"
+          },
+          {
+            "name": "liq_last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "isolated",
+            "docs": [
+              "1 while the account holds an isolated (bonded) market."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarkUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "mark",
+            "type": "i128"
+          },
+          {
+            "name": "cum_funding",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketBonded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "deployer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "required",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u16"
+          },
+          {
+            "name": "feed",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketFeed",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "switchboard_feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "pyth_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "max_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_ref_staleness_slots",
+            "type": "u64"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "i64"
+          },
+          {
+            "name": "demo_price",
+            "type": "i64"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "alert_bps",
+            "type": "u32"
+          },
+          {
+            "name": "head",
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "demo_mode",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                6
+              ]
+            }
+          },
+          {
+            "name": "health",
+            "type": {
+              "defined": {
+                "name": "FeedHealth"
+              }
+            }
+          },
+          {
+            "name": "ring",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Observation"
+                  }
+                },
+                128
+              ]
+            }
+          },
+          {
+            "name": "windows",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Window"
+                  }
+                },
+                24
+              ]
+            }
+          },
+          {
+            "name": "sb_weight",
+            "type": "u64"
+          },
+          {
+            "name": "min_publisher_stake",
+            "type": "u64"
+          },
+          {
+            "name": "max_pub_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "slash_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "strike_limit",
+            "type": "u16"
+          },
+          {
+            "name": "min_sources",
+            "type": "u8"
+          },
+          {
+            "name": "_pad2",
+            "type": {
+              "array": [
+                "u8",
+                1
+              ]
+            }
+          },
+          {
+            "name": "publishers",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Publisher"
+                  }
+                },
+                8
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketSettledDesert",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "price",
+            "type": "i128"
+          },
+          {
+            "name": "from_twap",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Observation",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Order",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "Owner's margin account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          },
+          {
+            "name": "client_id",
+            "type": "u64"
+          },
+          {
+            "name": "reduce_only",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "OrderBook",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "next_id",
+            "type": "u64"
+          },
+          {
+            "name": "n_bids",
+            "type": "u32"
+          },
+          {
+            "name": "n_asks",
+            "type": "u32"
+          },
+          {
+            "name": "bids",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Order"
+                  }
+                },
+                64
+              ]
+            }
+          },
+          {
+            "name": "asks",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Order"
+                  }
+                },
+                64
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "OrderCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "order_id",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OrderPlaced",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "order_type",
+            "type": "u8"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "size",
+            "type": "u64"
+          },
+          {
+            "name": "filled",
+            "type": "u64"
+          },
+          {
+            "name": "client_id",
+            "type": "u64"
+          },
+          {
+            "name": "index_is_reference",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpMarket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "exchange",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "risk_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "book",
+            "type": "pubkey"
+          },
+          {
+            "name": "event_queue",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u16"
+          },
+          {
+            "name": "tick_size",
+            "type": "i128"
+          },
+          {
+            "name": "lot_size",
+            "type": "i128"
+          },
+          {
+            "name": "im_weight",
+            "type": "i128"
+          },
+          {
+            "name": "mm_weight",
+            "type": "i128"
+          },
+          {
+            "name": "taker_fee",
+            "type": "i128"
+          },
+          {
+            "name": "band_bps",
+            "type": "u32"
+          },
+          {
+            "name": "max_price_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "ema_basis",
+            "type": "i128"
+          },
+          {
+            "name": "mark",
+            "type": "i128"
+          },
+          {
+            "name": "cum_funding",
+            "type": "i128"
+          },
+          {
+            "name": "funding_last_ts",
+            "type": "i64"
+          },
+          {
+            "name": "ema_mark",
+            "docs": [
+              "EMA of the mark, for the per-update move cap."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "last_mid_ts",
+            "docs": [
+              "Unix seconds of the last refresh that saw a two-sided book."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "mark_basis",
+            "docs": [
+              "Mark minus index at the last refresh."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "ema_premium",
+            "docs": [
+              "EMA of the sampled funding premium."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "oi_long",
+            "type": "i128"
+          },
+          {
+            "name": "oi_short",
+            "type": "i128"
+          },
+          {
+            "name": "volume",
+            "type": "u128"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "settle_price",
+            "docs": [
+              "Desert Mode settlement price (0 until settled)."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "isolated",
+            "docs": [
+              "Bonded markets: isolated margin, the listing bond and its vault."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bond_short",
+            "docs": [
+              "1 when the bond is below what the current canary odds require."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "deployer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "max_oi_notional",
+            "docs": [
+              "Notional OI cap for this asset (0 = only the risk controller's cap)."
+            ],
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlaceArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "side",
+            "docs": [
+              "0 bid, 1 ask."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "order_type",
+            "docs": [
+              "0 limit, 1 market, 2 post-only, 3 IOC."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "price",
+            "docs": [
+              "Limit price in ticks (worst acceptable price for market orders)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "size",
+            "docs": [
+              "Size in lots."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "client_id",
+            "type": "u64"
+          },
+          {
+            "name": "reduce_only",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Publisher",
+      "docs": [
+        "A staked reference publisher."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "docs": [
+              "Its keeper registry account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "docs": [
+              "Weight: stake at the last submission."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "strikes",
+            "type": "u16"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiskMarket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "n_thresholds",
+            "type": "u8"
+          },
+          {
+            "name": "n_horizons",
+            "type": "u8"
+          },
+          {
+            "name": "thresholds_bps",
+            "type": {
+              "array": [
+                "u32",
+                6
+              ]
+            }
+          },
+          {
+            "name": "horizons_secs",
+            "type": {
+              "array": [
+                "u32",
+                6
+              ]
+            }
+          },
+          {
+            "name": "pools",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "pubkey",
+                    6
+                  ]
+                },
+                6
+              ]
+            }
+          },
+          {
+            "name": "oi_cap",
+            "type": "u64"
+          },
+          {
+            "name": "account_cap",
+            "type": "u64"
+          },
+          {
+            "name": "ema",
+            "type": "i128"
+          },
+          {
+            "name": "state",
+            "type": "u8"
+          },
+          {
+            "name": "pending",
+            "type": "u8"
+          },
+          {
+            "name": "pending_count",
+            "type": "u16"
+          },
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "max_leverage",
+            "type": "i128"
+          },
+          {
+            "name": "oi_cap_live",
+            "type": "i128"
+          },
+          {
+            "name": "account_cap_live",
+            "type": "i128"
+          },
+          {
+            "name": "margin_mult",
+            "type": "i128"
+          },
+          {
+            "name": "reduce_only",
+            "type": "u8"
+          },
+          {
+            "name": "last_score",
+            "type": "i128"
+          },
+          {
+            "name": "last_surface",
+            "type": "i128"
+          },
+          {
+            "name": "last_deviation",
+            "type": "i128"
+          },
+          {
+            "name": "last_conf",
+            "type": "i128"
+          },
+          {
+            "name": "last_streak",
+            "type": "i128"
+          },
+          {
+            "name": "last_stale",
+            "type": "u8"
+          },
+          {
+            "name": "live_cells",
+            "type": "u8"
+          },
+          {
+            "name": "updates",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SlotData",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "u16"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "base",
+            "type": "i128"
+          },
+          {
+            "name": "quote",
+            "type": "i128"
+          },
+          {
+            "name": "last_cum_funding",
+            "type": "i128"
+          },
+          {
+            "name": "open_bids",
+            "type": "i128"
+          },
+          {
+            "name": "open_asks",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SolvencyRoot",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "exchange",
+            "type": "pubkey"
+          },
+          {
+            "name": "root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "n_accounts",
+            "type": "u32"
+          },
+          {
+            "name": "liabilities",
+            "docs": [
+              "Sum of account equities in the tree (Fp raw)."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "vault_balance",
+            "docs": [
+              "Vault token balance read on chain when posted."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "insurance",
+            "type": "i128"
+          },
+          {
+            "name": "fee_pool",
+            "type": "i128"
+          },
+          {
+            "name": "adl_deficit",
+            "type": "i128"
+          },
+          {
+            "name": "snapshot_slot",
+            "type": "u64"
+          },
+          {
+            "name": "posted_slot",
+            "type": "u64"
+          },
+          {
+            "name": "posted_ts",
+            "type": "i64"
+          },
+          {
+            "name": "publisher",
+            "type": "pubkey"
+          },
+          {
+            "name": "seq",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SolvencyRootPosted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "n_accounts",
+            "type": "u32"
+          },
+          {
+            "name": "liabilities",
+            "type": "i128"
+          },
+          {
+            "name": "vault_balance",
+            "type": "u64"
+          },
+          {
+            "name": "snapshot_slot",
+            "type": "u64"
+          },
+          {
+            "name": "seq",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Window",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "start",
+            "type": "i64"
+          },
+          {
+            "name": "end",
+            "type": "i64"
+          },
+          {
+            "name": "last_obs_ts",
+            "type": "i64"
+          },
+          {
+            "name": "max_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "u32"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

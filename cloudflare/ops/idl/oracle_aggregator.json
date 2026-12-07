@@ -1,0 +1,1254 @@
+{
+  "address": "ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk",
+  "metadata": {
+    "name": "oracle_aggregator",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Canary Markets: trading feed (Pyth) and independent reference (Switchboard On-Demand) aggregation, divergence tracking and canary windows"
+  },
+  "instructions": [
+    {
+      "name": "eject_publisher",
+      "docs": [
+        "Only the keeper registry (signing with its registry PDA) may eject a",
+        "publisher, and only one with `strike_limit` strikes: it slashes first."
+      ],
+      "discriminator": [
+        97,
+        27,
+        92,
+        238,
+        56,
+        93,
+        154,
+        147
+      ],
+      "accounts": [
+        {
+          "name": "market_feed",
+          "writable": true
+        },
+        {
+          "name": "registry",
+          "docs": [
+            "The keeper registry's registry PDA, signing through CPI."
+          ],
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "init_market_feed",
+      "discriminator": [
+        95,
+        53,
+        199,
+        102,
+        185,
+        200,
+        254,
+        76
+      ],
+      "accounts": [
+        {
+          "name": "market_feed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "args.market_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "InitArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "open_window",
+      "docs": [
+        "Open a canary window `[start, end)`. Permissionless (the canary",
+        "program calls it when it rolls a window); bounded by `MAX_WINDOWS`."
+      ],
+      "discriminator": [
+        51,
+        40,
+        53,
+        181,
+        170,
+        43,
+        128,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "market_feed",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "start",
+          "type": "i64"
+        },
+        {
+          "name": "end",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "register_publisher",
+      "docs": [
+        "Join the publisher set. The signer must own a keeper registry stake of",
+        "at least `min_publisher_stake` that is not unstaking."
+      ],
+      "discriminator": [
+        144,
+        151,
+        194,
+        252,
+        185,
+        4,
+        145,
+        252
+      ],
+      "accounts": [
+        {
+          "name": "market_feed",
+          "writable": true
+        },
+        {
+          "name": "keeper"
+        },
+        {
+          "name": "authority",
+          "signer": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_reference_config",
+      "docs": [
+        "Admin: tune the reference sources."
+      ],
+      "discriminator": [
+        179,
+        247,
+        154,
+        82,
+        175,
+        181,
+        38,
+        201
+      ],
+      "accounts": [
+        {
+          "name": "market_feed",
+          "writable": true
+        },
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "market_feed"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "cfg",
+          "type": {
+            "defined": {
+              "name": "ReferenceConfig"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "submit_price",
+      "docs": [
+        "A publisher posts its price (9 decimals), typically the median of major",
+        "exchanges. Its weight is refreshed from its current stake."
+      ],
+      "discriminator": [
+        112,
+        103,
+        51,
+        82,
+        177,
+        11,
+        102,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "market_feed",
+          "writable": true
+        },
+        {
+          "name": "keeper"
+        },
+        {
+          "name": "authority",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "price",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "update_feeds",
+      "docs": [
+        "Permissionless: read both oracles, validate, record."
+      ],
+      "discriminator": [
+        28,
+        172,
+        63,
+        212,
+        44,
+        119,
+        78,
+        71
+      ],
+      "accounts": [
+        {
+          "name": "market_feed",
+          "writable": true
+        },
+        {
+          "name": "price_update"
+        },
+        {
+          "name": "switchboard_feed",
+          "docs": [
+            "Switchboard On-Demand feed before the data is parsed."
+          ]
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "MarketFeed",
+      "discriminator": [
+        211,
+        226,
+        207,
+        240,
+        105,
+        205,
+        231,
+        229
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "DemoPriceSet",
+      "discriminator": [
+        119,
+        103,
+        177,
+        33,
+        71,
+        73,
+        51,
+        129
+      ]
+    },
+    {
+      "name": "FeedUpdated",
+      "discriminator": [
+        200,
+        60,
+        190,
+        86,
+        247,
+        9,
+        50,
+        81
+      ]
+    },
+    {
+      "name": "PriceRejected",
+      "discriminator": [
+        91,
+        87,
+        96,
+        86,
+        46,
+        165,
+        120,
+        179
+      ]
+    },
+    {
+      "name": "PublisherChanged",
+      "discriminator": [
+        210,
+        152,
+        139,
+        227,
+        148,
+        108,
+        1,
+        164
+      ]
+    },
+    {
+      "name": "ReferenceComputed",
+      "discriminator": [
+        133,
+        46,
+        8,
+        86,
+        193,
+        0,
+        238,
+        112
+      ]
+    },
+    {
+      "name": "WindowOpened",
+      "discriminator": [
+        159,
+        141,
+        177,
+        171,
+        68,
+        255,
+        97,
+        133
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidConfig",
+      "msg": "Invalid configuration"
+    },
+    {
+      "code": 6001,
+      "name": "StaleTradingPrice",
+      "msg": "Trading price is stale"
+    },
+    {
+      "code": 6002,
+      "name": "StaleReferencePrice",
+      "msg": "Reference price is stale"
+    },
+    {
+      "code": 6003,
+      "name": "ConfidenceTooWide",
+      "msg": "Trading price confidence interval too wide"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidPrice",
+      "msg": "Price must be positive"
+    },
+    {
+      "code": 6005,
+      "name": "WrongReferenceFeed",
+      "msg": "Reference feed account does not match the market"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidWindow",
+      "msg": "Invalid canary window"
+    },
+    {
+      "code": 6007,
+      "name": "NoFreeWindow",
+      "msg": "No free window slot"
+    },
+    {
+      "code": 6008,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6009,
+      "name": "NotPublisher",
+      "msg": "Not a registered publisher for this market"
+    },
+    {
+      "code": 6010,
+      "name": "StakeTooLow",
+      "msg": "Publisher stake below the minimum"
+    },
+    {
+      "code": 6011,
+      "name": "AlreadyPublisher",
+      "msg": "Already a publisher"
+    },
+    {
+      "code": 6012,
+      "name": "PublisherSetFull",
+      "msg": "Publisher set is full"
+    },
+    {
+      "code": 6013,
+      "name": "NotRegistry",
+      "msg": "Only the keeper registry may eject a publisher"
+    },
+    {
+      "code": 6014,
+      "name": "NotSlashable",
+      "msg": "Publisher has not reached the strike limit"
+    }
+  ],
+  "types": [
+    {
+      "name": "DemoPriceSet",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "enabled",
+            "type": "bool"
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeedHealth",
+      "docs": [
+        "Public health of the trading feed, read by the risk controller."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "last_ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "divergence_streak",
+            "type": "u16"
+          },
+          {
+            "name": "sources",
+            "docs": [
+              "Fresh reference sources behind the last reference price."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "sb_used",
+            "docs": [
+              "1 if Switchboard was one of them."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "updates",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeedUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "divergence_streak",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "pyth_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "switchboard_feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "max_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_ref_staleness_slots",
+            "type": "u64"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "alert_bps",
+            "type": "u32"
+          },
+          {
+            "name": "reference",
+            "type": {
+              "defined": {
+                "name": "ReferenceConfig"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarketFeed",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "switchboard_feed",
+            "type": "pubkey"
+          },
+          {
+            "name": "pyth_feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "max_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "max_ref_staleness_slots",
+            "type": "u64"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "i64"
+          },
+          {
+            "name": "demo_price",
+            "type": "i64"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u32"
+          },
+          {
+            "name": "alert_bps",
+            "type": "u32"
+          },
+          {
+            "name": "head",
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "demo_mode",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                6
+              ]
+            }
+          },
+          {
+            "name": "health",
+            "type": {
+              "defined": {
+                "name": "FeedHealth"
+              }
+            }
+          },
+          {
+            "name": "ring",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Observation"
+                  }
+                },
+                128
+              ]
+            }
+          },
+          {
+            "name": "windows",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Window"
+                  }
+                },
+                24
+              ]
+            }
+          },
+          {
+            "name": "sb_weight",
+            "type": "u64"
+          },
+          {
+            "name": "min_publisher_stake",
+            "type": "u64"
+          },
+          {
+            "name": "max_pub_age_secs",
+            "type": "i64"
+          },
+          {
+            "name": "slash_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "strike_limit",
+            "type": "u16"
+          },
+          {
+            "name": "min_sources",
+            "type": "u8"
+          },
+          {
+            "name": "_pad2",
+            "type": {
+              "array": [
+                "u8",
+                1
+              ]
+            }
+          },
+          {
+            "name": "publishers",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Publisher"
+                  }
+                },
+                8
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Observation",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "trading",
+            "type": "i64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "deviation_bps",
+            "type": "u32"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceFeedMessage",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed_id",
+            "docs": [
+              "`FeedId` but avoid the type alias because of compatibility issues with Anchor's `idl-build` feature."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "conf",
+            "type": "u64"
+          },
+          {
+            "name": "exponent",
+            "type": "i32"
+          },
+          {
+            "name": "publish_time",
+            "docs": [
+              "The timestamp of this price update in seconds"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "prev_publish_time",
+            "docs": [
+              "The timestamp of the previous price update. This field is intended to allow users to",
+              "identify the single unique price update for any moment in time:",
+              "for any time t, the unique update is the one such that prev_publish_time < t <= publish_time.",
+              "",
+              "Note that there may not be such an update while we are migrating to the new message-sending logic,",
+              "as some price updates on pythnet may not be sent to other chains (because the message-sending",
+              "logic may not have triggered). We can solve this problem by making the message-sending mandatory",
+              "(which we can do once publishers have migrated over).",
+              "",
+              "Additionally, this field may be equal to publish_time if the message is sent on a slot where",
+              "where the aggregation was unsuccesful. This problem will go away once all publishers have",
+              "migrated over to a recent version of pyth-agent."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "ema_price",
+            "type": "i64"
+          },
+          {
+            "name": "ema_conf",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceRejected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "reason",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceUpdateV2",
+      "docs": [
+        "A price update account. This account is used by the Pyth Receiver program to store a verified price update from a Pyth price feed.",
+        "It contains:",
+        "- `write_authority`: The write authority for this account. This authority can close this account to reclaim rent or update the account to contain a different price update.",
+        "- `verification_level`: The [`VerificationLevel`] of this price update. This represents how many Wormhole guardian signatures have been verified for this price update.",
+        "- `price_message`: The actual price update.",
+        "- `posted_slot`: The slot at which this price update was posted."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "write_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "verification_level",
+            "type": {
+              "defined": {
+                "name": "VerificationLevel"
+              }
+            }
+          },
+          {
+            "name": "price_message",
+            "type": {
+              "defined": {
+                "name": "PriceFeedMessage"
+              }
+            }
+          },
+          {
+            "name": "posted_slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Publisher",
+      "docs": [
+        "A staked reference publisher."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "docs": [
+              "Its keeper registry account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake",
+            "docs": [
+              "Weight: stake at the last submission."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          },
+          {
+            "name": "strikes",
+            "type": "u16"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PublisherChanged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "stake",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReferenceComputed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "reference",
+            "type": "i64"
+          },
+          {
+            "name": "sources",
+            "type": "u8"
+          },
+          {
+            "name": "switchboard",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReferenceConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "sb_weight",
+            "docs": [
+              "Weight of the Switchboard feed in the median, in stake units. 0 leaves it out."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "min_sources",
+            "docs": [
+              "Fresh sources needed for a reference price."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "max_pub_age_secs",
+            "docs": [
+              "A publisher price older than this is not used."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "min_publisher_stake",
+            "docs": [
+              "Stake needed to join the publisher set."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slash_dev_bps",
+            "docs": [
+              "A publisher further than this from the median earns a strike."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "strike_limit",
+            "docs": [
+              "Consecutive strikes that make a publisher slashable."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VerificationLevel",
+      "docs": [
+        "Pyth price updates are bridged to all blockchains via Wormhole.",
+        "Using the price updates on another chain requires verifying the signatures of the Wormhole guardians.",
+        "The usual process is to check the signatures for two thirds of the total number of guardians, but this can be cumbersome on Solana because of the transaction size limits,",
+        "so we also allow for partial verification.",
+        "",
+        "This enum represents how much a price update has been verified:",
+        "- If `Full`, we have verified the signatures for two thirds of the current guardians.",
+        "- If `Partial`, only `num_signatures` guardian signatures have been checked.",
+        "",
+        "# Warning",
+        "Using partially verified price updates is dangerous, as it lowers the threshold of guardians that need to collude to produce a malicious price update."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Partial",
+            "fields": [
+              {
+                "name": "num_signatures",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "Full"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Window",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "start",
+            "type": "i64"
+          },
+          {
+            "name": "end",
+            "type": "i64"
+          },
+          {
+            "name": "last_obs_ts",
+            "type": "i64"
+          },
+          {
+            "name": "max_dev_bps",
+            "type": "u32"
+          },
+          {
+            "name": "max_gap_secs",
+            "type": "u32"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "WindowOpened",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "start",
+            "type": "i64"
+          },
+          {
+            "name": "end",
+            "type": "i64"
+          }
+        ]
+      }
+    }
+  ]
+}
