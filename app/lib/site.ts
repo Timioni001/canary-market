@@ -20,17 +20,17 @@ export const PROBLEM_STATS: Stat[] = [
 ];
 
 export const PROGRAMS = [
-  { name: "Oracle Aggregator", id: "ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk", line: "Reads the trading feed and an independent reference. Records drift and gaps per window." },
-  { name: "Canary", id: "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx", line: "Prediction markets on feed drift, priced by a pm-AMM, settled on the reference." },
-  { name: "Risk Controller", id: "5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26", line: "Turns the canary surface into one score and smoothed, rate-capped limits." },
-  { name: "Perp Engine", id: "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph", line: "Order book perps with portfolio margin that read the live limits." },
-  { name: "Protection", id: "934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse", line: "One-tap hedges, a tranched LP vault and the insurance fund's canary hedge." },
-  { name: "Keeper Registry", id: "5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy", line: "Staked keepers, paid for useful work and slashed for missed duty." },
+  { name: "Oracle Aggregator", id: "ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk", line: "Reads the trading feed and a stake-weighted median from staked publishers. Records drift and gaps per window." },
+  { name: "Canary", id: "3Mqz3BsNzT4fNBkALBh9pXUc92bFiamWBzmgCWdsubPx", line: "Prediction markets on feed drift with YES and NO tokens, an order book and a pm-AMM. Settled on the reference." },
+  { name: "Risk Controller", id: "5XPoBeJK3udoBLkHGYPGLkV6bZMVxXeG1HU1MNY98M26", line: "Turns the canary surface into one score, rate-capped limits and a risk oracle any program can read." },
+  { name: "Perp Engine", id: "4wPL4GWm4nXnivfZYpVKxQ4Rcwh362C7AygDs5cAB3ph", line: "Order book perps with portfolio margin, Desert Mode exits, liquidation receipts and solvency proofs." },
+  { name: "Protection", id: "934xZ1NLcTbxxqAaKDcK5Z69v4Myg8wgVw5C7BN6JEse", line: "One-tap hedges and a tranched LP vault that covers bad debt before auto-deleveraging." },
+  { name: "Keeper Registry", id: "5TxNXmTgDPfpR4yWRW1VTHnfm3Xkae3C3q5nRb6TRYRy", line: "Staked keepers and price publishers, paid for work, slashed for missed duty, voting on disputes." },
 ] as const;
 
 export const explorer = (id: string) => `https://explorer.solana.com/address/${id}?cluster=devnet`;
 
-export const TESTS = { rust: 100, ts: 64, propertySuites: 4, fuzzTargets: "Trident targets pending" };
+export const TESTS = { rust: 150, ts: 102, propertySuites: 5, fuzzTargets: "Trident targets pending" };
 
 export const REPO = "https://github.com/timioni001/canary-market";
 
