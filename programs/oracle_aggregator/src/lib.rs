@@ -33,6 +33,12 @@ declare_id!("ASeYF3d13EnNW9witTBxpsrrioLcywQ4HGPS1sVqviyk");
 
 pub const RING_LEN: usize = 128;
 pub const MAX_WINDOWS: usize = 24;
+/// How long a window's record is kept after it ends before its slot can be
+/// reused. The keeper settles pools within minutes; a pool whose record is
+/// gone settles through optimistic resolution, which starts an hour after
+/// the end. Two hours keeps 15 minute, 1 hour and 4 hour canaries rolling
+/// on 24 slots.
+pub const WINDOW_RETAIN_SECS: i64 = 2 * 3_600;
 /// A window whose largest gap between observations exceeds this is settled Void.
 pub const DEFAULT_MAX_GAP_SECS: i64 = 120;
 pub const MAX_PUBLISHERS: usize = 8;
@@ -515,7 +521,7 @@ impl MarketFeed {
     /// A slot is free if never used or if its window ended more than a day
     /// ago (canaries must settle within that grace period).
     fn free_window_slot(&self, now: i64) -> Option<usize> {
-        self.windows.iter().position(|w| w.active == 0 || w.end + 86_400 < now)
+        self.windows.iter().position(|w| w.active == 0 || w.end + WINDOW_RETAIN_SECS < now)
     }
 
     /// Settlement view of a window: `Some((max_dev_bps, complete, max_gap))`
@@ -646,6 +652,19 @@ mod tests {
         assert!(done);
         assert!(gap <= 1);
         assert!(f.window_result(0, 100, 201).is_none(), "window identity checked");
+    }
+
+    #[test]
+    fn window_slots_free_after_retention() {
+        let mut f = feed();
+        for (k, w) in f.windows.iter_mut().enumerate() {
+            *w = Window { start: k as i64, end: 1_000, max_dev_bps: 0, max_gap_secs: 0, last_obs_ts: 0, active: 1, _pad: [0; 7] };
+        }
+        assert_eq!(f.free_window_slot(1_000 + WINDOW_RETAIN_SECS), None, "kept until the retention passes");
+        assert_eq!(f.free_window_slot(1_001 + WINDOW_RETAIN_SECS), Some(0));
+        // A reused slot never settles the old pool: identity is checked.
+        f.windows[0] = Window { start: 9_000, end: 9_900, max_dev_bps: 0, max_gap_secs: 0, last_obs_ts: 9_000, active: 1, _pad: [0; 7] };
+        assert!(f.window_result(0, 0, 1_000).is_none());
     }
 
     #[test]
