@@ -64,13 +64,13 @@ export function Footer() {
           {COLUMNS.map((c, i) => (
             <nav key={c.title} className="reveal-item" style={step(i + 1)} aria-label={c.title}>
               <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-ink-3">{c.title}</h2>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-4 space-y-1.5">
                 {c.links.map((l) => (
                   <li key={l.label}>
                     {l.external ? (
-                      <a href={l.href} target="_blank" rel="noreferrer" className="link-underline text-sm text-ink-2 hover:text-ink">{l.label}</a>
+                      <a href={l.href} target="_blank" rel="noreferrer" className="link-underline inline-flex min-h-6 items-center text-sm text-ink-2 hover:text-ink">{l.label}</a>
                     ) : (
-                      <Link href={l.href} className="link-underline text-sm text-ink-2 hover:text-ink">{l.label}</Link>
+                      <Link href={l.href} className="link-underline inline-flex min-h-6 items-center text-sm text-ink-2 hover:text-ink">{l.label}</Link>
                     )}
                   </li>
                 ))}
