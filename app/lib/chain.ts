@@ -154,3 +154,31 @@ export function verdict(r: Receipt): string {
   if (r.unhealthyAtTrading && !r.dualFeedRequired) return "Liquidated because it was unhealthy at the trading price, while the feeds agreed.";
   return "Liquidated after the program's checks passed; see the numbers below.";
 }
+
+// ---- Proof of Risk (U12)
+
+/** The risk_verifier program: verifies Groth16 proofs of the Canary Score surface term. */
+export const RISK_VERIFIER = "4ot5FPHGWwTvA2T8mt92QSS9152Edv1D7JZusPAGJC81";
+
+export interface RiskProof { sig: string; scoreBps: number; slot: string; time: number | null }
+
+/** The verifier's success log, parsed. Same pattern as client/zk.ts. */
+export function parseVerified(logs: string[]): { scoreBps: number; slot: string } | null {
+  for (const l of logs) {
+    const m = /canary-zk: surface (\d+) bps verified for risk oracle slot (\d+)/.exec(l);
+    if (m) return { scoreBps: Number(m[1]), slot: m[2] };
+  }
+  return null;
+}
+
+/** The latest proofs verified on chain, newest first. */
+export async function recentProofs(limit = 5): Promise<RiskProof[]> {
+  const sigs = await rpc<{ signature: string; err: unknown; blockTime: number | null }[]>("getSignaturesForAddress", [RISK_VERIFIER, { limit, commitment: "confirmed" }]);
+  const out: RiskProof[] = [];
+  for (const s of sigs.filter((x) => !x.err)) {
+    const tx = await rpc<{ meta: { logMessages: string[] | null } | null } | null>("getTransaction", [s.signature, { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 }]);
+    const v = parseVerified(tx?.meta?.logMessages ?? []);
+    if (v) out.push({ sig: s.signature, ...v, time: s.blockTime });
+  }
+  return out;
+}

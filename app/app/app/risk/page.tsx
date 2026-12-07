@@ -9,6 +9,7 @@ import { clock } from "@/lib/math";
 import { useChainLive, useRows, fp } from "@/lib/indexer";
 import { ArrowUpRight } from "lucide-react";
 import { ReceiptsTab } from "@/components/receipts";
+import { ProofCard, ProofLink, useRiskProofs } from "@/components/zk";
 
 interface LimitRow { sig: string; ix: number; slot: string; ts: string | null; field: string; old_value: string | null; new_value: string | null; state: number | null }
 
@@ -53,6 +54,7 @@ export default function RiskFeed() {
   const { doc, source } = useChainLive();
   const riskKey = doc?.markets.find((x) => x.symbol === sym)?.risk?.key ?? doc?.markets[0]?.risk?.key;
   const chainRows = useRows<LimitRow>("/risk/feed", { risk_market: riskKey, limit: "60" }, "limit_changes");
+  const proofs = useRiskProofs();
   const series = useMemo(() => {
     if (!m) return [];
     return [
@@ -83,6 +85,7 @@ export default function RiskFeed() {
         </ul>
         <p className="mt-3 text-xs text-ink-3">Entering a state takes 2 confirmed updates above its level; leaving takes 6 below a lower exit level. That gap is the hysteresis that stops short spikes from whipsawing traders.</p>
       </Card>
+      <ProofCard />
       <Card className="mt-4" title={<div className="seg" role="tablist" aria-label="Risk feed views"><button role="tab" aria-selected={tab === "timeline"} onClick={() => setTab("timeline")}>Timeline</button><button role="tab" aria-selected={tab === "receipts"} onClick={() => setTab("receipts")}>Receipts</button></div>} right={<span className="tag-plain">{tab === "receipts" ? "liquidations, both prices" : source === "chain" ? "from the indexer" : "simulation"}</span>}>
         {tab === "receipts" ? <ReceiptsTab /> : <>
         {source !== "chain" && <div className="-mx-1 mb-4 overflow-x-auto px-1"><div className="seg" role="group" aria-label="Filter events">{["all", "state", "limit", "protection", "settlement"].map((f) => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}</div></div>}
@@ -99,6 +102,7 @@ export default function RiskFeed() {
                 </div>
                 <p className="mt-1 text-sm text-ink-2">{describe(r)}</p>
                 <a href={txUrl(r.sig)} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1 font-mono text-xs text-ink-3 hover:text-ink">View transaction {r.sig.slice(0, 8)}… <ArrowUpRight className="size-3" aria-hidden /></a>
+                <ProofLink slot={r.slot} proofs={proofs.data} />
               </li>
             ))}
           </ol>

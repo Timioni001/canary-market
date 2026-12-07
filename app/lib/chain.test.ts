@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PublicKey } from "@solana/web3.js";
-import { base58, decodeExchange, decodeSolvencyRoot, decodeReceipt, receiptsFromLogs, verdict, coverage, DISC, EXCHANGE, SOLVENCY_ROOT, PERP_ENGINE } from "./chain.ts";
+import { base58, decodeExchange, decodeSolvencyRoot, decodeReceipt, receiptsFromLogs, verdict, coverage, DISC, EXCHANGE, SOLVENCY_ROOT, PERP_ENGINE, parseVerified } from "./chain.ts";
 import { exchangeAddress, PERP_ENGINE as PE } from "./desert.ts";
 
 test("fixed addresses are the program's PDAs", () => {
@@ -69,4 +69,9 @@ test("receipt is read from the transaction logs", () => {
   assert.equal(r.confirmations, 2);
   assert.equal(verdict(r), "Liquidated only because it was unhealthy at both prices.");
   assert.equal(decodeReceipt(Buffer.alloc(300)), null);
+});
+
+test("proof logs from the verifier are read back", () => {
+  assert.deepEqual(parseVerified(["Program log: x", "Program log: canary-zk: surface 182 bps verified for risk oracle slot 530461964"]), { scoreBps: 182, slot: "530461964" });
+  assert.equal(parseVerified(["Program log: Instruction: Liquidate"]), null);
 });
