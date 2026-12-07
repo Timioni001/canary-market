@@ -12,6 +12,12 @@
  *
  * Env: RPC_URL, KEYPAIR, NARGO and SUNSPOT (binaries; default from PATH),
  * DRY_RUN=1 to prove without sending.
+ *
+ * With OPS_URL (the hosted operator, cloudflare/ops) no wallet is needed: the
+ * script first asks the operator to hold risk updates, so the oracle stays
+ * the one being proven, then hands it the proof to submit. This is how the
+ * scheduled GitHub Actions job runs, since the prover's native binaries
+ * cannot run in Workers.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,7 +34,13 @@ const log = (msg: string, o: Record<string, unknown> = {}) => console.log(JSON.s
 async function main() {
   const rpc = process.env.RPC_URL ?? "https://api.devnet.solana.com";
   const c = new Connection(rpc, "confirmed");
-  const payer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(process.env.KEYPAIR ?? `${process.env.HOME}/.config/solana/id.json`, "utf8"))));
+  const ops = process.env.OPS_URL?.replace(/\/$/, "");
+  if (ops) {
+    const r = await fetch(`${ops}/proof/hold`, { method: "POST" });
+    if (!r.ok) throw new Error(`operator refused the hold: ${r.status} ${await r.text()}`);
+    log("risk updates held", await r.json());
+    await new Promise((res) => setTimeout(res, 15_000)); // let any risk update in flight land
+  }
   const cfg = JSON.parse(readFileSync(resolve(root, ".canary/devnet.json"), "utf8"));
   const oracleKey = riskOraclePda(new PublicKey(cfg.risk));
   const info = await c.getAccountInfo(oracleKey);
@@ -51,6 +63,14 @@ async function main() {
   const proof = readFileSync(resolve(circuit, "target/risk_score.proof"));
   log("proof made", { bytes: proof.length, ms: Date.now() - t0 });
   if (process.env.DRY_RUN === "1") return;
+  if (ops) {
+    const r = await fetch(`${ops}/proof`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ proof: proof.toString("base64"), score }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(`operator could not submit the proof: ${JSON.stringify(out)}`);
+    log("verified on chain by the operator", { ...out, explorer: `https://explorer.solana.com/tx/${out.sig}?cluster=devnet` });
+    return;
+  }
+  const payer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(process.env.KEYPAIR ?? `${process.env.HOME}/.config/solana/id.json`, "utf8"))));
 
   const { blockhash, lastValidBlockHeight } = await c.getLatestBlockhash("confirmed");
   const msg = new TransactionMessage({

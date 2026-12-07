@@ -1,0 +1,43 @@
+# Proof of Risk prover. The prover needs native binaries (nargo, sunspot), which
+# cannot run in Cloudflare Workers, so it runs here on a schedule. It holds no
+# secrets: it reads the public risk oracle, makes the proof and hands it to the
+# hosted operator (cloudflare/ops), which submits the verify transaction.
+name: Proof of Risk
+
+on:
+  schedule:
+    - cron: "23 */3 * * *" # every 3 hours (Actions minutes on a private repo are limited)
+  workflow_dispatch:
+
+concurrency: { group: prove-risk, cancel-in-progress: false }
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-go@v6
+        with: { go-version: "1.24", cache: false }
+      - name: Cache prover binaries
+        id: bins
+        uses: actions/cache@v4
+        with:
+          path: ~/bin
+          key: prover-nargo-1.0.0-beta.22-sunspot-20261006090243
+      - name: Install nargo and sunspot
+        if: steps.bins.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/bin
+          curl -sSL https://github.com/noir-lang/noir/releases/download/v1.0.0-beta.22/nargo-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C ~/bin
+          GOBIN=~/bin go install github.com/reilabs/sunspot/go/cmd/sunspot@v0.0.0-20261006090243-0a9f7d01070c
+      - run: npm ci
+      - name: Prove and hand off to the operator
+        env:
+          RPC_URL: https://api.devnet.solana.com
+          OPS_URL: https://canary-markets-ops.timioni1490.workers.dev
+          NARGO: ~/bin/nargo
+          SUNSPOT: ~/bin/sunspot
+        run: NARGO=$HOME/bin/nargo SUNSPOT=$HOME/bin/sunspot npm run prove-risk
