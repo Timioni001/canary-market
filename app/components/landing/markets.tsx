@@ -57,7 +57,7 @@ export function LiveMarkets() {
         {/* Phones: one card per market. */}
         <ul className="grid gap-3 md:hidden" aria-label="Live markets">
           {empty
-            ? Array.from({ length: 4 }, (_, i) => <li key={i} className="card h-[124px] p-4" aria-hidden><div className={`h-5 w-1/2 ${pulse}`} /><div className={`mt-4 h-6 ${pulse}`} /><div className={`mt-4 h-4 ${pulse}`} /></li>)
+            ? Array.from({ length: ROWS }, (_, i) => <li key={i} className="card h-[124px] p-4" aria-hidden><div className={`h-5 w-1/2 ${pulse}`} /><div className={`mt-4 h-6 ${pulse}`} /><div className={`mt-4 h-4 ${pulse}`} /></li>)
             : rows.map((r) => <MobileCard key={r.symbol} r={r} />)}
         </ul>
 
@@ -74,7 +74,7 @@ export function LiveMarkets() {
             </thead>
             <tbody>
               {empty && Array.from({ length: ROWS }, (_, i) => (
-                <tr key={i} className="border-b border-line last:border-0"><td colSpan={6} className="px-5 py-[18px]"><div className={`h-5 ${pulse}`} /></td></tr>
+                <tr key={i} className="border-b border-line last:border-0"><td colSpan={6} className="px-5 py-[19px]"><div className={`h-5 ${pulse}`} /></td></tr>
               ))}
               {rows.map((r) => (
                 <tr key={r.symbol} className="border-b border-line last:border-0 hover:bg-surface-2">

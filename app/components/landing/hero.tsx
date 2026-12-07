@@ -79,7 +79,7 @@ const MAX_LEV = 20;
 function CardSkeleton() {
   const b = (c: string) => <div className={`${c} animate-pulse rounded bg-surface-3 motion-reduce:animate-none`} />;
   return (
-    <div className="card p-6 md:p-7" role="status" aria-label="Loading the live SOL-PERP canary">
+    <div className="card min-h-[356px] p-6 md:min-h-[364px] md:p-7" role="status" aria-label="Loading the live SOL-PERP canary">
       <div className="flex items-center justify-between">{b("h-4 w-24")}{b("h-6 w-24 rounded-full")}</div>
       <div className="mt-8">{b("h-3 w-24")}<div className="mt-3">{b("h-16 w-28")}</div></div>
       <div className="mt-8">{b("h-3 w-full")}<div className="mt-3">{b("h-2 w-full rounded-full")}</div></div>
@@ -98,7 +98,7 @@ function CanaryCard() {
   if (!m) return <CardSkeleton />;
   const s = Math.max(0, Math.min(3, m.state | 0));
   return (
-    <div className="card relative overflow-hidden p-6 md:p-7" role="region" aria-label="SOL-PERP canary, live">
+    <div className="card relative min-h-[356px] overflow-hidden p-6 md:min-h-[364px] md:p-7" role="region" aria-label="SOL-PERP canary, live">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <span className="font-display text-lg font-semibold tracking-tight">SOL-PERP</span>
@@ -154,7 +154,7 @@ function StatsLine() {
     ago !== null ? `last update ${ago}s ago` : null,
   ];
   return (
-    <p className="mt-7 min-h-5 font-mono text-xs text-ink-3" aria-live="off">
+    <p className="mt-7 min-h-8 font-mono text-xs leading-4 text-ink-3 sm:min-h-4" aria-live="off">
       {rows.length ? parts.filter(Boolean).join(" · ") : <span className="inline-block h-4 w-72 max-w-full animate-pulse rounded bg-surface-3 align-middle motion-reduce:animate-none" aria-hidden />}
     </p>
   );

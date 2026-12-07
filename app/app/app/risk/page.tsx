@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useLive, useMarket } from "@/lib/live";
+import { SYMBOLS, useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, Chip, StateBadge, STATE_ICON, type Tone } from "@/components/ui";
 import { TimeChart } from "@/components/lazy-chart";
@@ -49,7 +49,6 @@ const LEGEND = [
 ];
 
 export default function RiskFeed() {
-  const { markets } = useLive();
   const [sym, setSym] = useState("SOL-PERP");
   const [filter, setFilter] = useState<string>("all");
   const [tab, setTab] = useState<"timeline" | "receipts">("timeline");
@@ -72,7 +71,7 @@ export default function RiskFeed() {
   const block = (h: string) => <div className={`${h} animate-pulse rounded bg-surface-3 motion-reduce:animate-none`} aria-hidden />;
   return (
     <>
-      <PageHead tag="Risk Feed" title="Every decision, in public." right={<div className="max-w-full overflow-x-auto"><div className="seg">{markets.length === 0 && <span className="h-8 w-40" aria-hidden />}{markets.map((x) => <button key={x.symbol} aria-pressed={sym === x.symbol} onClick={() => setSym(x.symbol)}>{x.symbol}</button>)}</div></div>}>
+      <PageHead tag="Risk Feed" title="Every decision, in public." right={<div className="max-w-full overflow-x-auto"><div className="seg">{SYMBOLS.map((x) => <button key={x} aria-pressed={sym === x} onClick={() => setSym(x)}>{x}</button>)}</div></div>}>
         The score, every state transition and every limit change are emitted as on-chain events and streamed here. Nothing about the risk engine is hidden.
       </PageHead>
       <Card title="Feed risk score" right={<div className="flex items-center gap-3"><span className="hidden font-mono text-[11px] text-ink-3 md:inline">raw · smoothed · max leverage / 20</span>{m ? <StateBadge state={m.now.state} live /> : block("h-6 w-20")}</div>}>
