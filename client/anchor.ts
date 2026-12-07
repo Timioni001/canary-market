@@ -3,9 +3,10 @@
  * detected as named exports (BN and Wallet are not). Import from here.
  */
 import * as ns from "@anchor-lang/core";
-import def from "@anchor-lang/core";
 
-const a = ((def as unknown) ?? ns) as typeof ns;
+// Node: the CommonJS exports sit on `default`. Bundlers (the Worker) use the
+// ESM browser build, which has named exports only.
+const a = (((ns as unknown as { default?: typeof ns }).default) ?? ns) as typeof ns;
 
 export const BN = a.BN;
 export type BN = ns.BN;

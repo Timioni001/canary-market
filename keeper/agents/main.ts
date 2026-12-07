@@ -18,12 +18,12 @@ import { loadWorld, slotViews, type World } from "../chain.ts";
 import { mmQuotes, momentum, realizedVol, fairBreachOdds, canaryTrade, informedSignal } from "./strategies.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Role = "mm" | "momentum" | "canary-mm" | "informed" | "hedger";
-const EVERY: Record<Role, number> = { mm: 4_000, momentum: 9_000, "canary-mm": 7_000, informed: 5_000, hedger: 30_000 };
+export type Role = "mm" | "momentum" | "canary-mm" | "informed" | "hedger";
+export const EVERY: Record<Role, number> = { mm: 4_000, momentum: 9_000, "canary-mm": 7_000, informed: 5_000, hedger: 30_000 };
 
 const log = (msg: string, extra: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...extra }));
 
-interface Agent { role: Role; name: string; trader: Trader; next: number; hedged: Set<string> }
+export interface Agent { role: Role; name: string; trader: Trader; next: number; hedged: Set<string> }
 
 async function main() {
   const base = connect();
@@ -83,7 +83,7 @@ function canaries(w: World, market: any) {
   return out;
 }
 
-async function act(a: Agent, w: World, marks: Map<string, number[]>) {
+export async function act(a: Agent, w: World, marks: Map<string, number[]>) {
   const t = a.trader;
   const mine = w.margins.find((m) => m.publicKey.equals(t.margin));
   for (const market of w.markets) {
@@ -170,7 +170,9 @@ async function act(a: Agent, w: World, marks: Map<string, number[]>) {
   }
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

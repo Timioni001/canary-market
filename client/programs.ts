@@ -32,10 +32,15 @@ export function rpcUrl(): string {
 export type Programs = Record<ProgramName, Program> & { provider: AnchorProvider; connection: Connection };
 
 export function connect(payer: Keypair = loadKeypair()): Programs {
-  const connection = new Connection(rpcUrl(), "confirmed");
+  return connectWith(Object.fromEntries(PROGRAMS.map((n) => [n, loadIdl(n)])) as Record<ProgramName, Idl>, payer, rpcUrl());
+}
+
+/** Programs from IDLs already in memory, for runtimes without a file system (Workers). */
+export function connectWith(idls: Record<ProgramName, Idl>, payer: Keypair, url: string, fetcher?: typeof fetch): Programs {
+  const connection = new Connection(url, { commitment: "confirmed", ...(fetcher ? { fetch: fetcher } : {}) });
   const provider = new AnchorProvider(connection, new Wallet(payer), { commitment: "confirmed" });
   const out = { provider, connection } as Programs;
-  for (const name of PROGRAMS) out[name] = new Program(loadIdl(name), provider);
+  for (const name of PROGRAMS) out[name] = new Program(idls[name], provider);
   return out;
 }
 
