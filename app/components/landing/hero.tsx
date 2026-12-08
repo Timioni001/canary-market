@@ -99,7 +99,7 @@ function CanaryCard() {
   if (!m) return <CardSkeleton />;
   const s = Math.max(0, Math.min(3, m.state | 0));
   return (
-    <div className="card relative min-h-[356px] overflow-hidden p-6 md:min-h-[364px] md:p-7" role="region" aria-label="Instinct for SOL-PERP, live">
+    <div className="card relative min-h-[356px] text-ink overflow-hidden p-6 md:min-h-[364px] md:p-7" role="region" aria-label="Instinct for SOL-PERP, live">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <span className="font-display text-lg font-semibold tracking-tight">Instinct</span>
