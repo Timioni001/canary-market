@@ -25,3 +25,8 @@ video/work/
 video/*/remotion/node_modules/
 video/*/remotion/out/
 video/*/clips/
+video/*/remotion/public/clips/
+video/*/remotion/public/vo/
+video/*/remotion/.agents/
+video/*/remotion/.claude/
+video/tools/__pycache__/

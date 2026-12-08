@@ -4,6 +4,18 @@
 
 The event rules we have do not set a video length, so the default applies: 3:00. The cut ends at least 3 seconds under, so the target is 2:30 to 2:57.
 
+## Structure, from a winning sample
+
+We studied a winning hackathon pitch (Roster Finance, 3:00). What made it work:
+
+1. **Who and what, in one breath.** The founder names the product and its value in the first ten seconds.
+2. **The problem with real numbers.** It shows the loss in dollars on the product's own landing page, not on slides.
+3. **The core flow, live.** A real wallet does the main action with real numbers on screen.
+4. **Why it holds up, then the vision.** It ends with what comes next and a thank you.
+5. **Almost all real footage.** Text is made readable with zooms, not with slides.
+
+Our cut follows the same order: INTRO (what Canary is), HOOK (one bad price, 108 liquidations, $113,543 lost), AHA (a live trade, Instinct, Reflexes), WHY IT WORKS (reference price, the replay with Instinct on, the ZK proof), TEAM and VISION. Brand cards appear only three times: a 1.3 s title, a 1.5 s name card and a 3.6 s end card.
+
 ## Product
 
 Canary is a perpetuals exchange on Solana with a built-in brain called Instinct. Instinct reads Signals on every price feed and turns them into the Canary Score. Reflexes tighten max leverage, position limits and margin before a bad price lands. Canary Shield covers a trader in one tap. It runs on Solana devnet with test tokens.

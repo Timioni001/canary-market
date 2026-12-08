@@ -1,0 +1,42 @@
+[
+ {
+  "id": "s1_intro",
+  "section": "INTRO",
+  "text": "This is Canary, a perpetuals exchange on Solana with instincts. It senses bad prices early, and protects your trade by reflex."
+ },
+ {
+  "id": "s2_hook",
+  "section": "HOOK",
+  "text": "Every perp exchange trusts one price feed. When that feed prints a bad price, healthy traders get liquidated at a price that never traded. Watch this replay of a seven percent feed drift. One hundred and eight healthy accounts are liquidated, and the vault loses one hundred and thirteen thousand dollars. Static risk limits never see it coming."
+ },
+ {
+  "id": "s3_trade",
+  "section": "AHA",
+  "text": "Here is Canary, live on dev net. A fresh wallet, free test funds, and a five hundred dollar long. One tap, and that is a real transaction on Solana."
+ },
+ {
+  "id": "s4_instinct",
+  "section": "AHA",
+  "text": "Now the part no other exchange has. This is Instinct, the brain of Canary. It watches every price feed through Signals. Each Signal asks one question. Will this feed drift five percent from an independent price within the hour? Traders back their read with money, so the odds rise when trouble builds. Instinct folds them into one Canary Score."
+ },
+ {
+  "id": "s5_reflexes",
+  "section": "AHA",
+  "text": "When the score climbs, Reflexes act on their own. They tighten max leverage, cap new positions, and at the top, halt new risk. Every Reflex is public, with a plain reason, on the Risk Feed."
+ },
+ {
+  "id": "s6_why",
+  "section": "WHY IT WORKS",
+  "text": "Why does it work? Signals settle on a staked reference price, never on the feed they watch, so faking a scare costs real money. A position is liquidated only when both prices agree. The same seven percent drift, with Instinct on: zero false liquidations, and Canary Shield pays traders and the vault seventy seven thousand dollars back. And the score itself carries a zero knowledge proof, checked on chain."
+ },
+ {
+  "id": "s7_team",
+  "section": "TEAM",
+  "text": "Canary was built end to end by Teemee-oh-nee during this hackathon. Seven Solana programs, the keepers, the indexer, and the app. All live on dev net."
+ },
+ {
+  "id": "s8_vision",
+  "section": "VISION",
+  "text": "Next comes mainnet, and more markets. Because Instinct is an open account, any Solana program can read it. A lender can cut its loan to value the moment a feed looks weak. Every market has a canary. Trade with Instinct on your side."
+ }
+]
