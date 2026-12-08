@@ -20,6 +20,7 @@ import { MarketPicker } from "./market-picker";
 import { StateBadge } from "./ui";
 import { useSend, useWallet } from "./wallet";
 import { GetFundsButton } from "./onboarding";
+import { PriceChart } from "./price-chart";
 
 const SIZES = [100, 500, 1_000, 5_000];
 /** Simple Mode keeps leverage low and fixed, inside the live limit. */
@@ -81,7 +82,9 @@ export function SimpleTrade({ m }: { m: MarketView }) {
   };
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_28rem] lg:items-start lg:gap-10">
+    <PriceChart m={m} badge={false} height={400} className="order-2 lg:order-1" />
+    <div className="order-1 mx-auto w-full max-w-md lg:order-2">
       <div className="mb-5 flex items-center justify-between gap-3">
         <MarketPicker current={m.symbol} />
         <StateBadge state={m.now.state} live />
@@ -133,6 +136,7 @@ export function SimpleTrade({ m }: { m: MarketView }) {
           <GetFundsButton variant="line" className="!h-9 !px-4" />
         </div>
       )}
+    </div>
     </div>
   );
 }

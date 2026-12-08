@@ -7,7 +7,6 @@ import { useWallet } from "@/components/wallet";
 import { useMarket, type MarketView } from "@/lib/live";
 import { PageHead } from "@/components/shell";
 import { Card, StateBadge, Stat } from "@/components/ui";
-import { TimeChart } from "@/components/lazy-chart";
 import { explain, whyChanged } from "@/lib/explain";
 import { ConfirmButton } from "@/components/confirm";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui-kit/tooltip";
@@ -16,13 +15,11 @@ import { money } from "@/lib/math";
 import { INDEXER_URL } from "@/lib/indexer";
 import { useAccount } from "@/lib/account";
 import { toast } from "sonner";
-import { PriceSource } from "@/components/price-source";
 import { MarketPicker } from "@/components/market-picker";
 import { priceDecimals } from "@/lib/format";
 import { useMode } from "@/lib/mode";
 import { SimpleTrade } from "@/components/simple-trade";
-
-const px = (v: number) => v.toFixed(priceDecimals(v));
+import { PriceChart } from "@/components/price-chart";
 
 type OrderType = "limit" | "market" | "post-only" | "ioc";
 
@@ -201,15 +198,6 @@ function TradeInner() {
   const { account, close } = useAccount();
   const { mode, ready } = useMode();
   const paper = account.positions.filter((p) => p.market === (m?.symbol ?? ""));
-  const series = useMemo(() => {
-    if (!m) return [];
-    const h = m.history.slice(-240);
-    const precision = priceDecimals(m.now.trading * m.scale);
-    return [
-      { id: "ref", points: h.map((s) => ({ t: s.t, v: s.reference * m.scale })), color: "--ink-3", width: 1 as const, dashed: true, lastValue: false, precision },
-      { id: "trd", points: h.map((s) => ({ t: s.t, v: s.trading * m.scale })), color: "--ink", width: 2 as const, precision },
-    ];
-  }, [m]);
   if (!m || !ready) return <TradeSkeleton />;
   if (mode === "simple") return <SimpleTrade m={m} />;
   const mark = m.now.trading * m.scale;
@@ -220,14 +208,7 @@ function TradeInner() {
       </PageHead>
       <div className="grid gap-4 xl:grid-cols-[1fr_300px_320px]">
         <div className="order-1 space-y-4 xl:order-none">
-          <Card title="Trading feed vs reference" right={<StateBadge state={m.now.state} live />}>
-            <div className="-mt-1 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
-              <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 rounded-full bg-ink" aria-hidden />Trading feed <span className="font-mono text-ink">{px(mark)}</span></span>
-              <span className="inline-flex items-center gap-2"><span className="w-5 border-t border-dashed border-ink-3" aria-hidden />Reference <span className="font-mono text-ink">{px(m.now.reference * m.scale)}</span></span>
-              <PriceSource symbol={m.symbol} className="sm:ml-auto" />
-            </div>
-            <TimeChart series={series} height={320} />
-          </Card>
+          <PriceChart m={m} />
           <LimitsPanel m={m} />
           <Card title="Positions">
             <table className="w-full text-left font-mono text-xs">
