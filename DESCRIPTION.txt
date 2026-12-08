@@ -1,0 +1,99 @@
+Canary is a perpetuals exchange on Solana with a built-in brain called Instinct. It senses bad prices before they land and protects your trade by reflex.
+
+Every perpetuals exchange trusts a price feed. When that feed prints a bad price, healthy traders are liquidated at a price that never traded and the vault absorbs the loss. Static risk limits are set in advance and cannot see trouble building. Canary is built so a single bad price cannot hurt you.
+
+
+TRADING
+
+Canary lists perpetual futures with an on-chain order book, portfolio margin, funding and a guarded mark price. Every market has a live price chart that shows the trading feed against an independent reference price.
+
+- Simple mode: pick long or short, pick a size and open. Leverage stays low and Canary Shield is on by default.
+- Pro mode: the full terminal with the order book, order types (market, limit, post-only and IOC), a leverage slider, reduce-only orders, live limits and positions.
+- Markets, Portfolio, Vault and Receipts pages show every market, every position and every past liquidation.
+
+
+INSTINCT
+
+Instinct is the brain of the exchange. It watches every price feed through Signals and turns what it learns into a live Canary Score.
+
+Signals
+Each market has nine Signals on a 3 by 3 grid. Each one asks a single question: will this feed drift 2%, 5% or 10% from an independent reference price within 15 minutes, 1 hour or 4 hours? Signals are fully collateralized YES and NO outcome contracts priced by a pm-AMM. Anyone can trade them, split them, merge them and redeem them. Traders back their read with real money, so the odds rise when trouble builds. A Signal settles from the recorded gap between the two prices, never from the feed it watches.
+
+Canary Score
+Instinct folds the nine Signals into one number from 0 to 100. At 0 the market is calm and at 80 new risk halts. The score reads a monotone projection of the odds weighted by depth, so one thin or mispriced Signal cannot move it.
+
+Reflexes
+The score drives Reflexes, the automatic responses of the exchange. As the score rises Reflexes lower max leverage, cap open interest, raise margin and at the top halt new risk. They move through four risk states (Normal, Elevated, Critical and Halted) with smoothing and hysteresis, so a single spike cannot whipsaw traders. Every Reflex is public on the Risk Feed with a plain reason and a link to Instinct.
+
+
+PROTECTION
+
+Dual price liquidation
+A position is liquidated only if it fails at the trading price and at the independent reference price. A bad print on one feed is not enough.
+
+Fair Liquidation Receipts
+Every liquidation writes a receipt on chain with both prices, so anyone can check that it was fair.
+
+Canary Shield
+A one-tap hedge for your position. Shield buys the cheapest basket of Signals that covers a chosen share of your loss if the feed breaks. The cost is shown before you open and is checked again on chain with a maximum cost bound.
+
+Clearing waterfall
+Losses that exceed a trader's margin are covered in order by the insurance fund, a junior tranche, a senior tranche and finally auto-deleveraging after a grace period. The vault and the insurance fund hedge themselves by reflex.
+
+Desert Mode
+If keepers stop for a full day anyone can freeze the exchange. Every position settles at the reference TWAP and everyone can exit from the browser.
+
+Proof of Risk
+The Canary Score carries a zero-knowledge proof. A Noir circuit proves the score and a verifier program checks the Groth16 proof on chain.
+
+Proof of solvency
+Keepers post a Merkle root of every balance on a regular schedule. You can verify your own balance against it in the browser.
+
+
+THE REFERENCE PRICE
+
+Canary keeps two prices for every market. The trading price comes from Pyth. The reference price is a stake-weighted median of up to 8 staked publishers. A publisher that strays from the median too often is struck and slashed. Pyth is the feed being watched, so it is never a reference source.
+
+
+RESULTS ON REAL FAILURE PATTERNS
+
+Canary was replayed on four real oracle failure patterns with the same engine code, once with Instinct off and once on.
+
+- Thin-token pump into the vault: 148 false liquidations without Instinct, 0 with it. The attacker made $8.16M without Instinct and lost $78.7k with it.
+- Single bad print: 151 false liquidations without Instinct, 0 with it. Bad debt fell from $1.70M to $0.
+- Oracle flash crash: 136 false liquidations without Instinct, 0 with it.
+- 7% feed drift: 108 false liquidations without Instinct, 0 with it. Vault drawdown fell from $113.5k to $52.2k.
+
+A false liquidation is one where the account was healthy at the reference price. These results are simulations of the protocol logic, not on-chain results.
+
+
+FOR BUILDERS
+
+Instinct is an open risk oracle. Each market has one public account that any Solana program can read in the same transaction as its own logic. Canary ships a Rust crate, a TypeScript reader and an example lending program that cuts its loan-to-value the moment a feed looks weak.
+
+
+HOW IT RUNS
+
+Canary is seven Solana programs:
+- perp_engine: order book, margin, funding, liquidation and receipts
+- canary: Signal pools, the pm-AMM and settlement
+- risk_controller: the Canary Score and Reflexes
+- oracle_aggregator: the trading price and the reference price
+- protection: Canary Shield, the vaults and the clearing waterfall
+- keeper_registry: staked publishers and keepers, strikes and slashing
+- risk_verifier: the Groth16 verifier for Proof of Risk
+
+A keeper posts prices, steps the risk controller, settles funding and Signals and publishes the solvency root. An indexer serves the app. The web app, docs and litepaper run on Cloudflare.
+
+
+WHY SOLANA
+
+Reflexes only work if they are faster than the market. On Solana a keeper can post a new price, recompute the score over nine Signals and update leverage caps every few seconds for a fraction of a cent. The perp engine, the Signal pools and the protection vaults read each other in one atomic transaction, so a Shield purchase and the position it covers never drift apart. Pyth publishes natively on Solana. Cheap transactions let every liquidation keep a full receipt on chain. Groth16 verification fits in one transaction, so Proof of Risk runs on chain.
+
+
+STATUS
+
+Canary is live on Solana devnet with test tokens. A faucet in the app sends free test USDC and SOL. Next come an always-on keeper, hardening, a mainnet beta and more markets.
+
+App: https://canary-markets.timioni1490.workers.dev
+Code: https://github.com/timioni001/canary-market
