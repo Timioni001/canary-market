@@ -18,12 +18,19 @@ interface LimitRow { sig: string; ix: number; slot: string; ts: string | null; f
 const FIELD: Record<string, string> = { max_leverage: "Max leverage", oi_cap: "OI cap", account_cap: "Account cap", margin_mult: "Margin multiplier", reduce_only: "Reduce-only", state: "Risk state" };
 const STATE_NAMES = ["Normal", "Elevated", "Critical", "Halted"];
 
+/** Each on-chain limit change, in Reflexes language. */
 function describe(r: LimitRow): string {
-  const f = FIELD[r.field] ?? r.field;
-  if (r.field === "state") return `${f} changed from ${STATE_NAMES[Number(r.old_value)] ?? r.old_value} to ${STATE_NAMES[Number(r.new_value)] ?? r.new_value}.`;
-  if (r.field === "reduce_only") return Number(r.new_value) ? "The market became reduce-only." : "Reduce-only was lifted.";
+  const f = (FIELD[r.field] ?? r.field).toLowerCase();
+  if (r.field === "state") {
+    const up = Number(r.new_value) > Number(r.old_value);
+    return `Reflexes ${up ? "raised" : "lowered"} the risk state from ${STATE_NAMES[Number(r.old_value)] ?? r.old_value} to ${STATE_NAMES[Number(r.new_value)] ?? r.new_value}.`;
+  }
+  if (r.field === "reduce_only") return Number(r.new_value) ? "Reflexes made the market reduce-only." : "Reflexes lifted reduce-only.";
   const v = (x: string | null) => (x == null ? "?" : r.field === "max_leverage" || r.field === "margin_mult" ? `${fp(x).toFixed(2)}x` : `$${Math.round(fp(x)).toLocaleString("en-US")}`);
-  return `${f} changed from ${v(r.old_value)} to ${v(r.new_value)}.`;
+  // Lower leverage or caps are tighter; a higher margin multiplier is tighter.
+  const down = r.old_value != null && r.new_value != null && fp(r.new_value) < fp(r.old_value);
+  const tighter = r.field === "margin_mult" ? !down : down;
+  return `Reflexes ${tighter ? "tightened" : "eased"} ${f} to ${v(r.new_value)} (was ${v(r.old_value)}).`;
 }
 
 // The Receipts tab reads and verifies liquidation receipts; its code loads when the tab opens.
@@ -106,7 +113,7 @@ export default function RiskFeed() {
                   <span className="font-mono text-xs text-ink-3">{r.ts ? new Date(r.ts).toLocaleTimeString() : `slot ${r.slot}`}</span>
                   {r.state != null && <StateBadge state={r.state} />}
                 </div>
-                <p className="mt-1 text-sm text-ink-2">{describe(r)}</p>
+                <p className="mt-1 text-sm text-ink-2">{describe(r)} <Link href="/app/instinct" className="whitespace-nowrap text-ink-3 underline underline-offset-4 hover:text-ink">See Instinct</Link></p>
                 <a href={txUrl(r.sig)} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1 font-mono text-xs text-ink-3 hover:text-ink">View transaction {r.sig.slice(0, 8)}… <ArrowUpRight className="size-3" aria-hidden /></a>
                 <ProofLink slot={r.slot} proofs={proofs.data} />
               </li>

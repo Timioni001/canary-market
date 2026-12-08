@@ -33,12 +33,12 @@ export function ProblemTimeline() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 id="problem-h" className="max-w-2xl font-display text-3xl font-semibold tracking-[-0.03em] md:text-5xl">One bad price.<br /><span className="text-ink-3">Hundreds of liquidations.</span></h2>
           <div className="seg" role="group" aria-label="Show the incident">
-            <button type="button" aria-pressed={mode === "off"} onClick={() => setMode("off")}>Without Canary</button>
-            <button type="button" aria-pressed={mode === "on"} onClick={() => setMode("on")}>With Canary</button>
+            <button type="button" aria-pressed={mode === "off"} onClick={() => setMode("off")}>Without Instinct</button>
+            <button type="button" aria-pressed={mode === "on"} onClick={() => setMode("on")}>With Instinct</button>
           </div>
         </div>
 
-        <ol key={mode} className="relative mt-12 grid gap-8 md:grid-cols-4 md:gap-6 animate-in fade-in-0 duration-300 motion-reduce:animate-none" aria-label={mode === "off" ? "The incident without Canary" : "The same incident with Canary"} aria-live="polite">
+        <ol key={mode} className="relative mt-12 grid gap-8 md:grid-cols-4 md:gap-6 animate-in fade-in-0 duration-300 motion-reduce:animate-none" aria-label={mode === "off" ? "The incident without Instinct" : "The same incident with Instinct"} aria-live="polite">
           <span className="absolute left-[15px] top-4 bottom-4 w-px bg-line md:left-4 md:right-4 md:top-[15px] md:bottom-auto md:h-px md:w-auto" aria-hidden />
           {steps.map((s, i) => (
             <li key={s.title} className="relative pl-12 md:pl-0">
