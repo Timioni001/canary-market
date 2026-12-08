@@ -44,9 +44,15 @@ export function DevnetShield({ symbol }: { symbol: string }) {
   const buy = async () => {
     setBusy(true);
     try {
-      const sig = await send(plan.ixs);
+      // Plan again from fresh prices and the position as it stands now: a fill
+      // that lands after the last plan changes the loss the program re-checks.
+      const doc = await live.refetch();
+      const fresh = await q.refetch();
+      const now = fresh.data ?? plan;
+      if (!doc.data) throw new Error("Could not read the latest prices.");
+      const sig = await send(now.ixs);
       toast.success("Canary Shield bought on devnet", {
-        description: `Pays up to ${money(plan.maxPayout, 2)} if the ${symbol} feed drifts past the 1 hour thresholds.`,
+        description: `Pays up to ${money(now.maxPayout, 2)} if the ${symbol} feed drifts past the 1 hour thresholds.`,
         action: { label: "View", onClick: () => window.open(explorerTx(sig), "_blank", "noopener") },
       });
       void q.refetch();

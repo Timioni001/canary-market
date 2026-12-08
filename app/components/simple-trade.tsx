@@ -19,6 +19,7 @@ import { explorerTx } from "@/lib/chain";
 import { MarketPicker } from "./market-picker";
 import { StateBadge } from "./ui";
 import { useSend, useWallet } from "./wallet";
+import { GetFundsButton } from "./onboarding";
 
 const SIZES = [100, 500, 1_000, 5_000];
 /** Simple Mode keeps leverage low and fixed, inside the live limit. */
@@ -28,7 +29,7 @@ const SHIELD_HORIZON = 1; // 1 hour
 const DRIFTS = [0, 200, 500, 750, 1000, 2000];
 
 export function SimpleTrade({ m }: { m: MarketView }) {
-  const { open, protect } = useAccount();
+  const { open, protect, account, ready } = useAccount();
   const [side, setSide] = useState<"long" | "short">("long");
   const [size, setSize] = useState(500);
   const [shield, setShield] = useState(true);
@@ -126,6 +127,12 @@ export function SimpleTrade({ m }: { m: MarketView }) {
       <p className="mt-3 text-center text-xs text-ink-3">
         {lev.toFixed(1)}x leverage, {money(margin)} margin{!chainMarket && shield && cover.cost > 0 ? ` + ${money(cover.cost)} shield` : ""}. {chainMarket ? "Real order on devnet with test USDC from your wallet." : "Paper trade with test USDC."}
       </p>
+      {ready && !account.funded && (
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm text-ink-2">
+          <span>New here? Start with free test funds.</span>
+          <GetFundsButton variant="line" className="!h-9 !px-4" />
+        </div>
+      )}
     </div>
   );
 }

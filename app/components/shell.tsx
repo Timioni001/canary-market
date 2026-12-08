@@ -56,7 +56,7 @@ export function MoreTrigger({ path, mobile = false, ...rest }: { path: string; m
       More
     </button>
   ) : (
-    <button type="button" {...rest} className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] transition-colors data-[state=open]:bg-surface-3 data-[state=open]:text-ink ${active ? "bg-surface-3 font-medium text-ink" : "text-ink-2 hover:text-ink"}`}>
+    <button type="button" {...rest} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 xl:px-3 text-[13px] transition-colors data-[state=open]:bg-surface-3 data-[state=open]:text-ink ${active ? "bg-surface-3 font-medium text-ink" : "text-ink-2 hover:text-ink"}`}>
       {active?.label ?? "More"}
       <ChevronDown className="size-3.5" aria-hidden />
     </button>
@@ -124,14 +124,14 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-4 px-4 md:px-6">
           <NavLink href="/" className="flex shrink-0 items-center gap-2" aria-label="Canary home">
             <Mark className="size-7" />
-            <span className="hidden font-display text-[17px] font-semibold tracking-tight sm:inline">Canary</span>
+            <span className="hidden font-display text-[17px] font-semibold tracking-tight sm:inline lg:hidden xl:inline">Canary</span>
           </NavLink>
           <nav className="mx-auto hidden items-center gap-0.5 lg:flex" aria-label="Primary">
             {NAV.map((n) => {
               const on = isOn(path, n.href);
               return (
                 <NavLink key={n.href} href={n.href} aria-current={on ? "page" : undefined}
-                  className={`relative rounded-full px-3 py-1.5 text-[13px] transition-colors ${on ? "bg-surface-3 font-medium text-ink" : "text-ink-2 hover:text-ink"}`}>
+                  className={`relative whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] transition-colors xl:px-3 ${on ? "bg-surface-3 font-medium text-ink" : "text-ink-2 hover:text-ink"}`}>
                   {n.label}
                 </NavLink>
               );
