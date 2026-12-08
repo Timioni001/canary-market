@@ -55,7 +55,7 @@ export function Footer() {
               <Mark className="size-7" />
               <span className="font-display text-[17px] font-semibold tracking-tight">Canary</span>
             </Link>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">Perpetuals that price the risk of their own price feed failing.</p>
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">A perp exchange with instincts. It senses bad prices early and protects your trade by reflex.</p>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <SourceChip />
               <span className="rounded-full border border-line px-3 py-1.5 text-xs text-ink-2">Built on Solana</span>

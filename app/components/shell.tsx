@@ -1,5 +1,6 @@
 "use client";
 
+import { Art, type ArtKind } from "./brand-art";
 import { WalletButton } from "@/components/wallet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -176,13 +177,16 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-export function PageHead({ tag, title, children, right }: { tag: string; title: string; children?: ReactNode; right?: ReactNode }) {
+export function PageHead({ tag, title, children, right, art }: { tag: string; title: string; children?: ReactNode; right?: ReactNode; art?: ArtKind }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-6 animate-rise">
+      <div className="flex max-w-3xl items-start gap-5">
+      {art && <Art kind={art} className="hidden size-[104px] shrink-0 rounded-[22px] md:block" />}
       <div className="max-w-2xl">
         <p className="tag mb-3">{tag}</p>
         <h1 className="text-balance font-display text-4xl font-semibold tracking-[-0.035em] md:text-5xl">{title}</h1>
         {children && <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{children}</p>}
+      </div>
       </div>
       {right}
     </div>

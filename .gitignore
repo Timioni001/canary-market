@@ -19,3 +19,9 @@ faucet.json
 .dev.vars
 .wrangler/
 cloudflare/api/dist/
+
+# Video work files (large, regenerated)
+video/work/
+video/*/remotion/node_modules/
+video/*/remotion/out/
+video/*/clips/

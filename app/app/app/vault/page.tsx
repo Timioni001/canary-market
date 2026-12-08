@@ -40,7 +40,7 @@ export default function Vault() {
   const tvl = m.now.vault_equity;
   return (
     <>
-      <PageHead tag="Vault" title="Provide liquidity, choose your risk.">
+      <PageHead tag="Vault" title="Provide liquidity, choose your risk." art="dawn">
         The LP vault is the counterparty to trader flow. It is split into a senior and a junior tranche, and it buys Canary Shield by reflex when the Canary Score rises, paid for from a share of trading fees.
       </PageHead>
       <div className="grid gap-4 lg:grid-cols-3">

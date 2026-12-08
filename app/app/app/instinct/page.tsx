@@ -16,7 +16,7 @@ import { THRESHOLDS, HORIZONS, horizonLabel, thresholdLabel } from "@/lib/replay
 import { afterBuy, invCdf, money, pct, poolAt, priceOf, quoteBuy, sharesFor, type Side } from "@/lib/math";
 
 const HEAD = (
-  <PageHead tag="Instinct · SOL-PERP" title="What Canary senses.">
+  <PageHead tag="Instinct · SOL-PERP" title="What Canary senses." art="ascii">
     Instinct watches the SOL-PERP price feed. Signals price the chance of a bad price, the Canary Score sums them up and Reflexes set the limits you trade under.
   </PageHead>
 );

@@ -257,3 +257,64 @@
 [data-reveal] .reveal-word { transition: opacity 1s var(--ease-snap), transform 1s var(--ease-snap); }
 [data-reveal="hidden"] .reveal-item { opacity: 0; transform: translateY(14px); transition: none; }
 [data-reveal="hidden"] .reveal-word { opacity: 0; transform: translateY(18%); transition: none; }
+
+/* ------------------------------------------------------------------
+   Brand art: textured panels in canary amber. Three treatments share
+   one palette: a grain gradient (dawn), a halftone dot field and an
+   ASCII dither. Pure CSS and inline SVG, so no image requests. The
+   panels are always dark art, in both themes; text on them is white.
+------------------------------------------------------------------- */
+.art {
+  --amber: #e9a908;
+  --amber-deep: #7a4a04;
+  --cream: #f6ecd2;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background-color: #070503;
+}
+/* Film grain over every treatment. */
+.art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.art > * { z-index: 1; }
+.art > :where(:not(.absolute)) { position: relative; }
+/* Dawn: black at the top, warming through amber to cream at the base. */
+.art-dawn {
+  background-image: linear-gradient(180deg, #050302 0%, #140c03 38%, #4a2c04 62%, var(--amber-deep) 76%, var(--amber) 88%, var(--cream) 100%);
+}
+/* Halftone: amber dots over a dark roast, gathered into soft blobs. */
+.art-halftone { background-color: #120a02; }
+.art-halftone::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: radial-gradient(circle, var(--amber) 0 1.7px, transparent 2.1px);
+  background-size: 7px 7px;
+  -webkit-mask-image: radial-gradient(ellipse 38% 30% at 22% 18%, #000 0 40%, transparent 72%), radial-gradient(ellipse 40% 26% at 78% 52%, #000 0 35%, transparent 70%), radial-gradient(ellipse 46% 30% at 30% 88%, #000 0 30%, transparent 74%);
+  mask-image: radial-gradient(ellipse 38% 30% at 22% 18%, #000 0 40%, transparent 72%), radial-gradient(ellipse 40% 26% at 78% 52%, #000 0 35%, transparent 70%), radial-gradient(ellipse 46% 30% at 30% 88%, #000 0 30%, transparent 74%);
+  opacity: 0.75;
+}
+/* ASCII: a field of glyphs that brightens toward the centre. */
+.art-ascii { background-image: radial-gradient(ellipse 70% 55% at 50% 50%, #2a1a03 0%, #0b0702 70%); }
+.art-ascii::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='24'%3E%3Ctext x='0' y='10' font-family='monospace' font-size='10' fill='%23e9a908'%3E+/:%C2%B7=+%3C/text%3E%3Ctext x='4' y='22' font-family='monospace' font-size='10' fill='%23e9a908'%3E:%C2%B7=/+:%3C/text%3E%3C/svg%3E");
+  background-size: 60px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.12) 80%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.12) 80%);
+}
+/* A soft amber glow that sits behind a centred mark. */
+.art-glow { background-image: radial-gradient(circle at 50% 50%, rgb(233 169 8 / 0.35), transparent 60%); }

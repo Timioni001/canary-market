@@ -52,7 +52,7 @@ function ProtectInner() {
     : <>At these settings there is nothing to cover.</>;
   return (
     <>
-      <PageHead tag="Protect" title="One tap against a broken feed.">
+      <PageHead tag="Protect" title="One tap against a broken feed." art="halftone">
         {held ? <>Using your {money(held.size)} {symbol} {held.side}. </> : <>Tell us your position. </>}The optimizer prices your loss if the {symbol} feed breaks, then finds the cheapest Signal basket that covers your chosen share of it.
       </PageHead>
       <DevnetShield symbol={symbol} />

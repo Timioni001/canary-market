@@ -1,5 +1,6 @@
 "use client";
 
+import { Art } from "@/components/brand-art";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -175,7 +176,9 @@ export function Hero() {
           </div>
           <StatsLine />
         </div>
-        <CanaryCard />
+        <Art kind="dawn" mark={false} className="rounded-[34px] p-2.5 pb-10 md:p-3.5 md:pb-14">
+          <CanaryCard />
+        </Art>
       </div>
     </section>
   );

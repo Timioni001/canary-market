@@ -6,6 +6,10 @@ import type React from "react";
 import { ArrowRight, ArrowUpRight, Bird, ChevronDown, Gauge, ShieldCheck } from "lucide-react";
 import { heat } from "@/components/ui";
 import { REPO } from "@/lib/site";
+import { Art, type ArtKind } from "@/components/brand-art";
+import { Mark } from "@/components/shell-mark";
+
+const ART: ArtKind[] = ["dawn", "halftone", "ascii"];
 
 const STEPS = [
   { icon: Bird, title: "Instinct senses.", text: "Signals from across the market watch every price feed and price the chance it drifts from the real price." },
@@ -23,6 +27,9 @@ export function HowItWorks() {
             const Icon = s.icon;
             return (
               <li key={s.title}>
+                <Art kind={ART[i]} mark={false} className="mb-6 grid h-40 place-items-center rounded-2xl">
+                  <Icon className="size-11 text-white drop-shadow-[0_2px_12px_rgb(0_0_0/0.5)]" strokeWidth={1.4} aria-hidden />
+                </Art>
                 <div className="flex items-center gap-3">
                   <Icon className="size-6" strokeWidth={1.5} aria-hidden />
                   <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
@@ -200,13 +207,15 @@ export function Faq() {
 
 export function FinalCta() {
   return (
-    <section className="relative overflow-hidden border-t border-line">
-      <div className="dot-matrix pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_10%,transparent_70%)]" aria-hidden />
-      <div className="relative mx-auto max-w-[1200px] px-5 py-28 text-center md:py-32">
-        <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Trade with Instinct on your side.</h2>
-        <div className="mt-8 flex justify-center">
-          <Link href="/app/trade" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
-        </div>
+    <section className="border-t border-line">
+      <div className="mx-auto max-w-[1200px] px-5 py-16 md:py-20">
+        <Art kind="dawn" mark={false} className="rounded-[32px] px-6 pb-36 pt-20 text-center md:pb-44 md:pt-24">
+          <Mark className="mx-auto size-12 text-white" />
+          <h2 className="mx-auto mt-8 max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] text-white md:text-6xl">Trade with Instinct on your side.</h2>
+          <div className="mt-8 flex justify-center">
+            <Link href="/app/trade" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-black transition-colors hover:bg-white/90">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
+          </div>
+        </Art>
       </div>
     </section>
   );

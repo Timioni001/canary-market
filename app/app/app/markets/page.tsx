@@ -43,7 +43,7 @@ export default function Markets() {
   });
   return (
     <>
-      <PageHead tag="Markets" title="Perps with instincts.">
+      <PageHead tag="Markets" title="Perps with instincts." art="dawn">
         Instinct watches every price feed through Signals that price the chance it drifts from the real market. Reflexes set leverage, caps and liquidation rules live.
       </PageHead>
       {/* The guide appears with the list, so it never pushes the loading skeleton down. */}
