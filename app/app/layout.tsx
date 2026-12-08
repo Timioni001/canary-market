@@ -13,10 +13,10 @@ const display = localFont({ src: "../node_modules/@fontsource-variable/outfit/fi
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Canary Markets: see oracle failure before it happens", template: "%s · Canary Markets" },
+  title: { default: "Canary: a perp exchange with instincts", template: "%s · Canary" },
   description:
-    "Canary Markets pairs every perpetual market with prediction markets that price the risk of its own price feed failing. The exchange reads those odds in real time and adjusts leverage before traders and liquidity providers get hurt.",
-  openGraph: { type: "website", siteName: "Canary Markets", images: [{ url: "/og-dark.png", width: 1200, height: 630, alt: "Canary Markets: see oracle failure before it happens." }] },
+    "Canary is a perpetuals exchange on Solana with a built-in brain called Instinct. It senses bad prices before they land and tightens risk by reflex.",
+  openGraph: { type: "website", siteName: "Canary", images: [{ url: "/og-dark.png", width: 1200, height: 630, alt: "Canary: a perp exchange with instincts." }] },
   twitter: { card: "summary_large_image" },
   icons: {
     icon: [

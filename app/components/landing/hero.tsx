@@ -25,9 +25,9 @@ export function LandingNav() {
   return (
     <header className="sticky top-3 z-30 px-3">
       <div className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-3 rounded-full border border-line bg-bg/80 pl-4 pr-2 shadow-[0_8px_30px_rgb(0_0_0/0.06)] backdrop-blur-md">
-        <Link href="/" className="flex items-center gap-2" aria-label="Canary Markets home">
+        <Link href="/" className="flex items-center gap-2" aria-label="Canary home">
           <Mark className="size-7" />
-          <span className="font-display text-[16px] font-semibold tracking-tight">Canary Markets</span>
+          <span className="font-display text-[16px] font-semibold tracking-tight">Canary</span>
         </Link>
         <nav className="hidden items-center gap-1 text-[13px] text-ink-2 lg:flex" aria-label="Sections">
           {ANCHORS.map(([label, href]) => (
@@ -37,7 +37,7 @@ export function LandingNav() {
         <div className="flex items-center gap-2">
           <span className="hidden md:inline-flex"><SourceChip /></span>
           <ThemeToggle />
-          <Link href="/app" className="pill-ink">Launch app</Link>
+          <Link href="/app/trade" className="pill-ink">Launch app</Link>
         </div>
       </div>
     </header>
@@ -79,7 +79,7 @@ const MAX_LEV = 20;
 function CardSkeleton() {
   const b = (c: string) => <div className={`${c} animate-pulse rounded bg-surface-3 motion-reduce:animate-none`} />;
   return (
-    <div className="card min-h-[356px] p-6 md:min-h-[364px] md:p-7" role="status" aria-label="Loading the live SOL-PERP canary">
+    <div className="card min-h-[356px] p-6 md:min-h-[364px] md:p-7" role="status" aria-label="Loading Instinct for SOL-PERP">
       <div className="flex items-center justify-between">{b("h-4 w-24")}{b("h-6 w-24 rounded-full")}</div>
       <div className="mt-8">{b("h-3 w-24")}<div className="mt-3">{b("h-16 w-28")}</div></div>
       <div className="mt-8">{b("h-3 w-full")}<div className="mt-3">{b("h-2 w-full rounded-full")}</div></div>
@@ -89,7 +89,7 @@ function CardSkeleton() {
 }
 
 /**
- * The signature element: SOL-PERP's canary, live. The score and leverage ease
+ * The signature element: Instinct for SOL-PERP, live. The score and leverage ease
  * to each new value and the leverage bar slides when the score moves. Nothing
  * else on the page moves on its own.
  */
@@ -98,11 +98,11 @@ function CanaryCard() {
   if (!m) return <CardSkeleton />;
   const s = Math.max(0, Math.min(3, m.state | 0));
   return (
-    <div className="card relative min-h-[356px] overflow-hidden p-6 md:min-h-[364px] md:p-7" role="region" aria-label="SOL-PERP canary, live">
+    <div className="card relative min-h-[356px] overflow-hidden p-6 md:min-h-[364px] md:p-7" role="region" aria-label="Instinct for SOL-PERP, live">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
-          <span className="font-display text-lg font-semibold tracking-tight">SOL-PERP</span>
-          <span className="font-mono text-xs text-ink-3">canary</span>
+          <span className="font-display text-lg font-semibold tracking-tight">Instinct</span>
+          <span className="font-mono text-xs text-ink-3">· SOL-PERP</span>
         </div>
         <StateBadge state={s} live />
       </div>
@@ -128,7 +128,7 @@ function CanaryCard() {
 
       <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-line-2 bg-surface-2 py-1.5 pl-1.5 pr-3.5 text-sm">
         <span className="rounded-full bg-ink px-2 py-0.5 font-mono text-xs font-semibold text-bg num">{chance(m.odds)}</span>
-        <span className="text-ink-2">chance the feed breaks this hour</span>
+        <span className="text-ink-2">SOL feed signal: chance of a bad price this hour</span>
       </p>
       <span className="sr-only">State {STATES[s]}.</span>
     </div>
@@ -167,10 +167,10 @@ export function Hero() {
         <div>
           <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-7xl">Every market has a canary.</h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
-            It spots bad prices early, lowers your risk and protects your trade in one tap.
+            Canary is a perp exchange with instincts. It senses bad prices early and protects your trade by reflex.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-6">
-            <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
+            <Link href="/app/trade" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
             <a href="#how" className="link-underline text-[15px] font-medium text-ink-2 hover:text-ink">How it works</a>
           </div>
           <StatsLine />

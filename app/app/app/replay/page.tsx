@@ -1,5 +1,6 @@
 "use client";
 
+import { voice } from "@/lib/reflexes";
 import { useEffect, useMemo, useState } from "react";
 import { PageHead } from "@/components/shell";
 import { Card, Chip, StateBadge } from "@/components/ui";
@@ -69,8 +70,8 @@ export default function ReplayLab() {
 
   return (
     <>
-      <PageHead tag="Replay Lab" title="Same incident. Canary off, then on.">
-        Price paths modeled on real oracle incidents, run through the full protocol logic twice from the same seed. Green is Canary Markets on; red is the same exchange without it.
+      <PageHead tag="Replay Lab" title="Same incident. Instinct off, then on.">
+        Price paths modeled on real oracle incidents, run through the full protocol logic twice from the same seed. Green is Instinct on; red is the same exchange without it.
       </PageHead>
       <div className="mb-4 flex flex-wrap gap-2">
         {index.map((x) => (
@@ -103,7 +104,7 @@ export default function ReplayLab() {
           <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
             <Card title="Outcome">
               <table className="w-full text-left text-sm">
-                <thead className="tag-plain"><tr><th className="pb-2 font-normal">Metric</th><th className="font-normal text-err">Canary off</th><th className="font-normal text-ok">Canary on</th></tr></thead>
+                <thead className="tag-plain"><tr><th className="pb-2 font-normal">Metric</th><th className="font-normal text-err">Instinct off</th><th className="font-normal text-ok">Instinct on</th></tr></thead>
                 <tbody>
                   {ROWS.map((row) => {
                     const a = row.get(r.off.summary), b = row.get(r.on.summary);
@@ -117,14 +118,14 @@ export default function ReplayLab() {
                   })}
                 </tbody>
               </table>
-              <p className="mt-4 text-xs leading-relaxed text-ink-3">Full-run totals. Vault drawdown is measured at the reference price (economic loss). A false liquidation is an account liquidated on the trading feed while healthy at the reference price. With Canary on, positions healthy at the reference are never liquidated; only genuinely unhealthy positions go through the waterfall.</p>
+              <p className="mt-4 text-xs leading-relaxed text-ink-3">Full-run totals. Vault drawdown is measured at the reference price (economic loss). A false liquidation is an account liquidated on the trading feed while healthy at the reference price. With Instinct on, positions healthy at the reference are never liquidated; only genuinely unhealthy positions go through the waterfall.</p>
             </Card>
             <Card title="What happened (on)">
               <ol className="space-y-2.5">
                 {events.map((e, k) => (
                   <li key={k} className="flex gap-3 text-sm">
                     <span className="w-12 shrink-0 font-mono text-xs text-ink-3">{clock(e.t)}</span>
-                    <span className="text-ink-2">{e.kind === "attack" ? <Chip tone="err">alert</Chip> : null} {e.text}</span>
+                    <span className="text-ink-2">{e.kind === "attack" ? <Chip tone="err">alert</Chip> : null} {voice(e)}</span>
                   </li>
                 ))}
               </ol>

@@ -15,9 +15,9 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
   {
     title: "Product",
     links: [
-      { label: "Markets", href: "/app" },
       { label: "Trade", href: "/app/trade" },
-      { label: "Canaries", href: "/app/canaries" },
+      { label: "Markets", href: "/app/markets" },
+      { label: "Instinct", href: "/app/instinct" },
       { label: "Protect", href: "/app/protect" },
       { label: "Vault", href: "/app/vault" },
     ],
@@ -51,9 +51,9 @@ export function Footer() {
       <Reveal className="mx-auto max-w-[1200px] px-5 pt-16">
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div className="reveal-item" style={step(0)}>
-            <Link href="/" className="inline-flex items-center gap-2" aria-label="Canary Markets home">
+            <Link href="/" className="inline-flex items-center gap-2" aria-label="Canary home">
               <Mark className="size-7" />
-              <span className="font-display text-[17px] font-semibold tracking-tight">Canary Markets</span>
+              <span className="font-display text-[17px] font-semibold tracking-tight">Canary</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">Perpetuals that price the risk of their own price feed failing.</p>
             <div className="mt-6 flex flex-wrap items-center gap-2">

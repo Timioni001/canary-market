@@ -7,7 +7,7 @@ import { THRESHOLDS } from "@/lib/replay";
 import { money, optimizeHedge, perpLossCurve } from "@/lib/math";
 import { chance, useMarketRow, useMarketRows, BREAK_CELL } from "./data";
 
-/** Loss if the feed breaks, and the cheapest canary basket that covers 80% of it (1 hour window). */
+/** Loss if the feed breaks, and the cheapest Signal basket that covers 80% of it (1 hour window). */
 function useCover(notional: number, leverage: number, surface: number[]) {
   return useMemo(() => {
     const equity = notional / leverage;

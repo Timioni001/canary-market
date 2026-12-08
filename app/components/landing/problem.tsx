@@ -6,7 +6,7 @@ import { ArrowUpRight } from "lucide-react";
 import { SOURCES } from "@/lib/site";
 
 // From the simulator's "Demo: 7% feed drift" replay (public/replays/demo-drift.json),
-// the same run on the replay page. Canary off, then canary on.
+// the same run on the replay page. Instinct off, then on.
 const STEPS = {
   off: [
     { title: "The feed moves", value: "7%", text: "The trading feed drifts away from the real price." },
@@ -15,7 +15,7 @@ const STEPS = {
     { title: "The vault takes the loss", value: "$113,543", text: "Vault drawdown, paid by the people who provide liquidity." },
   ],
   on: [
-    { title: "The score rises", value: "Halted", text: "Canary odds climb before the drift lands, so the score reaches its top state." },
+    { title: "The score rises", value: "Halted", text: "Signal odds climb before the drift lands, so the score reaches its top state." },
     { title: "Limits tighten", value: "1.75x", text: "Max leverage steps down from 20x. New risk stops while the feed is in doubt." },
     { title: "Healthy positions survive", value: "0", text: "False liquidations. Accounts healthy at the reference price stay open." },
     { title: "Canary Shield pays out", value: "$77,507", text: "Paid to the trader ($16,000) and the vault ($61,507). Drawdown falls to $52,220." },

@@ -9,18 +9,19 @@ import { StateBadge, heat } from "@/components/ui";
 import { money, clock } from "@/lib/math";
 import { PROGRAMS, REPO, TESTS, explorer } from "@/lib/site";
 import { Section } from "./section";
+import { voice } from "@/lib/reflexes";
 
 const PRODUCTS = [
   { id: "trade", icon: CandlestickChart, name: "Trade", title: "Perps with limits that move first.", href: "/app/trade",
-    points: ["Order book with crank-matched fills", "Max leverage set live by the risk engine", "A plain reason every time a limit changes", "Liquidation only when the reference agrees"] },
-  { id: "canaries", icon: Bird, name: "Canaries", title: "Trade the odds of a broken feed.", href: "/app/canaries",
-    points: ["Nine markets per perp: 2, 5 and 10% drift", "Windows of 15 minutes, 1 hour and 4 hours", "Settles on an independent reference", "A data gap settles void at 0.50"] },
+    points: ["Order book with crank-matched fills", "Max leverage set live by Reflexes", "A plain reason every time a limit changes", "Liquidation only when the reference agrees"] },
+  { id: "canaries", icon: Bird, name: "Instinct", title: "The brain that senses a bad price.", href: "/app/instinct",
+    points: ["Nine Signals per perp: 2, 5 and 10% drift", "Windows of 15 minutes, 1 hour and 4 hours", "Settles on an independent reference", "Reflexes tighten limits when it rises"] },
   { id: "protect", icon: ShieldCheck, name: "Protect", title: "Cover your position in one tap.", href: "/app/protect",
     points: ["Prices your loss if the feed breaks", "Buys the cheapest basket that covers it", "Re-checked by the program on-chain", "A plain payout line before you confirm"] },
   { id: "vault", icon: Landmark, name: "Vault", title: "Liquidity that protects itself.", href: "/app/vault",
-    points: ["Senior and junior tranches", "Buys canaries when risk climbs", "Budget capped per epoch", "Insurance fund holds canaries too"] },
+    points: ["Senior and junior tranches", "Buys Canary Shield when risk climbs", "Budget capped per epoch", "Insurance fund is hedged too"] },
   { id: "risk", icon: Activity, name: "Risk Feed", title: "Every decision, in public.", href: "/app/risk",
-    points: ["Score, state and limit changes", "Each entry links to its transaction", "Streamed live from the indexer", "Nothing about the engine is hidden"] },
+    points: ["Score, state and every Reflex", "Each entry links to its transaction", "Streamed live from the indexer", "Nothing about the engine is hidden"] },
   { id: "replay", icon: History, name: "Replay Lab", title: "Rerun the incidents.", href: "/app/replay",
     points: ["Four incident patterns", "Same seed, Canary off and on", "Bad debt, false liquidations, drawdown", "Charts you can scrub"] },
 ] as const;
@@ -48,7 +49,7 @@ function Phone({ id }: { id: ProductId }) {
     );
     if (id === "canaries") body = (
       <>
-        <div className="text-[13px] text-ink-2">Will the feed drift more than 5% within 1h?</div>
+        <div className="text-[13px] text-ink-2">SOL feed signal: a 5% bad price within 1h</div>
         <div className="mt-2 font-display text-4xl font-semibold">{Math.round(now.surface[4] * 100)}% chance</div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-ink p-3 text-bg"><div className="text-[10px] uppercase opacity-70">Yes</div><div className="font-mono text-sm">{(now.surface[4] * 100).toFixed(1)}¢</div></div>
@@ -76,7 +77,7 @@ function Phone({ id }: { id: ProductId }) {
     if (id === "risk") body = (
       <ol className="relative ml-1 border-l border-line">
         {(m!.events.slice(-4).reverse()).map((e, k) => (
-          <li key={k} className="relative ml-4 py-2"><span className="absolute -left-[21px] top-3.5 size-2 rounded-full bg-ink" /><div className="font-mono text-[10px] text-ink-3">{clock(e.t)}</div><div className="text-[12px] leading-snug text-ink-2">{e.text}</div></li>
+          <li key={k} className="relative ml-4 py-2"><span className="absolute -left-[21px] top-3.5 size-2 rounded-full bg-ink" /><div className="font-mono text-[10px] text-ink-3">{clock(e.t)}</div><div className="text-[12px] leading-snug text-ink-2">{voice(e)}</div></li>
         ))}
         {m!.events.length === 0 && <li className="ml-4 py-2 text-[12px] text-ink-3">No events yet.</li>}
       </ol>
@@ -169,8 +170,8 @@ export function Proof() {
             <Tile label="Senior · junior tranches" value="On deploy" note="Read from the vault account once live on devnet" />
           </>
         )}
-        <Tile label="Insurance fund" value={doc?.exchange ? money(fp(doc.exchange.insurance) + (ins ? fp(ins.nav) : 0)) : m ? money(m.now.insurance) : "..."} note={doc?.exchange ? "Exchange fund plus its canary hedge vault" : simNote} />
-        <Tile label="Canary volume · perp OI" value={volume !== null && oi !== null ? `${money(volume, 0)} · ${money(oi, 0)}` : m ? `n/a · ${money(m.now.open_interest, 0)}` : "..."} note={doc ? undefined : simNote} />
+        <Tile label="Insurance fund" value={doc?.exchange ? money(fp(doc.exchange.insurance) + (ins ? fp(ins.nav) : 0)) : m ? money(m.now.insurance) : "..."} note={doc?.exchange ? "Exchange fund plus its Shield hedge vault" : simNote} />
+        <Tile label="Signal volume · perp OI" value={volume !== null && oi !== null ? `${money(volume, 0)} · ${money(oi, 0)}` : m ? `n/a · ${money(m.now.open_interest, 0)}` : "..."} note={doc ? undefined : simNote} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="card p-5">

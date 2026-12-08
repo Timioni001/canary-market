@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { isReflex, voice } from "@/lib/reflexes";
 import { useMemo, useState } from "react";
 import { SYMBOLS, useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
@@ -33,10 +35,10 @@ const txUrl = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=de
 const DOT: Record<string, string> = { state: "bg-ink", attack: "bg-ink", limit: "bg-ink-2", protection: "bg-ink-2", settlement: "bg-ink-3", trade: "bg-ink-3" };
 
 const KIND: Record<string, { tone: Tone; label: string }> = {
-  state: { tone: "info", label: "State" },
-  limit: { tone: "muted", label: "Limit" },
-  settlement: { tone: "muted", label: "Settle" },
-  protection: { tone: "muted", label: "Protect" },
+  state: { tone: "info", label: "Reflex" },
+  limit: { tone: "muted", label: "Reflex" },
+  settlement: { tone: "muted", label: "Signal" },
+  protection: { tone: "muted", label: "Shield" },
   attack: { tone: "info", label: "Alert" },
   trade: { tone: "muted", label: "Trade" },
 };
@@ -96,7 +98,7 @@ export default function RiskFeed() {
         {source === "chain" ? (
           <ol className="relative ml-2 border-l border-line">
             {chainRows.isLoading && Array.from({ length: 4 }, (_, k) => <li key={k} className="ml-6 py-3"><div className="h-5 animate-pulse rounded bg-surface-3 motion-reduce:animate-none" /></li>)}
-            {chainRows.data?.length === 0 && <li className="ml-6 py-6 text-sm text-ink-3">No limit changes yet. Limits only move when the canary odds move.</li>}
+            {chainRows.data?.length === 0 && <li className="ml-6 py-6 text-sm text-ink-3">No Reflexes yet. Limits only move when the Signal odds move.</li>}
             {chainRows.data?.map((r) => (
               <li key={`${r.sig}-${r.ix}`} className="relative ml-6 py-3">
                 <span className={`absolute -left-[31px] top-4 size-2.5 rounded-full ring-4 ring-bg ${r.field === "state" ? "bg-ink" : "bg-ink-3"}`} aria-hidden />
@@ -123,7 +125,7 @@ export default function RiskFeed() {
                     <span className="font-mono text-xs text-ink-3">{clock(e.t)}</span>
                     <Chip tone={KIND[e.kind]?.tone ?? "muted"}>{KIND[e.kind]?.label ?? e.kind}</Chip>
                   </div>
-                  <p className="mt-1 text-sm text-ink-2">{e.text}</p>
+                  <p className="mt-1 text-sm text-ink-2">{voice(e)}{isReflex(e) && <> <Link href="/app/instinct" className="whitespace-nowrap text-ink-3 underline-offset-4 hover:text-ink hover:underline">See Instinct</Link></>}</p>
                 </li>
               ))}
             </ol>

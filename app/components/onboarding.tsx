@@ -47,7 +47,7 @@ export function GetFundsButton({ className = "", variant = "ink" }: { className?
       // Canaries and Shield are still simulated, so they get a matching paper balance.
       fund();
       toast.success(`${usd(data.usdc ?? FAUCET_USDC)} test USDC and ${data.sol} SOL sent`, {
-        description: "Devnet only. It can take a few seconds to show in your wallet. Canaries and Shield use a matching paper balance for now.",
+        description: "Devnet only. It can take a few seconds to show in your wallet. Signals and Shield use a matching paper balance for now.",
         action: { label: "View", onClick: () => window.open(`https://explorer.solana.com/tx/${data.signature}?cluster=devnet`, "_blank", "noopener") },
       });
     } else {

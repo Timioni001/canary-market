@@ -48,12 +48,12 @@ function ProtectInner() {
   const { plan: p, offers } = plan;
   const maxPay = p.shares.reduce((a, b) => a + b, 0);
   const payout = p.cost > 0
-    ? <>You pay <b>{money(p.cost, 0)}</b> once. If the feed drifts 10% or more from the reference within {["15 minutes", "1 hour", "4 hours"][horizon]}, you receive up to <b className="text-ok">{money(maxPay, 0)}</b>. If it stays calm, the canaries settle NO and you receive nothing.</>
+    ? <>You pay <b>{money(p.cost, 0)}</b> once. If the feed drifts 10% or more from the reference within {["15 minutes", "1 hour", "4 hours"][horizon]}, you receive up to <b className="text-ok">{money(maxPay, 0)}</b>. If it stays calm, the Signals settle NO and you receive nothing.</>
     : <>At these settings there is nothing to cover.</>;
   return (
     <>
       <PageHead tag="Protect" title="One tap against a broken feed.">
-        {held ? <>Using your {money(held.size)} {symbol} {held.side}. </> : <>Tell us your position. </>}The optimizer prices your loss if the {symbol} feed breaks, then finds the cheapest canary basket that covers your chosen share of it.
+        {held ? <>Using your {money(held.size)} {symbol} {held.side}. </> : <>Tell us your position. </>}The optimizer prices your loss if the {symbol} feed breaks, then finds the cheapest Signal basket that covers your chosen share of it.
       </PageHead>
       <DevnetShield symbol={symbol} />
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
@@ -99,11 +99,11 @@ function ProtectInner() {
             </p>
             <div className="mt-6 grid grid-cols-3 gap-4">
               <Stat label="Cost" value={money(p.cost, 0)} sub={pct(p.cost / equity) + " of margin"} />
-              <Stat label="Expected loss" value={money(p.expectedLoss, 0)} sub="at canary odds" />
+              <Stat label="Expected loss" value={money(p.expectedLoss, 0)} sub="at Signal odds" />
               <Stat label="Max payout" value={money(p.shares.reduce((a, b) => a + b, 0), 0)} sub="if drift > 10%" />
             </div>
             <table className="mt-6 w-full text-left font-mono text-xs">
-              <thead className="tag-plain"><tr><th className="pb-2">Canary</th><th>Odds</th><th>Shares</th><th className="text-right">Cost</th></tr></thead>
+              <thead className="tag-plain"><tr><th className="pb-2">Signal</th><th>Odds</th><th>Shares</th><th className="text-right">Cost</th></tr></thead>
               <tbody>
                 {offers.map((o, k) => (
                   <tr key={o.thresholdBps} className="border-t border-line">
@@ -116,7 +116,7 @@ function ProtectInner() {
               </tbody>
             </table>
             <p className="mt-4 text-xs leading-relaxed text-ink-3">
-              The basket is a staircase: each canary pays in every drift above its threshold, so the optimizer buys each step of your loss at the cheapest threshold that still covers it. The program re-checks every coverage constraint and executes atomically with a max-cost bound.
+              The basket is a staircase: each Signal pays in every drift above its threshold, so the optimizer buys each step of your loss at the cheapest threshold that still covers it. The program re-checks every coverage constraint and executes atomically with a max-cost bound.
             </p>
             <div className="mt-5">
               {connected || !INDEXER_URL ? (

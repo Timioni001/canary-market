@@ -8,9 +8,9 @@ import { heat } from "@/components/ui";
 import { REPO } from "@/lib/site";
 
 const STEPS = [
-  { icon: Bird, title: "Canaries watch each price feed.", text: "Small markets price the chance that a feed drifts from the real price." },
-  { icon: Gauge, title: "The Canary Score rises when trouble builds.", text: "Odds, depth and feed health fold into one number from 0 to 100." },
-  { icon: ShieldCheck, title: "Limits tighten and Canary Shield covers you.", text: "Leverage steps down on its own. One tap buys cover that pays if the feed breaks." },
+  { icon: Bird, title: "Instinct senses.", text: "Signals from across the market watch every price feed and price the chance it drifts from the real price." },
+  { icon: Gauge, title: "Canary Score rises when trouble builds.", text: "Signal odds, depth and feed health fold into one number from 0 to 100." },
+  { icon: ShieldCheck, title: "Reflexes tighten limits and Canary Shield covers you.", text: "Max leverage steps down on its own. One tap buys cover that pays if the feed breaks." },
 ];
 
 export function HowItWorks() {
@@ -103,7 +103,7 @@ function ModeVisual() {
 }
 
 const FEATURES: { title: string; line: string; href: string; visual: React.ReactNode; wide?: boolean; full?: boolean }[] = [
-  { title: "Canary Score", line: "One number for the health of every price feed.", href: "/docs/risk-engine", visual: <ScoreVisual />, wide: true },
+  { title: "Instinct", line: "Signals on every price feed fold into one Canary Score.", href: "/docs/risk-engine", visual: <ScoreVisual />, wide: true },
   { title: "Canary Shield", line: "Cover that pays when the feed breaks.", href: "/docs/protection", visual: <ShieldVisual /> },
   { title: "Fair Liquidation Receipts", line: "Every liquidation shows both prices.", href: "/docs/clearing#liquidation-receipts", visual: <ReceiptVisual /> },
   { title: "Desert Mode", line: "If keepers stop, you can still exit.", href: "/docs/clearing#desert-mode", visual: <DesertVisual /> },
@@ -151,7 +151,7 @@ export function Builders() {
     <section id="builders" className="scroll-mt-20 border-t border-line" aria-labelledby="builders-h">
       <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-5 py-20 md:py-24 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
-          <h2 id="builders-h" className="font-display text-3xl font-semibold tracking-[-0.03em] md:text-5xl">Any Solana program can read the Canary Score.</h2>
+          <h2 id="builders-h" className="font-display text-3xl font-semibold tracking-[-0.03em] md:text-5xl">Read Canary's Instinct from any Solana program.</h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-2">A lender can cut its loan to value when a feed looks weak. One account per market, no fees, no permission.</p>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm">
             <Link href="/docs/api#the-risk-oracle-account" className="inline-flex items-center gap-1 text-ink-2 underline hover:text-ink">Risk oracle docs</Link>
@@ -170,11 +170,11 @@ export function Builders() {
 // ---- FAQ: objections first. Native details, so it needs no JavaScript.
 
 const FAQ: [string, string][] = [
-  ["What is a canary?", "A small prediction market on one question: will this price feed drift more than a set amount from the real price within a set time? Its odds feed the Canary Score."],
-  ["Can someone push the odds just to cut leverage?", "It costs them money. Pushing the odds means buying YES at rising prices, and every canary settles on an independent reference price, so a false scare loses its stake. Limits also move at a capped rate and a new state needs confirmed updates."],
+  ["What is Instinct?", "Instinct is the part of Canary that senses bad prices before they land. Signals on every price feed price the chance of a drift and fold into the Canary Score, which sets your limits by reflex."],
+  ["Can someone push the odds just to cut leverage?", "It costs them money. Pushing the odds means buying YES at rising prices, and every Signal settles on an independent reference price, so a false scare loses its stake. Limits also move at a capped rate and a new state needs confirmed updates."],
   ["What happens if the price feed fails?", "A position is liquidated only if it is underwater at both the trading feed and the independent reference. A stale feed turns the market reduce-only. If keepers stop, Desert Mode lets everyone exit at the last fair price."],
   ["Is it live?", "Yes, on Solana devnet with test tokens. Seven programs run there today. No real funds yet."],
-  ["Why Solana?", "Risk limits that update every few seconds and canaries that reprice all day need fast blocks and fees under a cent. Solana also lets any program read the score in the same transaction."],
+  ["Why Solana?", "Risk limits that update every few seconds and Signals that reprice all day need fast blocks and fees under a cent. Solana also lets any program read the score in the same transaction."],
 ];
 
 export function Faq() {
@@ -203,9 +203,9 @@ export function FinalCta() {
     <section className="relative overflow-hidden border-t border-line">
       <div className="dot-matrix pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_10%,transparent_70%)]" aria-hidden />
       <div className="relative mx-auto max-w-[1200px] px-5 py-28 text-center md:py-32">
-        <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Trade with a canary on watch.</h2>
+        <h2 className="mx-auto max-w-2xl font-display text-4xl font-semibold tracking-[-0.03em] md:text-6xl">Trade with Instinct on your side.</h2>
         <div className="mt-8 flex justify-center">
-          <Link href="/app" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
+          <Link href="/app/trade" className="pill-ink h-12 px-6 text-[15px]">Launch app <ArrowRight className="size-4" aria-hidden /></Link>
         </div>
       </div>
     </section>

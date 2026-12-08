@@ -91,7 +91,7 @@ export function heat(p: number): string {
 export function Heatmap({ surface, depth, compact = false, onPick, picked }: { surface: number[]; depth?: number[]; compact?: boolean; onPick?: (i: number) => void; picked?: number }) {
   if (compact) {
     return (
-      <div className="grid grid-cols-3 gap-0.5" role="img" aria-label="Canary term structure">
+      <div className="grid grid-cols-3 gap-0.5" role="img" aria-label="Signal term structure">
         {surface.map((p, k) => (
           <div key={k} className="size-3.5 rounded-[3px]" style={{ background: heat(p) }} title={`${Math.round(p * 100)}%`} />
         ))}

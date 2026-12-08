@@ -51,15 +51,15 @@ export function Architecture() {
     <Section id="architecture" eyebrow="Architecture" title="Seven programs.| One risk loop.">
       <div className="card overflow-x-auto p-6">
         <svg viewBox="0 0 900 400" className="min-w-[760px]" role="img" aria-labelledby="arch-t arch-d">
-          <title id="arch-t">Canary Markets architecture</title>
-          <desc id="arch-d">Pyth and a stake-weighted median from staked publishers feed the Oracle Aggregator. Canary pools settle on its reference. The Risk Controller reads canary odds and feed health, sets limits that the Perp Engine enforces and publishes a risk oracle any program can read. Protection buys canaries for traders, the vault and the insurance fund, and its vault backstops bad debt before auto-deleveraging. Keepers registered in the Keeper Registry crank every step. A Groth16 verifier checks proofs of the score against the risk oracle. The indexer and simulator sit off-chain.</desc>
+          <title id="arch-t">Canary architecture</title>
+          <desc id="arch-d">Pyth and a stake-weighted median from staked publishers feed the Oracle Aggregator. Instinct Signals settle on its reference. The Risk Controller reads Signal odds and feed health, sets limits that the Perp Engine enforces and publishes a risk oracle any program can read. Protection buys Signals for traders, the vault and the insurance fund, and its vault backstops bad debt before auto-deleveraging. Keepers registered in the Keeper Registry crank every step. A Groth16 verifier checks proofs of the score against the risk oracle. The indexer and simulator sit off-chain.</desc>
           <defs>
             <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" className="fill-[var(--color-ink-3)]" /></marker>
           </defs>
           <B x={10} y={20} w={170} t="Pyth" s="trading feed" />
           <B x={10} y={110} w={170} t="Staked publishers" s="reference median" />
           <B x={250} y={65} t="Oracle Aggregator" s="drift, gaps, windows" />
-          <B x={500} y={20} t="Canary" s="pm-AMM drift markets" accent />
+          <B x={500} y={20} t="Instinct" s="pm-AMM Signals" accent />
           <B x={500} y={130} t="Risk Controller" s="score to limits" />
           <B x={700} y={240} w={190} t="Perp Engine" s="order book, margin" />
           <B x={420} y={240} w={230} t="Protection" s="hedges, tranched vault, insurance" />
@@ -104,7 +104,7 @@ const MARK: Record<Mk, { icon: typeof Check; cls: string; sr: string }> = {
 export function Comparison() {
   const cols = ["Sees risk before it lands", "Adjusts limits automatically", "Settles independently of the protected feed", "User level protection", "Fully on-chain and public"];
   const rows: [string, [Mk, string][]][] = [
-    ["Canary Markets", [["yes", "Canary odds lead the feed"], ["yes", "Smoothed, rate capped"], ["yes", "Reference price"], ["yes", "One tap hedges"], ["yes", "Programs and data"]]],
+    ["Canary", [["yes", "Signals lead the feed"], ["yes", "Smoothed, rate capped"], ["yes", "Reference price"], ["yes", "One tap hedges"], ["yes", "Programs and data"]]],
     ["Typical perp DEX", [["no", "Static limits"], ["part", "Some scale margin with open interest"], ["no", "Uses the feed it trades on"], ["no", "None"], ["yes", "Usually"]]],
     ["DeFi insurance protocols", [["no", "Priced per policy"], ["no", "Not connected to the exchange"], ["part", "Claims voted after the fact"], ["yes", "Cover policies"], ["part", "Claims often off-chain"]]],
   ];
@@ -112,7 +112,7 @@ export function Comparison() {
     <Section eyebrow="Comparison" title="How it compares.">
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[820px] text-sm">
-          <caption className="sr-only">Canary Markets compared with typical perp exchanges and DeFi insurance</caption>
+          <caption className="sr-only">Canary compared with typical perp exchanges and DeFi insurance</caption>
           <thead>
             <tr className="border-b border-line">
               <th scope="col" className="px-5 py-4 text-left font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-ink-3"><span className="sr-only">Approach</span></th>

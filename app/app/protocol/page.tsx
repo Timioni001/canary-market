@@ -9,7 +9,7 @@ import { Footer } from "@/components/footer";
 
 export const metadata: Metadata = {
   title: "Under the hood",
-  description: "Replay results, the live risk surface, the architecture, how Canary Markets compares and the program IDs to check it all on devnet.",
+  description: "Replay results, the live risk surface, the architecture, how Canary compares and the program IDs to check it all on devnet.",
 };
 
 const LINKS = [
@@ -29,7 +29,7 @@ export default function Protocol() {
       <main id="content">
         <section className="mx-auto max-w-[1200px] px-5 pb-10 pt-16 md:pt-24">
           <p className="tag mb-4">Under the hood</p>
-          <h1 className="max-w-3xl font-display text-4xl font-semibold leading-[1.05] tracking-[-0.04em] md:text-6xl">The numbers behind the canary.</h1>
+          <h1 className="max-w-3xl font-display text-4xl font-semibold leading-[1.05] tracking-[-0.04em] md:text-6xl">The numbers behind Instinct.</h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-2">Replays of real failure patterns, the live risk surface, the seven programs and the IDs to check them on devnet.</p>
           <ul className="mt-8 flex flex-wrap gap-2">
             {LINKS.map((l) => (

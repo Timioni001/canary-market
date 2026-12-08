@@ -51,7 +51,7 @@ export function LiveMarkets() {
       <div className="mx-auto max-w-[1200px] px-5 py-16 md:py-20">
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 id="markets-h" className="font-display text-3xl font-semibold tracking-[-0.03em] md:text-4xl">Live markets</h2>
-          <Link href="/app" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">View all markets <ArrowRight className="size-4" aria-hidden /></Link>
+          <Link href="/app/markets" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">View all markets <ArrowRight className="size-4" aria-hidden /></Link>
         </div>
 
         {/* Phones: one card per market. */}

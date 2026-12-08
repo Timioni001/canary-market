@@ -62,7 +62,7 @@ export function ProofCard() {
         <p key="none" className="text-sm text-ink-3">{q.isError ? "Could not reach devnet to read proofs." : "No proof verified yet."}</p>
       )}
       </div>
-      <p className="mt-3 text-xs text-ink-3">A Groth16 proof, made with Noir and Sunspot, that the score was computed by the published formula from the canary odds and depths in the market&apos;s risk oracle. The verifier program rebuilds those inputs from the oracle account itself. <Link href="/docs/proof-of-risk" className="underline hover:text-ink">How it works</Link></p>
+      <p className="mt-3 text-xs text-ink-3">A Groth16 proof, made with Noir and Sunspot, that the score was computed by the published formula from the Signal odds and depths in the market&apos;s risk oracle. The verifier program rebuilds those inputs from the oracle account itself. <Link href="/docs/proof-of-risk" className="underline hover:text-ink">How it works</Link></p>
     </Card>
   );
 }

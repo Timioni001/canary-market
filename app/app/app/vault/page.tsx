@@ -1,5 +1,6 @@
 "use client";
 
+import { voice } from "@/lib/reflexes";
 import { useMemo, useState } from "react";
 import { useWallet } from "@/components/wallet";
 import { useLive, useMarket } from "@/lib/live";
@@ -40,7 +41,7 @@ export default function Vault() {
   return (
     <>
       <PageHead tag="Vault" title="Provide liquidity, choose your risk.">
-        The LP vault is the counterparty to trader flow. It is split into a senior and a junior tranche, and it buys canary protection automatically when the feed risk score rises, paid for from a share of trading fees.
+        The LP vault is the counterparty to trader flow. It is split into a senior and a junior tranche, and it buys Canary Shield by reflex when the Canary Score rises, paid for from a share of trading fees.
       </PageHead>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card><Stat label="Vault TVL" value={money(tvl)} sub="marked at the reference price" /></Card>
@@ -79,7 +80,7 @@ export default function Vault() {
               <li key={k} className="flex gap-3 text-sm">
                 <span className="w-12 shrink-0 font-mono text-xs text-ink-3">{clock(e.t)}</span>
                 <span className="w-20 shrink-0 font-mono text-xs text-ink-2">{e.symbol}</span>
-                <span className={e.kind === "settlement" ? "text-ok" : "text-ink-2"}>{e.text}</span>
+                <span className={e.kind === "settlement" ? "text-ok" : "text-ink-2"}>{voice(e)}</span>
               </li>
             ))}
           </ul>

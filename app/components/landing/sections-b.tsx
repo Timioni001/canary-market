@@ -17,10 +17,10 @@ export function SurfaceExplorer() {
   const th = THRESHOLDS[Math.floor(pick / 3)], h = HORIZONS[pick % 3];
   const p = s.surface[pick], depth = s.depth[pick];
   return (
-    <Section eyebrow="Risk surface" title="Every cell| is a live market." intro="Together they show how the market sees feed risk right now. Pick a cell to see the canary behind it.">
+    <Section eyebrow="Instinct" title="Every cell| is a live Signal." intro="Together they show how the market reads feed risk right now. Pick a cell to see the Signal behind it.">
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="card min-w-0 p-4 md:p-5">
-          <div className="grid grid-cols-[auto_repeat(3,1fr)] gap-2" role="group" aria-label="Canary odds: drift threshold by time window">
+          <div className="grid grid-cols-[auto_repeat(3,1fr)] gap-2" role="group" aria-label="Signal odds: drift threshold by time window">
             <div />
             {HORIZONS.map((x) => <div key={x} className="tag-plain pb-1 text-center">within {horizonLabel(x)}</div>)}
             {THRESHOLDS.map((t, i) => (
@@ -42,16 +42,16 @@ export function SurfaceExplorer() {
           </div>
         </div>
         <div className="card flex min-w-0 flex-col p-6" aria-live="polite">
-          <div className="tag-plain">Selected canary</div>
-          <h3 className="mt-2 font-display text-2xl font-semibold">Will SOL-PERP's feed drift more than {thresholdLabel(th)} within {horizonLabel(h)}?</h3>
+          <div className="tag-plain">Selected signal</div>
+          <h3 className="mt-2 font-display text-2xl font-semibold">SOL feed signal: a drift over {thresholdLabel(th)} within {horizonLabel(h)}</h3>
           <div className="mt-4 font-display text-5xl font-semibold text-ink">{Math.round(p * 100)}% chance</div>
           <div className="mt-1 font-mono text-sm text-ink-3">YES ${p.toFixed(3)} · NO ${(1 - p).toFixed(3)} · depth {money(depth, 0)}</div>
-          <p className="mt-4 text-sm leading-relaxed text-ink-2"><span className="text-ink">Settlement:</span> YES if the trading feed moves {thresholdLabel(th)} or more away from the independent reference at any point in the window. Otherwise NO. If no breach was recorded and the feed had a data gap longer than the limit, the canary is void and pays 0.50 per share.</p>
+          <p className="mt-4 text-sm leading-relaxed text-ink-2"><span className="text-ink">Settlement:</span> YES if the trading feed moves {thresholdLabel(th)} or more away from the independent reference at any point in the window. Otherwise NO. If no breach was recorded and the feed had a data gap longer than the limit, the Signal is void and pays 0.50 per share.</p>
           <div className="mt-auto border-t border-line pt-4 text-sm text-ink-2">
-            <div className="flex items-center justify-between"><span>Feed risk score</span><span className="font-mono text-ink">{Math.round(s.ema * 100)}</span></div>
+            <div className="flex items-center justify-between"><span>Canary Score</span><span className="font-mono text-ink">{Math.round(s.ema * 100)}</span></div>
             <div className="mt-1 flex items-center justify-between"><span>State</span><StateBadge state={s.state} /></div>
             <div className="mt-1 flex items-center justify-between"><span>Max leverage</span><span className="font-mono text-ink">{s.max_leverage.toFixed(1)}x</span></div>
-            <p className="mt-3 text-xs text-ink-3">Thin cells count less: the score weights each cell by the liquidity behind its price.</p>
+            <p className="mt-3 text-xs text-ink-3">Thin signals count less: the score weights each cell by the liquidity behind its price.</p>
           </div>
         </div>
       </div>
@@ -77,12 +77,12 @@ export function ReplaySection() {
     ["Vault drawdown", money(r.off.summary.vault_drawdown), money(r.on.summary.vault_drawdown)],
   ] : [];
   return (
-    <Section eyebrow="Replay" title="The same incident,| with and without Canary Markets." intro={r?.summary}>
+    <Section eyebrow="Replay" title="The same incident,| with and without Instinct." intro={r?.summary}>
       <div className="card p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <label className="flex items-center gap-3 text-sm">
-            <span className={on ? "text-ink-3" : "text-ink"}>Canary Markets off</span>
-            <Switch checked={on} onCheckedChange={setOn} aria-label="Toggle Canary Markets" />
+            <span className={on ? "text-ink-3" : "text-ink"}>Instinct off</span>
+            <Switch checked={on} onCheckedChange={setOn} aria-label="Toggle Instinct" />
             <span className={on ? "text-ink" : "text-ink-3"}>on</span>
           </label>
           <span className="font-mono text-[11px] text-ink-3">Simulation based on historical incident patterns.</span>
@@ -95,11 +95,11 @@ export function ReplaySection() {
             <div key={label} className="rounded-xl border border-line p-4">
               <div className="tag-plain">{label}</div>
               <div className="mt-2 font-display text-3xl font-semibold">{on ? onV : off}</div>
-              <div className="mt-1 text-xs text-ink-3">{on ? `${off} without Canary Markets` : `${onV} with Canary Markets`}</div>
+              <div className="mt-1 text-xs text-ink-3">{on ? `${off} without Instinct` : `${onV} with Instinct`}</div>
             </div>
           ))}
         </div>
-        <p className="mt-5 text-sm leading-relaxed text-ink-2">With Canary Markets on, positions that are healthy at the reference price are not liquidated, however far the trading feed drifts. Only genuinely unhealthy positions go through the liquidation waterfall.</p>
+        <p className="mt-5 text-sm leading-relaxed text-ink-2">With Instinct on, positions that are healthy at the reference price are not liquidated, however far the trading feed drifts. Only genuinely unhealthy positions go through the liquidation waterfall.</p>
       </div>
     </Section>
   );

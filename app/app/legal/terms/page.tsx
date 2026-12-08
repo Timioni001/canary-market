@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Terms" };
 export default function Terms() {
   return (
     <LegalPage title="Terms" updated="December 2026">
-      <p>Canary Markets is a hackathon project. By using this site you accept these terms.</p>
+      <p>Canary is a hackathon project. By using this site you accept these terms.</p>
       <h2>Test network only</h2>
       <p>The site connects to Solana devnet. Devnet tokens have no value. Do not send real assets to any address shown here.</p>
       <h2>No warranty</h2>

@@ -75,9 +75,9 @@ export function ConfirmButton({ label, payout, disabled, onConfirm, onPreview, d
             <DialogTitle>Before your first trade</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-2 text-sm leading-relaxed text-ink-2">
-                <p>Perpetuals and canaries can lose all the money you put in. Leverage makes losses faster.</p>
+                <p>Perpetuals and Signals can lose all the money you put in. Leverage makes losses faster.</p>
                 <p>Limits change with feed risk. Max leverage can drop while you hold a position, which can raise your margin requirement.</p>
-                <p>Canaries settle on an independent reference price. A canary can settle void at 0.50 per share if the reference has a data gap.</p>
+                <p>Signals settle on an independent reference price. A Signal can settle void at 0.50 per share if the reference has a data gap.</p>
                 <p>This runs on Solana devnet with test tokens. No real funds.</p>
               </div>
             </DialogDescription>

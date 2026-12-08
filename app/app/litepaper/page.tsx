@@ -3,7 +3,7 @@ import { DocsFrame, Prose } from "@/components/docs-frame";
 import { PrintButton } from "@/components/print-button";
 import { allDocs, getDoc } from "@/lib/docs";
 
-export const metadata: Metadata = { title: "Litepaper", description: "Canary Markets: perpetual futures that price the risk of their own price feed failing." };
+export const metadata: Metadata = { title: "Litepaper", description: "Canary: a perpetuals exchange with a built-in brain that senses bad prices before they land." };
 
 export default function Litepaper() {
   const doc = getDoc("litepaper")!;

@@ -14,7 +14,7 @@ export function DocsHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur print:hidden">
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-4 px-4 md:px-6">
-        <Link href="/" className="flex items-center gap-2" aria-label="Canary Markets home">
+        <Link href="/" className="flex items-center gap-2" aria-label="Canary home">
           <Mark className="size-7" />
           <span className="font-display text-[17px] font-semibold tracking-tight">Canary</span>
         </Link>
@@ -24,7 +24,7 @@ export function DocsHeader() {
           <Link href="/litepaper" className="hidden rounded-full px-3 py-1.5 text-ink-2 hover:text-ink sm:inline">Litepaper</Link>
           <a href={REPO} target="_blank" rel="noreferrer" className="hidden items-center gap-1 rounded-full px-3 py-1.5 text-ink-2 hover:text-ink sm:inline-flex">GitHub <ArrowUpRight className="size-3.5" aria-hidden /></a>
           <ThemeToggle />
-          <Link href="/app" className="pill-ink ml-1">Launch app</Link>
+          <Link href="/app/trade" className="pill-ink ml-1">Launch app</Link>
         </nav>
       </div>
     </header>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useWallet } from "@/components/wallet";
@@ -145,7 +146,7 @@ function OrderEntry({ m }: { m: MarketView }) {
 function LimitsPanel({ m }: { m: MarketView }) {
   const why = whyChanged(m.history);
   return (
-    <Card title="Live limits" right={<span className="tag-plain">from the risk controller</span>}>
+    <Card title="Live limits" right={<Link href="/app/instinct" className="tag-plain hover:text-ink">set by Reflexes · Instinct</Link>}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <StateBadge state={m.now.state} />
         <div><span className="font-display text-3xl font-semibold num">{m.now.max_leverage.toFixed(1)}x</span> <span className="text-sm text-ink-3">max leverage</span></div>
@@ -156,7 +157,7 @@ function LimitsPanel({ m }: { m: MarketView }) {
             </button>
           </TooltipTrigger>
           <TooltipContent className="max-w-xs text-sm leading-relaxed">
-            {why ? why.text : "Limits have not changed in this session. The market is at its normal settings."}
+            {why ? why.text : "Reflexes have not changed any limit in this session. The market is at its normal settings."}
           </TooltipContent>
         </Tooltip>
       </div>
@@ -167,7 +168,7 @@ function LimitsPanel({ m }: { m: MarketView }) {
         <Stat label="Mode" value={m.now.reduce_only ? "Reduce-only" : "Open"} />
       </div>
       <details className="mt-4 border-t border-line pt-4 text-sm">
-        <summary className="cursor-pointer text-ink-2 hover:text-ink">How the controller decided</summary>
+        <summary className="cursor-pointer text-ink-2 hover:text-ink">How Reflexes decided</summary>
         <ul className="mt-3 space-y-2 leading-relaxed text-ink-2">
           {explain(m.now).map((l) => <li key={l} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-ink-3" aria-hidden />{l}</li>)}
         </ul>
@@ -177,7 +178,7 @@ function LimitsPanel({ m }: { m: MarketView }) {
   );
 }
 
-const DESC = "Mark price tracks the trading feed. The grey line is the independent reference the canaries settle against.";
+const DESC = "Mark price tracks the trading feed. The grey line is the independent reference the Signals settle against.";
 
 /** Shown until the market data arrives. The header text is static, so it is in the HTML and paints first. */
 function TradeSkeleton() {

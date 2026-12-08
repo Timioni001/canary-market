@@ -4,7 +4,7 @@ import { WalletButton } from "@/components/wallet";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from "react";
-import { LayoutGrid, CandlestickChart, Bird, ShieldCheck, Landmark, Activity, History, Wallet, Ellipsis, ChartNoAxesColumn, Gauge, BookOpen, ChevronDown, type LucideIcon } from "lucide-react";
+import { LayoutGrid, CandlestickChart, Bird, ShieldCheck, Landmark, Activity, Wallet, Ellipsis, ChartNoAxesColumn, Gauge, BookOpen, ChevronDown, type LucideIcon } from "lucide-react";
 import { BalancePill } from "./onboarding";
 import { Mark } from "./shell-mark";
 import { SourceChip } from "./source-chip";
@@ -30,18 +30,17 @@ type Item = { href: string; label: string; icon: LucideIcon; mobile?: boolean };
 
 /** Primary pages. On phones the ones marked mobile sit in the bottom bar. */
 export const NAV: Item[] = [
-  { href: "/app", label: "Markets", icon: LayoutGrid, mobile: true },
   { href: "/app/trade", label: "Trade", icon: CandlestickChart, mobile: true },
-  { href: "/app/canaries", label: "Canaries", icon: Bird },
-  { href: "/app/protect", label: "Protect", icon: ShieldCheck, mobile: true },
-  { href: "/app/vault", label: "Vault", icon: Landmark },
+  { href: "/app/markets", label: "Markets", icon: LayoutGrid, mobile: true },
   { href: "/app/portfolio", label: "Portfolio", icon: Wallet, mobile: true },
+  { href: "/app/protect", label: "Shield", icon: ShieldCheck, mobile: true },
+  { href: "/app/vault", label: "Vault", icon: Landmark },
+  { href: "/app/instinct", label: "Instinct", icon: Bird },
+  { href: "/app/risk", label: "Risk Feed", icon: Activity },
 ];
 
-/** Everything else, behind a More menu. */
+/** Everything else, behind a More menu. Replay Lab lives inside Instinct. */
 export const MORE: Item[] = [
-  { href: "/app/risk", label: "Risk Feed", icon: Activity },
-  { href: "/app/replay", label: "Replay Lab", icon: History },
   { href: "/app/metrics", label: "Metrics", icon: ChartNoAxesColumn },
   { href: "/app/status", label: "Status", icon: Gauge },
   { href: "/docs", label: "Docs", icon: BookOpen },
@@ -79,7 +78,7 @@ function MoreMenu({ path, mobile = false }: { path: string; mobile?: boolean }) 
   return <MoreTrigger path={path} mobile={mobile} aria-haspopup="menu" aria-expanded={false} onPointerEnter={warm} onFocus={warm} onClick={() => setLoad("open")} />;
 }
 
-export const isOn = (path: string, href: string) => (href === "/app" ? path === "/app" || path === "/app/" : path.startsWith(href));
+export const isOn = (path: string, href: string) => path.startsWith(href) || (href === "/app/instinct" && path.startsWith("/app/replay"));
 
 export { Mark };
 
@@ -123,7 +122,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Slim terminal-style top bar: logo, pages, then status and controls. */}
       <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-4 px-4 md:px-6">
-          <NavLink href="/" className="flex shrink-0 items-center gap-2" aria-label="Canary Markets home">
+          <NavLink href="/" className="flex shrink-0 items-center gap-2" aria-label="Canary home">
             <Mark className="size-7" />
             <span className="hidden font-display text-[17px] font-semibold tracking-tight sm:inline">Canary</span>
           </NavLink>

@@ -105,7 +105,7 @@ export default function Portfolio() {
         </Card>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <Card title="Protection and canaries" right={<span className="tag-plain">{money(canaryCost + account.protections.reduce((a, p) => a + p.cost, 0))} spent</span>}>
+          <Card title="Shield and Signals" right={<span className="tag-plain">{money(canaryCost + account.protections.reduce((a, p) => a + p.cost, 0))} spent</span>}>
             {account.protections.length + account.canaries.length === 0 ? (
               <Empty>
                 <div className="text-center">

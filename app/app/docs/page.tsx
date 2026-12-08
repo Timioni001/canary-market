@@ -3,14 +3,14 @@ import Link from "next/link";
 import { DocsFrame } from "@/components/docs-frame";
 import { allDocs } from "@/lib/docs";
 
-export const metadata: Metadata = { title: "Docs", description: "How Canary Markets works: canaries, the risk engine, protection, architecture and the Risk API." };
+export const metadata: Metadata = { title: "Docs", description: "How Canary works: Instinct, Reflexes, protection, architecture and the Risk API." };
 
 export default function DocsIndex() {
   const docs = allDocs();
   return (
     <DocsFrame docs={docs}>
       <h1 className="font-display text-4xl font-semibold tracking-[-0.035em] md:text-5xl">Docs</h1>
-      <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-2">How Canary Markets works, from your first trade to the math behind the risk engine.</p>
+      <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-2">How Canary works, from your first trade to the math behind the risk engine.</p>
       <ul className="mt-10 grid gap-4 sm:grid-cols-2">
         {docs.map((d) => (
           <li key={d.slug}>

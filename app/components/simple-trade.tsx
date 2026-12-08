@@ -112,7 +112,7 @@ export function SimpleTrade({ m }: { m: MarketView }) {
           <span className="flex items-center gap-1.5 font-medium"><ShieldCheck className="size-4" aria-hidden /> Canary Shield</span>
           <span className="mt-1 block text-ink-2">
             {chainMarket
-              ? <>On devnet, Shield is bought from the Protect page while this hour&apos;s canary pools are open.</>
+              ? <>On devnet, Shield is bought from the Protect page while this hour&apos;s Signals are open.</>
               : cover.cost > 0
               ? <>Pays up to {money(cover.maxPay, 0)} if the {m.symbol} feed breaks within an hour. Costs {money(cover.cost, 2)} once.</>
               : <>Nothing to cover at this size.</>}

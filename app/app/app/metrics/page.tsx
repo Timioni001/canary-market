@@ -76,7 +76,7 @@ export default function Metrics() {
   return (
     <>
       <PageHead tag="Metrics" title="The numbers, in public." right={source === "chain" ? <Chip tone="info" live>Devnet · live</Chip> : <Chip tone="test">Replays · simulation</Chip>}>
-        What Canary Markets prevents and how the protocol is used. Replay figures come from the same risk code the programs run, replayed on four real incident patterns with Canary off and on.
+        What Canary prevents and how the protocol is used. Replay figures come from the same risk code the programs run, replayed on four real incident patterns with Instinct off and on.
       </PageHead>
 
       <h2 className="sr-only">What Canary prevented in replays</h2>
@@ -92,7 +92,7 @@ export default function Metrics() {
         <Card><Stat label="Open interest" value={ready || doc ? money(live.oi) : "…"} sub={source === "chain" ? "devnet, all markets" : "simulated, all markets"} /></Card>
         <Card><Stat label="Volume" value={live.vol} sub={source === "chain" ? "devnet, all time" : "read from the indexer"} /></Card>
         <Card><Stat label="Unique wallets" value={live.wallets} sub={source === "chain" ? "margin accounts" : "read from the indexer"} /></Card>
-        <Card><Stat label="Protection bought" value={ready ? money(sim.protection) : "…"} sub={`canaries paid ${money(sim.payouts)} back in replays`} /></Card>
+        <Card><Stat label="Protection bought" value={ready ? money(sim.protection) : "…"} sub={`Signals paid ${money(sim.payouts)} back in replays`} /></Card>
       </div>
 
       <h2 className="mb-3 mt-10 font-display text-xl font-semibold tracking-tight">Solvency</h2>
@@ -101,7 +101,7 @@ export default function Metrics() {
       <Card className="mt-10" title="By incident" right={<Link href="/app/replay" className="text-sm text-ink-2 underline-offset-4 hover:text-ink hover:underline">Open the Replay Lab</Link>}>
         <div className="-mx-5 overflow-x-auto px-5">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <caption className="sr-only">Canary off versus on, per replayed incident</caption>
+            <caption className="sr-only">Instinct off versus on, per replayed incident</caption>
             <thead className="tag-plain">
               <tr className="[&>th]:pb-3 [&>th]:font-normal">
                 <th scope="col">Incident</th>
