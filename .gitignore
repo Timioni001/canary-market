@@ -24,6 +24,7 @@ cloudflare/api/dist/
 video/work/
 video/*/remotion/node_modules/
 video/*/remotion/out/
+video/*/work/
 video/*/clips/
 video/*/remotion/public/clips/
 video/*/remotion/public/vo/
