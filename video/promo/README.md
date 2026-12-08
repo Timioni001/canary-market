@@ -6,7 +6,7 @@ A 13.5 second square motion piece (1080x1080, 60 fps) on a white background. Bro
 |---|---|---|
 | Sound effects (ElevenLabs, eleven_text_to_sound_v3) | `python3 sfx.py` | `sfx/*.mp3` |
 | Picture (Remotion) | `cd remotion && npx remotion render Promo out/promo-silent.mp4 --codec=h264 --crf=16 --muted` | `remotion/out/promo-silent.mp4` |
-| Music and sound design (`pip install pedalboard numpy`) | `python3 mix.py` | `work/promo-mix.wav` |
+| Sound design (`pip install pedalboard numpy`) | `python3 mix.py` | `work/promo-mix.wav` |
 | Master and mux (-16 LUFS, -1.5 dBTP) | `./master.sh` | `canary-promo.mp4` |
 
 ## Sound sources
@@ -18,6 +18,6 @@ A 13.5 second square motion piece (1080x1080, 60 fps) on a white background. Bro
 | ElevenLabs sound effects, `sfx/` | Generated on the Canary account | Riser, drop impact, outro bell |
 | Spotify `pedalboard` | GPL-3.0, used as a tool only | Reverb, chorus, delay, compression, EQ, saturation |
 
-The bed is produced in `mix.py` at 94 BPM: sub bass with saturation, a supersaw pad through chorus and reverb, an FM pluck arp with a dotted delay, sampled drums with side chain. It drops out 0.6 s before the chrome bloom, hits on 3.12 s and closes on an open A major chord under the end card. Cue times match the scene times in `remotion/src/Promo.tsx`.
+The promo plays sound design only, with no music. A 94 BPM bed is still in `mix.py` behind `MUSIC = False`. Cue times match the scene times in `remotion/src/Promo.tsx`.
 
 The app cards in `remotion/public/assets` are light-theme crops of the live devnet app.

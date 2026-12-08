@@ -238,8 +238,9 @@ def effects():
     for i in range(0, 13, 2):
         place(bus, S(f"01_type_0{1 + i % 5}"), 2.84 + i / 52, -9, pan=0.15 * ((i % 3) - 1))
     # Breakdown into the drop.
-    rev, t0 = reverse_swell(DROP)
-    place(bus, rev, t0, -15)
+    if MUSIC:
+        rev, t0 = reverse_swell(DROP)
+        place(bus, rev, t0, -15)
     place(bus, smp("sfx/riser"), DROP - 1.95, -20)
     place(bus, P("misc_cineboom"), DROP - 1.72, -13, cut=1.76)  # a slow swell that peaks on the drop
     place(bus, smp("sfx/impact"), DROP - 0.01, 0)
@@ -281,7 +282,13 @@ def effects():
     return fx(bus, HighpassFilter(40), Reverb(room_size=0.45, damping=0.5, wet_level=0.14, dry_level=0.95, width=1.0))
 
 
+MUSIC = False  # the bed is off: the promo plays sound design only
+
+
 def main():
+    if not MUSIC:
+        mix = fx(effects().astype(np.float32), Compressor(threshold_db=-16, ratio=2, attack_ms=10, release_ms=120)) * db(-3)
+        return write(mix)
     m = music()
     # The blur out: sweep the music down to a muffled low pass, then let the
     # outro stand alone.
@@ -296,6 +303,10 @@ def main():
     m = m * gate
     mix = (m * db(-4) + effects() * db(-2)) * db(-7)
     mix = fx(mix.astype(np.float32), PeakFilter(2500, -1.0, 0.7), Compressor(threshold_db=-14, ratio=2, attack_ms=20, release_ms=150))
+    write(mix)
+
+
+def write(mix):
     f = int(1.0 * SR)
     mix[:, -f:] *= np.linspace(1, 0, f) ** 2
     out = HERE / "work"
