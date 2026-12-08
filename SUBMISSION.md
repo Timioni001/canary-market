@@ -62,6 +62,6 @@ A perp exchange with instincts only works if its reflexes are faster than the ma
 ## Videos
 
 - Pitch: `video/pitch` (brief, script, report and the final MP4 with captions).
-- Technical walkthrough: `video/technical`.
+- Technical walkthrough: `video/technical` (brief, script, report and the final MP4 with captions).
 
 Each folder has a `brief.md`, a `script.md` and a `report.md` with the QA results.

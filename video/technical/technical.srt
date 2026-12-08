@@ -1,0 +1,169 @@
+1
+00:00:00,600 --> 00:00:03,000
+This is the Canary repository,
+
+2
+00:00:03,000 --> 00:00:07,640
+the code behind a perpetuals exchange on
+Solana with a built in brain called
+
+3
+00:00:07,640 --> 00:00:11,520
+Instinct. The workspace holds six Anchor
+programs,
+
+4
+00:00:11,520 --> 00:00:15,000
+a shared math crate, and a zero-knowledge
+verifier.
+
+5
+00:00:15,000 --> 00:00:18,680
+The keeper, the indexer, and the app sit
+beside them.
+
+6
+00:00:20,180 --> 00:00:21,540
+Here is the main flow.
+
+7
+00:00:22,180 --> 00:00:27,660
+The oracle aggregator stores two prices
+for every market: the Pyth trading feed,
+
+8
+00:00:27,660 --> 00:00:29,700
+and an independent reference.
+
+9
+00:00:29,700 --> 00:00:32,420
+Pyth is never a reference source.
+
+10
+00:00:32,420 --> 00:00:34,580
+The gap between them is the deviation.
+
+11
+00:00:35,220 --> 00:00:38,540
+Signals are fully collateralized outcome
+contracts,
+
+12
+00:00:38,540 --> 00:00:41,380
+priced by a pm-AMM.
+
+13
+00:00:41,380 --> 00:00:44,340
+Each one settles from that recorded
+deviation,
+
+14
+00:00:44,340 --> 00:00:46,420
+not from the feed it watches.
+
+15
+00:00:46,420 --> 00:00:49,300
+The risk controller reads every Signal
+pool,
+
+16
+00:00:49,300 --> 00:00:51,180
+scores the odds and their depth,
+
+17
+00:00:51,180 --> 00:00:53,060
+and steps the controller.
+
+18
+00:00:53,060 --> 00:00:56,220
+Each limit it moves is emitted as an
+event.
+
+19
+00:00:56,220 --> 00:01:00,660
+The perp engine loads those limits on
+every order and every liquidation.
+
+20
+00:01:02,160 --> 00:01:04,240
+Three decisions shape it.
+
+21
+00:01:04,240 --> 00:01:08,880
+First, the controller smooths the score
+and adds hysteresis,
+
+22
+00:01:08,880 --> 00:01:12,080
+so one spike cannot whipsaw traders.
+
+23
+00:01:12,080 --> 00:01:17,360
+Second, a position that is healthy at the
+reference price is never liquidated,
+
+24
+00:01:17,360 --> 00:01:19,520
+whatever the trading feed prints.
+
+25
+00:01:19,520 --> 00:01:23,680
+Third, the score works on a monotone
+projection of the odds,
+
+26
+00:01:23,680 --> 00:01:26,440
+weighted by depth, so one thin,
+
+27
+00:01:26,440 --> 00:01:28,800
+mispriced Signal cannot move it.
+
+28
+00:01:30,300 --> 00:01:35,260
+The hardest problem was running the pm-AMM
+in fixed point.
+
+29
+00:01:35,260 --> 00:01:39,340
+The normal curve is accurate to about one
+part in a trillion,
+
+30
+00:01:39,340 --> 00:01:44,460
+but scaled by liquidity, that noise could
+make a buy and sell round trip profitable.
+
+31
+00:01:44,460 --> 00:01:47,020
+A small rounding margin closes the gap,
+
+32
+00:01:47,020 --> 00:01:50,380
+and this test proves a round trip never
+profits.
+
+33
+00:01:51,880 --> 00:01:53,400
+Now the proof.
+
+34
+00:01:53,400 --> 00:01:56,280
+Run cargo test across the workspace.
+
+35
+00:01:56,280 --> 00:02:00,600
+148 Rust tests pass, with zero failures.
+
+36
+00:02:02,100 --> 00:02:07,540
+Next comes a keyed RPC, so the hosted
+keeper runs around the clock.
+
+37
+00:02:07,540 --> 00:02:10,020
+Then mainnet, and more markets.
+
+38
+00:02:10,020 --> 00:02:11,140
+Thanks for watching.
