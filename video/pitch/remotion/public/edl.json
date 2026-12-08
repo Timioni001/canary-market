@@ -2,7 +2,7 @@
  "fps": 30,
  "width": 1920,
  "height": 1080,
- "frames": 4605,
+ "frames": 4785,
  "scenes": [
   {
    "id": "s1_intro",
@@ -180,77 +180,112 @@
   {
    "id": "s3_trade",
    "start": 1038,
-   "frames": 420,
+   "frames": 600,
    "vo": {
     "src": "vo/s3_trade.mp3",
-    "at": 12
+    "at": 27
    },
    "segments": [
     {
      "src": "clips/s3_trade.mp4",
      "from": 0,
-     "trim": 102,
-     "frames": 108
+     "trim": 87,
+     "frames": 243
     },
     {
      "src": "clips/s3_trade.mp4",
-     "from": 108,
-     "trim": 267,
+     "from": 243,
+     "trim": 438,
+     "frames": 99
+    },
+    {
+     "src": "clips/s3_trade.mp4",
+     "from": 342,
+     "trim": 594,
      "frames": 30
     },
     {
      "src": "clips/s3_trade.mp4",
-     "from": 138,
-     "trim": 360,
-     "frames": 48
+     "from": 372,
+     "trim": 696,
+     "frames": 36
     },
     {
      "src": "clips/s3_trade.mp4",
-     "from": 186,
-     "trim": 414,
-     "frames": 234
+     "from": 408,
+     "trim": 762,
+     "frames": 30
+    },
+    {
+     "src": "clips/s3_trade.mp4",
+     "from": 438,
+     "trim": 828,
+     "frames": 162
     }
    ],
    "zooms": [
     {
      "t": 0,
+     "s": 1.0,
+     "cx": 960.0,
+     "cy": 540.0
+    },
+    {
+     "t": 1.6,
+     "s": 1.4,
+     "cx": 716,
+     "cy": 330
+    },
+    {
+     "t": 7.8,
      "s": 1.45,
-     "cx": 1420,
-     "cy": 300
+     "cx": 1673.0,
+     "cy": 28.0
     },
     {
-     "t": 1.3,
-     "s": 1.55,
-     "cx": 960,
-     "cy": 400
-    },
-    {
-     "t": 4.8,
+     "t": 9.7,
      "s": 1.5,
-     "cx": 1450,
-     "cy": 760
+     "cx": 960.0,
+     "cy": 626.0
     },
     {
-     "t": 6.3,
-     "s": 1.6,
-     "cx": 958,
-     "cy": 420
+     "t": 11.2,
+     "s": 1.5,
+     "cx": 1435.8359375,
+     "cy": 625.0
     },
     {
-     "t": 10.9,
-     "s": 1.45,
-     "cx": 1380,
-     "cy": 720
+     "t": 12.3,
+     "s": 1.7,
+     "cx": 1718,
+     "cy": 1001
+    },
+    {
+     "t": 13.4,
+     "s": 1.5,
+     "cx": 1255.0,
+     "cy": 333.0
+    },
+    {
+     "t": 16.4,
+     "s": 1.7,
+     "cx": 1718,
+     "cy": 1001
     }
    ],
    "callouts": [
     {
-     "t": 5.0,
+     "t": 3.8,
+     "dur": 3.4,
+     "text": "Trading feed vs reference"
+    },
+    {
+     "t": 11.9,
      "dur": 1.6,
      "text": "Free test funds"
     },
     {
-     "t": 11.0,
+     "t": 16.9,
      "dur": 2.8,
      "text": "Real devnet transaction"
     }
@@ -258,65 +293,65 @@
    "cards": [],
    "clicks": [
     {
-     "t": 0.5420000000000003,
+     "t": 8.627,
      "x": 1673.0,
      "y": 28.0
     },
     {
-     "t": 2.8850000000000002,
+     "t": 10.836999999999998,
      "x": 960.0,
      "y": 626.0
     },
     {
-     "t": 4.084999999999999,
-     "x": 1083.8359375,
+     "t": 11.886999999999997,
+     "x": 1435.8359375,
      "y": 625.0
     },
     {
-     "t": 6.751999999999999,
-     "x": 903.0,
+     "t": 14.038999999999994,
+     "x": 1255.0,
      "y": 333.0
     },
     {
-     "t": 8.921,
-     "x": 960.0,
+     "t": 15.113999999999997,
+     "x": 1312.0,
      "y": 519.0
     }
    ],
    "cursor": [
     {
-     "t0": 0.0,
-     "t1": 0.5420000000000003,
+     "t0": 8.1,
+     "t1": 8.627,
      "x": 1673.0,
      "y": 28.0
     },
     {
-     "t0": 2.335,
-     "t1": 2.8850000000000002,
+     "t0": 10.286999999999997,
+     "t1": 10.836999999999998,
      "x": 960.0,
      "y": 626.0
     },
     {
-     "t0": 3.6,
-     "t1": 4.084999999999999,
-     "x": 1083.8359375,
+     "t0": 11.399999999999999,
+     "t1": 11.886999999999997,
+     "x": 1435.8359375,
      "y": 625.0
     },
     {
-     "t0": 6.201999999999999,
-     "t1": 6.751999999999999,
-     "x": 903.0,
+     "t0": 13.599999999999998,
+     "t1": 14.038999999999994,
+     "x": 1255.0,
      "y": 333.0
     },
     {
-     "t0": 8.370999999999999,
-     "t1": 8.921,
-     "x": 960.0,
+     "t0": 14.599999999999998,
+     "t1": 15.113999999999997,
+     "x": 1312.0,
      "y": 519.0
     },
     {
-     "t0": 11.809999999999999,
-     "t1": 12.36,
+     "t0": 17.978999999999996,
+     "t1": 18.528999999999996,
      "x": 1718.0,
      "y": 1000.96875
     }
@@ -324,7 +359,7 @@
   },
   {
    "id": "s4_instinct",
-   "start": 1458,
+   "start": 1638,
    "frames": 762,
    "vo": {
     "src": "vo/s4_instinct.mp3",
@@ -431,7 +466,7 @@
   },
   {
    "id": "s5_reflexes",
-   "start": 2220,
+   "start": 2400,
    "frames": 498,
    "vo": {
     "src": "vo/s5_reflexes.mp3",
@@ -532,7 +567,7 @@
   },
   {
    "id": "s6_why",
-   "start": 2718,
+   "start": 2898,
    "frames": 876,
    "vo": {
     "src": "vo/s6_why.mp3",
@@ -686,7 +721,7 @@
   },
   {
    "id": "s7_team",
-   "start": 3594,
+   "start": 3774,
    "frames": 339,
    "vo": {
     "src": "vo/s7_team.mp3",
@@ -752,7 +787,7 @@
   },
   {
    "id": "s8_vision",
-   "start": 3933,
+   "start": 4113,
    "frames": 564,
    "vo": {
     "src": "vo/s8_vision.mp3",
@@ -830,7 +865,7 @@
   },
   {
    "id": "end",
-   "start": 4497,
+   "start": 4677,
    "frames": 108,
    "tail": "end"
   }
@@ -912,32 +947,49 @@
    "text": "Static risk limits never see it coming."
   },
   {
-   "start": 35.0,
-   "end": 38.12,
+   "start": 35.5,
+   "end": 38.54,
    "lines": [
     "Here is Canary, live on devnet."
    ],
    "text": "Here is Canary, live on devnet."
   },
   {
-   "start": 38.12,
-   "end": 40.4,
+   "start": 38.54,
+   "end": 42.78,
+   "lines": [
+    "The chart beside every trade shows the",
+    "trading feed against an independent"
+   ],
+   "text": "The chart beside every trade shows the trading feed against an independent"
+  },
+  {
+   "start": 42.78,
+   "end": 44.06,
+   "lines": [
+    "reference price."
+   ],
+   "text": "reference price."
+  },
+  {
+   "start": 44.06,
+   "end": 46.42,
    "lines": [
     "A fresh wallet, free test funds,"
    ],
    "text": "A fresh wallet, free test funds,"
   },
   {
-   "start": 40.4,
-   "end": 42.6,
+   "start": 46.42,
+   "end": 48.54,
    "lines": [
     "and a $500 long."
    ],
    "text": "and a $500 long."
   },
   {
-   "start": 42.6,
-   "end": 46.36,
+   "start": 48.54,
+   "end": 52.379999999999995,
    "lines": [
     "One tap, and that is a real transaction on",
     "Solana."
@@ -945,24 +997,24 @@
    "text": "One tap, and that is a real transaction on Solana."
   },
   {
-   "start": 48.9,
-   "end": 52.019999999999996,
+   "start": 54.9,
+   "end": 58.019999999999996,
    "lines": [
     "Now the part no other exchange has."
    ],
    "text": "Now the part no other exchange has."
   },
   {
-   "start": 52.019999999999996,
-   "end": 55.3,
+   "start": 58.019999999999996,
+   "end": 61.3,
    "lines": [
     "This is Instinct, the brain of Canary."
    ],
    "text": "This is Instinct, the brain of Canary."
   },
   {
-   "start": 55.3,
-   "end": 58.339999999999996,
+   "start": 61.3,
+   "end": 64.34,
    "lines": [
     "It watches every price feed through",
     "Signals."
@@ -970,16 +1022,16 @@
    "text": "It watches every price feed through Signals."
   },
   {
-   "start": 58.339999999999996,
-   "end": 60.9,
+   "start": 64.34,
+   "end": 66.9,
    "lines": [
     "Each Signal asks one question."
    ],
    "text": "Each Signal asks one question."
   },
   {
-   "start": 60.9,
-   "end": 65.53999999999999,
+   "start": 66.9,
+   "end": 71.53999999999999,
    "lines": [
     "Will this feed drift 5% from an",
     "independent price within the hour?"
@@ -987,32 +1039,32 @@
    "text": "Will this feed drift 5% from an independent price within the hour?"
   },
   {
-   "start": 65.53999999999999,
-   "end": 67.64699999999999,
+   "start": 71.53999999999999,
+   "end": 73.64699999999999,
    "lines": [
     "Traders back their read with money,"
    ],
    "text": "Traders back their read with money,"
   },
   {
-   "start": 67.64699999999999,
-   "end": 70.34,
+   "start": 73.64699999999999,
+   "end": 76.34,
    "lines": [
     "so the odds rise when trouble builds."
    ],
    "text": "so the odds rise when trouble builds."
   },
   {
-   "start": 70.34,
-   "end": 73.22,
+   "start": 76.34,
+   "end": 79.22,
    "lines": [
     "Instinct folds them into one Canary Score."
    ],
    "text": "Instinct folds them into one Canary Score."
   },
   {
-   "start": 74.3,
-   "end": 78.1,
+   "start": 80.3,
+   "end": 84.1,
    "lines": [
     "When the score climbs, Reflexes act on",
     "their own."
@@ -1020,8 +1072,8 @@
    "text": "When the score climbs, Reflexes act on their own."
   },
   {
-   "start": 78.1,
-   "end": 81.17999999999999,
+   "start": 84.1,
+   "end": 87.17999999999999,
    "lines": [
     "They tighten max leverage, cap new",
     "positions,"
@@ -1029,16 +1081,16 @@
    "text": "They tighten max leverage, cap new positions,"
   },
   {
-   "start": 81.17999999999999,
-   "end": 83.97999999999999,
+   "start": 87.17999999999999,
+   "end": 89.97999999999999,
    "lines": [
     "and at the top, halt new risk."
    ],
    "text": "and at the top, halt new risk."
   },
   {
-   "start": 83.97999999999999,
-   "end": 87.02,
+   "start": 89.97999999999999,
+   "end": 93.02,
    "lines": [
     "Every Reflex is public, with a plain",
     "reason,"
@@ -1046,24 +1098,24 @@
    "text": "Every Reflex is public, with a plain reason,"
   },
   {
-   "start": 87.02,
-   "end": 88.14,
+   "start": 93.02,
+   "end": 94.14,
    "lines": [
     "on the Risk Feed."
    ],
    "text": "on the Risk Feed."
   },
   {
-   "start": 90.89999999999999,
-   "end": 92.41999999999999,
+   "start": 96.89999999999999,
+   "end": 98.41999999999999,
    "lines": [
     "Why does it work?"
    ],
    "text": "Why does it work?"
   },
   {
-   "start": 92.41999999999999,
-   "end": 95.3,
+   "start": 98.41999999999999,
+   "end": 101.3,
    "lines": [
     "Signals settle on a staked reference",
     "price,"
@@ -1071,8 +1123,8 @@
    "text": "Signals settle on a staked reference price,"
   },
   {
-   "start": 95.3,
-   "end": 100.05999999999999,
+   "start": 101.3,
+   "end": 106.05999999999999,
    "lines": [
     "never on the feed they watch, so faking a",
     "scare costs real money."
@@ -1080,8 +1132,8 @@
    "text": "never on the feed they watch, so faking a scare costs real money."
   },
   {
-   "start": 100.05999999999999,
-   "end": 103.82,
+   "start": 106.05999999999999,
+   "end": 109.82,
    "lines": [
     "A position is liquidated only when both",
     "prices agree."
@@ -1089,8 +1141,8 @@
    "text": "A position is liquidated only when both prices agree."
   },
   {
-   "start": 103.82,
-   "end": 109.46,
+   "start": 109.82,
+   "end": 115.46,
    "lines": [
     "The same 7% drift, with Instinct on: zero",
     "false liquidations,"
@@ -1098,8 +1150,8 @@
    "text": "The same 7% drift, with Instinct on: zero false liquidations,"
   },
   {
-   "start": 109.46,
-   "end": 114.61999999999999,
+   "start": 115.46,
+   "end": 120.61999999999999,
    "lines": [
     "and Canary Shield pays traders and the",
     "vault $77,000 back."
@@ -1107,8 +1159,8 @@
    "text": "and Canary Shield pays traders and the vault $77,000 back."
   },
   {
-   "start": 114.61999999999999,
-   "end": 117.77999999999999,
+   "start": 120.61999999999999,
+   "end": 123.77999999999999,
    "lines": [
     "And the score itself carries a",
     "zero-knowledge proof,"
@@ -1116,16 +1168,16 @@
    "text": "And the score itself carries a zero-knowledge proof,"
   },
   {
-   "start": 117.77999999999999,
-   "end": 119.05999999999999,
+   "start": 123.77999999999999,
+   "end": 125.05999999999999,
    "lines": [
     "checked on chain."
    ],
    "text": "checked on chain."
   },
   {
-   "start": 120.1,
-   "end": 124.58,
+   "start": 126.1,
+   "end": 130.57999999999998,
    "lines": [
     "Canary was built end to end by Timioni001",
     "during this hackathon."
@@ -1133,56 +1185,56 @@
    "text": "Canary was built end to end by Timioni001 during this hackathon."
   },
   {
-   "start": 124.58,
-   "end": 127.1,
+   "start": 130.57999999999998,
+   "end": 133.1,
    "lines": [
     "Seven Solana programs, the keepers,"
    ],
    "text": "Seven Solana programs, the keepers,"
   },
   {
-   "start": 127.1,
-   "end": 129.34,
+   "start": 133.1,
+   "end": 135.34,
    "lines": [
     "the indexer, and the app."
    ],
    "text": "the indexer, and the app."
   },
   {
-   "start": 129.34,
-   "end": 131.4,
+   "start": 135.34,
+   "end": 137.4,
    "lines": [
     "All live on devnet."
    ],
    "text": "All live on devnet."
   },
   {
-   "start": 131.4,
-   "end": 134.76000000000002,
+   "start": 137.4,
+   "end": 140.76000000000002,
    "lines": [
     "Next comes mainnet, and more markets."
    ],
    "text": "Next comes mainnet, and more markets."
   },
   {
-   "start": 134.76000000000002,
-   "end": 137.20000000000002,
+   "start": 140.76000000000002,
+   "end": 143.20000000000002,
    "lines": [
     "Because Instinct is an open account,"
    ],
    "text": "Because Instinct is an open account,"
   },
   {
-   "start": 137.20000000000002,
-   "end": 139.48000000000002,
+   "start": 143.20000000000002,
+   "end": 145.48000000000002,
    "lines": [
     "any Solana program can read it."
    ],
    "text": "any Solana program can read it."
   },
   {
-   "start": 139.48000000000002,
-   "end": 143.64000000000001,
+   "start": 145.48000000000002,
+   "end": 149.64000000000001,
    "lines": [
     "A lender can cut its loan-to-value the",
     "moment a feed looks weak."
@@ -1190,16 +1242,16 @@
    "text": "A lender can cut its loan-to-value the moment a feed looks weak."
   },
   {
-   "start": 143.64000000000001,
-   "end": 145.8,
+   "start": 149.64000000000001,
+   "end": 151.8,
    "lines": [
     "Every market has a canary."
    ],
    "text": "Every market has a canary."
   },
   {
-   "start": 145.8,
-   "end": 148.12,
+   "start": 151.8,
+   "end": 154.12,
    "lines": [
     "Trade with Instinct on your side."
    ],

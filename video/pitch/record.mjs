@@ -64,6 +64,18 @@ const SCENES = {
     await s.page.locator("button.pill-ink.h-14").first().waitFor({ timeout: 30000 });
     await s.wait(1200);
     s.mark("ready");
+    // The chart beside the ticket: land on it, then run the crosshair along
+    // the trading feed and the reference.
+    const chart = s.page.locator('main section:has-text("Trading feed vs reference")').first();
+    await chart.locator("canvas").first().waitFor({ timeout: 30000 });
+    await s.wait(800);
+    const cb = await chart.boundingBox();
+    const y = cb.y + cb.height * 0.55;
+    await s.moveTo(cb.x + cb.width * 0.12, y, 700);
+    s.mark("chart-start", { box: { x: cb.x, y: cb.y, w: cb.width, h: cb.height } });
+    await s.moveTo(cb.x + cb.width * 0.78, y - 20, 4200);
+    s.mark("chart-end");
+    await s.wait(500);
     await s.click('header button:has-text("Connect")', { label: "connect" });
     await s.wait(900);
     await s.click('text="Demo Wallet"', { label: "pick-wallet" });

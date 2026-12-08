@@ -66,10 +66,11 @@ SCENES = [
         "callouts": [{"t": 13.0, "dur": 3.0, "text": "108 healthy accounts liquidated"}, {"t": 16.2, "dur": 3.4, "text": "Vault loses $113,543"}],
     },
     {
-        "id": S3, "vo": 0.4,
-        "segments": [[S3, 3.4, 7.0], [S3, 8.9, 9.9], [S3, 12.0, 13.6], [S3, 13.8, 21.6]],
-        "zooms": [Z(0, 1.45, 1420, 300), Z(1.3, 1.55, 960, 400), Z(4.8, 1.5, 1450, 760), Z(6.3, 1.6, 958, 420), Z(10.9, 1.45, 1380, 720)],
-        "callouts": [{"t": 5.0, "dur": 1.6, "text": "Free test funds"}, {"t": 11.0, "dur": 2.8, "text": "Real devnet transaction"}],
+        "id": S3, "vo": 0.9,
+        # Chart sweep, connect, faucet, faucet toast, $500, open long.
+        "segments": [[S3, 2.9, 11.0], [S3, 14.6, 17.9], [S3, 19.8, 20.8], [S3, 23.2, 24.4], [S3, 25.4, 26.4], [S3, 27.6, 33.0]],
+        "zooms": [Z(0, 1.0), Z(1.6, 1.4, 716, 330), ZB(7.8, 1.45, S3, 15.13), ZB(9.7, 1.5, S3, 17.34), ZB(11.2, 1.5, S3, 20.29), Z(12.3, 1.7, 1718, 1001), ZB(13.4, 1.5, S3, 25.84), Z(16.4, 1.7, 1718, 1001)],
+        "callouts": [{"t": 3.8, "dur": 3.4, "text": "Trading feed vs reference"}, {"t": 11.9, "dur": 1.6, "text": "Free test funds"}, {"t": 16.9, "dur": 2.8, "text": "Real devnet transaction"}],
     },
     {
         "id": S4, "vo": 0.3,
