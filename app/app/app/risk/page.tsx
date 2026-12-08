@@ -125,7 +125,7 @@ export default function RiskFeed() {
                     <span className="font-mono text-xs text-ink-3">{clock(e.t)}</span>
                     <Chip tone={KIND[e.kind]?.tone ?? "muted"}>{KIND[e.kind]?.label ?? e.kind}</Chip>
                   </div>
-                  <p className="mt-1 text-sm text-ink-2">{voice(e)}{isReflex(e) && <> <Link href="/app/instinct" className="whitespace-nowrap text-ink-3 underline-offset-4 hover:text-ink hover:underline">See Instinct</Link></>}</p>
+                  <p className="mt-1 text-sm text-ink-2">{voice(e)}{isReflex(e) && <> <Link href="/app/instinct" className="whitespace-nowrap text-ink-3 underline underline-offset-4 hover:text-ink">See Instinct</Link></>}</p>
                 </li>
               ))}
             </ol>

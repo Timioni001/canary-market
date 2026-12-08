@@ -8,12 +8,18 @@ import { INDEXER_URL } from "@/lib/indexer";
 import { useWallet } from "@/components/wallet";
 import { useMarket } from "@/lib/live";
 import { PageHead } from "@/components/shell";
-import { Card, Chip, Heatmap, Stat, StateBadge, PageSkeleton } from "@/components/ui";
+import { Card, Chip, Heatmap, Stat, StateBadge } from "@/components/ui";
 import { isReflex, voice } from "@/lib/reflexes";
 import { TimeChart } from "@/components/lazy-chart";
 import { ConfirmButton } from "@/components/confirm";
 import { THRESHOLDS, HORIZONS, horizonLabel, thresholdLabel } from "@/lib/replay";
 import { afterBuy, invCdf, money, pct, poolAt, priceOf, quoteBuy, sharesFor, type Side } from "@/lib/math";
+
+const HEAD = (
+  <PageHead tag="Instinct · SOL-PERP" title="What Canary senses.">
+    Instinct watches the SOL-PERP price feed. Signals price the chance of a bad price, the Canary Score sums them up and Reflexes set the limits you trade under.
+  </PageHead>
+);
 
 export default function Instinct() {
   const m = useMarket("SOL-PERP");
@@ -30,7 +36,8 @@ export default function Instinct() {
     return [{ id: `c${pick}`, points: hist.map((s) => ({ t: s.t, v: s.surface[pick] })), color: "--ink", kind: "area" as const }];
   }, [m, pick]);
 
-  if (!m) return <PageSkeleton />;
+  // The heading renders before the data, so it paints first on slow phones.
+  if (!m) return <>{HEAD}<div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]" role="status" aria-busy="true" aria-label="Loading">{[0, 1].map((k) => <div key={k} className="h-[346px] animate-pulse rounded-[var(--radius-card)] bg-surface-2 motion-reduce:animate-none" />)}</div></>;
   const p = m.now.surface[pick];
   // Effective liquidity implied by the cell's depth (cost to move 5 points),
   // which is what the pm-AMM preview needs.
@@ -50,9 +57,7 @@ export default function Instinct() {
 
   return (
     <>
-      <PageHead tag="Instinct · SOL-PERP" title="What Canary senses.">
-        Instinct watches the SOL-PERP price feed. Signals price the chance of a bad price, the Canary Score sums them up and Reflexes set the limits you trade under.
-      </PageHead>
+      {HEAD}
 
       <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
         <Card title="Canary Score" right={<StateBadge state={m.now.state} live />}>
