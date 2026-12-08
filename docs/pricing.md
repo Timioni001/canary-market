@@ -6,7 +6,7 @@ order: 8
 
 # Prices, mark and funding
 
-Canary Markets uses three prices. The **trading price** comes from Pyth. The **reference price** is an independent stake-weighted median. The **mark price** is what positions are valued at. This page gives the exact formulas the programs run. Code: `programs/oracle_aggregator`, `crates/canary-math/src/mark.rs` and `crates/canary-math/src/funding.rs`.
+Canary uses three prices. The **trading price** comes from Pyth. The **reference price** is an independent stake-weighted median. The **mark price** is what positions are valued at. This page gives the exact formulas the programs run. Code: `programs/oracle_aggregator`, `crates/canary-math/src/mark.rs` and `crates/canary-math/src/funding.rs`.
 
 ## Reference price: a stake-weighted median
 
@@ -30,7 +30,7 @@ Pyth is never one of the sources. The reference exists to measure Pyth's drift, 
 deviation_bps = |trading - reference| / reference * 10,000
 ```
 
-on every update. Canaries settle on these records and the risk engine reads them.
+on every update. Signals settle on these records and the risk engine reads them.
 
 ## Mark price
 

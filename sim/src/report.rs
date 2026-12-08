@@ -109,7 +109,7 @@ pub fn comparison_chart(rows: &[(Incident, Summary, Summary)]) -> String {
     let mut s = String::new();
     let _ = write!(s, r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" font-family="ui-monospace,Menlo,monospace" font-size="12">"#);
     let _ = write!(s, r#"<rect width="{w}" height="{h}" fill="{BG}"/>"#);
-    let _ = write!(s, r#"<text x="24" y="34" fill="{INK}" font-size="16" font-family="ui-sans-serif,system-ui">Incident replay: Canary Markets off vs on</text>"#);
+    let _ = write!(s, r#"<text x="24" y="34" fill="{INK}" font-size="16" font-family="ui-sans-serif,system-ui">Incident replay: Instinct off vs on</text>"#);
     let _ = write!(s, r#"<rect x="24" y="50" width="10" height="10" fill="{RED}"/><text x="40" y="59" fill="{MUTED}">off</text><rect x="84" y="50" width="10" height="10" fill="{GREEN}"/><text x="100" y="59" fill="{MUTED}">on</text>"#);
     for (m, (label, get, money)) in metrics.iter().enumerate() {
         let y0 = 90.0 + m as f64 * 150.0;

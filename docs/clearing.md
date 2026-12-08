@@ -46,7 +46,7 @@ If no keeper has cranked the exchange for `desert_after_slots` (216,000 slots on
 - Funding and mark updates stop.
 - Each market settles once, permissionlessly, at the 30-minute reference TWAP from the oracle ring (`settle_market_desert`). The formula is on [Prices, mark and funding](/docs/pricing).
 - Every trader calls `desert_exit`, signed by them alone. It closes every position at its settlement price and pays the whole balance to their wallet. A negative balance is covered by insurance, then recorded for ADL.
-- Open canary pools can be frozen by anyone (`desert_freeze`) and then settle on their usual rules.
+- Open Signal pools can be frozen by anyone (`desert_freeze`) and then settle on their usual rules.
 - Vault LPs call `protection::desert_withdraw`. Senior is paid from idle cash first. Junior is paid only from cash beyond the whole senior claim. Shares burn in proportion to what is paid, so an unpaid remainder stays claimable.
 
 No keeper, indexer or frontend is needed. The app has an [Exit page](/app/exit) that builds each transaction in the browser from raw instruction bytes, and the repository has a script that needs only a key file and an RPC:

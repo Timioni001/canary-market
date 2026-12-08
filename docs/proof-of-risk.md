@@ -1,12 +1,12 @@
 ---
 title: Proof of Risk
-summary: A Groth16 proof, verified on Solana, that the Canary Score was computed by the published formula from on-chain canary data.
+summary: A Groth16 proof, verified on Solana, that the Canary Score was computed by the published formula from on-chain Signal data.
 order: 11
 ---
 
 # Proof of Risk
 
-Every limit change on Canary Markets follows the Canary Score. Proof of Risk lets anyone check that score without re-running it: a zero-knowledge proof shows that the score's surface term was computed by the published formula from the canary odds and depths on chain, and a Solana program verifies the proof.
+Every limit change on Canary follows the Canary Score. Proof of Risk lets anyone check that score without re-running it: a zero-knowledge proof shows that the score's surface term was computed by the published formula from the Signal odds and depths on chain, and a Solana program verifies the proof.
 
 ## What is proven
 

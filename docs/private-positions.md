@@ -1,6 +1,6 @@
 ---
 title: Private positions (roadmap)
-summary: Design for keeping canary position sizes private with Arcium encrypted batches and Token-2022 confidential balances, with viewing keys for selective disclosure. Not built yet.
+summary: Design for keeping Signal position sizes private with Arcium encrypted batches and Token-2022 confidential balances, with viewing keys for selective disclosure. Not built yet.
 order: 12
 ---
 
@@ -10,7 +10,7 @@ Status: **designed, not built.** This page records the research and the design. 
 
 ## Why it matters
 
-A canary is most useful when the people who know first trade first. A trader who sees a feed degrading can buy YES on the matching cell and the whole exchange tightens its limits before the drift lands. Today every canary trade is public: the trader's wallet, the side and the size are in the transaction and in the `Traded` event. An informed trader who does not want to reveal what they know, or who does not want to be copied, may stay out. Private positions keep the price and depth public, which is the signal, and hide who holds what and how much.
+A Signal is most useful when the people who know first trade first. A trader who sees a feed degrading can buy YES on the matching cell and the whole exchange tightens its limits before the drift lands. Today every Signal trade is public: the trader's wallet, the side and the size are in the transaction and in the `Traded` event. An informed trader who does not want to reveal what they know, or who does not want to be copied, may stay out. Private positions keep the price and depth public, which is the signal, and hide who holds what and how much.
 
 ## What we checked
 
@@ -24,10 +24,10 @@ The proofs these instructions need are checked by the ZK ElGamal proof program. 
 
 ## Why confidential balances alone are not enough
 
-- The canary pool prices every trade on the pm-AMM curve. The program has to know the size in the clear to move the price, so a confidential transfer cannot hide the trade from the pool or from anyone reading the pool before and after.
+- The Signal pool prices every trade on the pm-AMM curve. The program has to know the size in the clear to move the price, so a confidential transfer cannot hide the trade from the pool or from anyone reading the pool before and after.
 - Collateral enters and leaves the pool through deposits and withdrawals, which are public.
 - YES and NO tokens are minted today with the classic SPL Token program. Confidential balances need Token-2022 mints created with the extension, so every pool would need new mints.
-- A confidential transfer needs proofs made from the account's secret key. The canary pool is a program-owned account with no secret key, so it cannot send confidentially on its own.
+- A confidential transfer needs proofs made from the account's secret key. The Signal pool is a program-owned account with no secret key, so it cannot send confidentially on its own.
 
 Confidential balances still help after the trade: a holder can move YES or NO tokens to another wallet without showing the amount.
 
@@ -36,9 +36,9 @@ Confidential balances still help after the trade: a holder can move YES or NO to
 The design hides the size of each trade inside a short batch. The pool only sees the net flow of the batch, and each trader's fill is encrypted to that trader.
 
 1. **Encrypted orders.** A trader encrypts side, size and limit price with the cluster key (`Enc<Shared, Order>`) and calls `submit_private_order` with an escrowed collateral cap. The cap is public and can be rounded to buckets to hide the real size.
-2. **Batch window.** Orders collect for one canary batch (for example 20 slots). The keeper then queues one Arcium computation for the batch.
+2. **Batch window.** Orders collect for one Signal batch (for example 20 slots). The keeper then queues one Arcium computation for the batch.
 3. **Encrypted matching.** The computation nets YES against NO inside the batch, prices the net flow on the same pm-AMM curve, splits the fill pro rata and checks each trader's limit. It reveals only the net trade and the new pool price.
-4. **Callback.** `#[arcium_callback]` applies the net trade to the pool in the clear, so the canary surface and the risk controller stay exactly as they are. Each trader's position is stored as a ciphertext owned by the cluster, and a copy is sealed to the trader's key.
+4. **Callback.** `#[arcium_callback]` applies the net trade to the pool in the clear, so the Signal surface and the risk controller stay exactly as they are. Each trader's position is stored as a ciphertext owned by the cluster, and a copy is sealed to the trader's key.
 5. **Settlement.** After the pool settles, a redeem computation turns a private position into a payout. The payout leaves through a public withdrawal by default, or into a Token-2022 confidential balance once collateral has a confidential mint.
 6. **Viewing keys.** Each trader can seal a position to any public key they choose, such as an auditor or a counterparty. A market can also name a standing auditor key that every fill is sealed to, the same role as the auditor key on a confidential mint.
 

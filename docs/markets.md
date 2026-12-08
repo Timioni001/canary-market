@@ -1,32 +1,32 @@
 ---
-title: Listing and canary tokens
+title: Listing and Signal tokens
 summary: Bonded permissionless markets, YES and NO outcome tokens, grid nesting, the escrowed order book and optimistic resolution.
 order: 10
 ---
 
-# Listing and canary tokens
+# Listing and Signal tokens
 
 ## Bonded permissionless markets
 
-Anyone can list a perpetual market with `create_market_bonded`. The deployer brings its own oracle feed, risk market and canary grid, and posts a bond in collateral. The bond scales with the market's own canary odds:
+Anyone can list a perpetual market with `create_market_bonded`. The deployer brings its own oracle feed, risk market and Signal grid, and posts a bond in collateral. The bond scales with the market's own Signal odds:
 
 ```text
 odds     = YES odds of the market's riskiest canary (smallest drift threshold, longest horizon), read from its risk oracle
 required = base_bond + base_bond * odds_bps * bond_odds_mult_bps / 10^8
 ```
 
-On devnet `base_bond` is 10,000 dUSDC and `bond_odds_mult_bps` is 100,000, so a feed the canaries give 0% odds needs 10,000 and one they give 50% odds needs 60,000. The risk oracle must be fresh (under 9,000 slots, about an hour). A missing canary grid counts as 100% odds.
+On devnet `base_bond` is 10,000 dUSDC and `bond_odds_mult_bps` is 100,000, so a feed the Signals give 0% odds needs 10,000 and one they give 50% odds needs 60,000. The risk oracle must be fresh (under 9,000 slots, about an hour). A missing Signal grid counts as 100% odds.
 
 A bonded market is safer for everyone else by construction:
 
 - **Isolated margin.** An account trading a bonded market holds nothing else, and an account holding other markets cannot trade it. A liquidator follows the same rule. A failure stays inside the market.
 - **Its own open interest cap** (`max_oi_notional`), on top of the risk controller's live limits.
-- **Re-priced bond.** Anyone can call `check_bond` at any time. If the canary odds have risen past what the bond covers, the market becomes reduce-only until the deployer calls `top_up_bond` and the check passes again.
+- **Re-priced bond.** Anyone can call `check_bond` at any time. If the Signal odds have risen past what the bond covers, the market becomes reduce-only until the deployer calls `top_up_bond` and the check passes again.
 - **Slashable.** The bond sits in a vault owned by the market. Keepers can propose a slash in the keeper registry; staked keepers vote, and a majority of all stake moves the slashed amount into the insurance fund (`execute_slash`, which signs `slash_market_bond` with the registry PDA).
 
 ## Outcome tokens
 
-Every canary pool mints a YES and a NO SPL token. One unit of collateral is always one YES plus one NO.
+Every Signal pool mints a YES and a NO SPL token. One unit of collateral is always one YES plus one NO.
 
 | Instruction | What it does |
 |---|---|
@@ -38,7 +38,7 @@ The pm-AMM pool keeps quoting both sides, and its accounting counts complete set
 
 ## Nesting across the grid
 
-Canaries on the same feed and window but with different thresholds are linked. A drift past 10% is also a drift past 5%, so
+Signals on the same feed and window but with different thresholds are linked. A drift past 10% is also a drift past 5%, so
 
 ```text
 YES(strict) implies YES(loose)      strict = the higher threshold

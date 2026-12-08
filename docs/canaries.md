@@ -1,16 +1,16 @@
 ---
-title: How canaries work
-summary: Prediction markets on whether a price feed drifts away from an independent reference.
+title: Instinct and Signals
+summary: The Signals inside Instinct. Fully collateralized outcome contracts, priced by a pm-AMM, on whether a price feed drifts from an independent reference.
 order: 2
 ---
 
-# How canaries work
+# Instinct and Signals
 
-Every perp market has a canary: a family of small prediction markets that price the chance its price feed goes wrong.
+Instinct is the brain of the exchange. It senses feed risk through **Signals**: fully collateralized YES and NO outcome contracts, priced by a pm-AMM, on whether a price feed drifts from an independent reference. Every perp market has its own grid of Signals, and their odds become the Canary Score that drives Reflexes.
 
 ## The question
 
-Each canary asks one question:
+Each Signal asks one question:
 
 > Will the SOL-PERP trading feed drift more than **5%** from the independent reference price within the next **1 hour**?
 
@@ -18,7 +18,7 @@ A YES share pays 1 USDC if the answer is yes. A NO share pays 1 USDC if it is no
 
 ## The grid
 
-Each market has a 3 x 3 grid of canaries. The table shows the quiet-market baseline odds for each one: the default the risk score measures against.
+Each market has a 3 x 3 grid of Signals. The table shows the quiet-market baseline odds for each one: the default the risk score measures against.
 
 | YES odds in a quiet market | within 15 minutes | within 1 hour | within 4 hours |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Anyone can call `arb_rebalance` to trade a surface that breaks these rules back 
 ## Two feeds
 
 - **Trading feed (Pyth).** The price the perp market trades on. This is the feed being protected.
-- **Reference (Switchboard On-Demand).** An independent aggregate. Canaries always settle against it, never against the feed they protect.
+- **Reference (Switchboard On-Demand).** An independent aggregate. Signals always settle against it, never against the feed they protect.
 
 The oracle aggregator program reads both on every update, records the drift between them and keeps the running maximum drift per window on-chain.
 
@@ -59,7 +59,7 @@ Trading integrity rules:
 
 ## Pricing: the pm-AMM
 
-Canary pools trade on an implementation of Paradigm's published pm-AMM design (Moallemi and Robinson, November 2024). The pool holds YES reserves `x` and NO reserves `y` with liquidity `L`. With `u = (y - x) / L` the YES price is `Phi(u)`, the standard normal CDF, and the reserves follow closed forms:
+Signal pools trade on an implementation of Paradigm's published pm-AMM design (Moallemi and Robinson, November 2024). The pool holds YES reserves `x` and NO reserves `y` with liquidity `L`. With `u = (y - x) / L` the YES price is `Phi(u)`, the standard normal CDF, and the reserves follow closed forms:
 
 ```text
 y(u) = L * (u * Phi(u) + phi(u))
@@ -72,8 +72,8 @@ The AMM sits behind an interface on both the program and the TypeScript side, so
 
 ## Why prices are trustworthy
 
-The risk engine does not take a single canary at face value:
+The risk engine does not take a single Signal at face value:
 
-- **Depth weighting.** A canary's price counts in proportion to the liquidity behind it. Thin canaries are pulled toward a quiet-market baseline. See [Risk engine](/docs/risk-engine).
+- **Depth weighting.** A Signal's price counts in proportion to the liquidity behind it. Thin Signals are pulled toward a quiet-market baseline. See [Risk engine](/docs/risk-engine).
 - **Monotone projection.** The score is computed on the closest arbitrage-free surface, so one mispriced cell cannot spike it.
 - **Live signals.** Drift, confidence and divergence streaks from the oracle feed into the score directly. A feed that is already 5% off is never averaged away.

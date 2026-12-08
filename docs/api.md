@@ -1,19 +1,19 @@
 ---
 title: Risk API
-summary: Read feed risk scores, canary odds and limits from REST, WebSocket or directly on-chain.
+summary: Read feed risk scores, Signal odds and limits from REST, WebSocket or directly on-chain.
 order: 6
 ---
 
 # Risk API
 
-Canary Markets publishes its feed risk score, canary odds and live limits so that other perp exchanges, lending protocols and vaults can use them. There are three ways in.
+Canary publishes its feed risk score, Signal odds and live limits so that other perp exchanges, lending protocols and vaults can use them. There are three ways in.
 
 ## 1. On-chain (any Solana program)
 
 The risk controller's market account holds the current state, smoothed score, raw score and limits. Any program can read it directly, without a CPI, and gate its own behavior on it, for example:
 
 - a lending market that stops accepting a collateral while its feed is Critical or worse;
-- a vault that pauses rebalancing while canary odds are elevated.
+- a vault that pauses rebalancing while Signal odds are elevated.
 
 The account is `RiskMarket` in the `risk_controller` program, at the PDA `["risk", feed]`. Fields of interest (fixed point values are `i128` with 12 decimals):
 
@@ -26,7 +26,7 @@ The account is `RiskMarket` in the `risk_controller` program, at the PDA `["risk
 | `margin_mult` | Live margin multiplier |
 | `oi_cap_live`, `account_cap_live` | Live open interest and account caps |
 | `reduce_only` | 1 while Halted |
-| `pools` | The canary pool behind each grid cell |
+| `pools` | The Signal pool behind each grid cell |
 
 From TypeScript, the client in `client/` loads every program with its IDL:
 
@@ -52,7 +52,7 @@ For programs that should not depend on the risk controller's internal layout, ev
 | `margin_mult_bps`, `max_leverage_milli` | Live margin multiplier (10,000 = 1x) and max leverage times 1,000 |
 | `oi_cap`, `account_cap` | Live caps, whole quote units |
 | `slot`, `unix_ts` | When it was written |
-| `thresholds_bps`, `horizons_secs`, `odds_bps` | The canary grid and the YES odds of each cell |
+| `thresholds_bps`, `horizons_secs`, `odds_bps` | The Signal grid and the YES odds of each cell |
 
 **Rust.** The `canary-risk-oracle` crate (`crates/canary-risk-oracle`, `no_std`, depends only on `bytemuck`) checks the owner, discriminator and version, then views the data in place:
 
@@ -83,12 +83,12 @@ Base URL: the indexer (`NEXT_PUBLIC_INDEXER_URL`). All routes are `GET`, return 
 | Route | Returns |
 |---|---|
 | `/health` | Liveness and ingest lag in milliseconds |
-| `/live` | Latest on-chain state: markets, feeds, risk and canary cells, vaults, exchange |
+| `/live` | Latest on-chain state: markets, feeds, risk and Signal cells, vaults, exchange |
 | `/risk/surface?risk_market=` | Score and surface snapshots over time |
 | `/risk/feed?risk_market=&field=` | State and limit changes (the Risk Feed) |
 | `/feed?market_id=` | Trading feed vs reference observations |
-| `/canary/pools?feed=&status=` | Canary pools |
-| `/canary/trades?pool=&kind=` | Canary trades |
+| `/canary/pools?feed=&status=` | Signal pools |
+| `/canary/trades?pool=&kind=` | Signal trades |
 | `/fills?market=&maker=&taker=` | Perp fills |
 | `/orders?market=&account=` | Orders |
 | `/funding?market=` | Funding updates |

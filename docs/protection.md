@@ -1,20 +1,20 @@
 ---
 title: Protection
-summary: One-tap hedges, the tranched LP vault and the insurance fund's canary hedge.
+summary: One-tap hedges, the tranched LP vault and the insurance fund's Signal hedge.
 order: 4
 ---
 
 # Protection
 
-Traders and liquidity providers can buy protection against a broken price feed in one tap. The product does the math: it prices your loss and buys the cheapest canary basket that covers your chosen share of it.
+Traders and liquidity providers can buy protection against a broken price feed in one tap. The product does the math: it prices your loss and buys the cheapest Signal basket that covers your chosen share of it.
 
 ## Your loss curve
 
 Your exposure to feed failure is a loss curve `L(d)`: what you lose if the trading feed drifts by `d` against you. For a leveraged perp position the app evaluates it at drifts of 2%, 5%, 7.5%, 10% and 20%.
 
-## Canaries are nested
+## Signals are nested
 
-A canary at threshold `t_k` pays 1 USDC per share if the drift reaches `t_k`. So a drift between `t_k` and `t_{k+1}` pays every canary at or below `t_k`. To cover share `alpha` of your loss, the cumulative shares bought up to threshold `t_k` must reach:
+A Signal at threshold `t_k` pays 1 USDC per share if the drift reaches `t_k`. So a drift between `t_k` and `t_{k+1}` pays every Signal at or below `t_k`. To cover share `alpha` of your loss, the cumulative shares bought up to threshold `t_k` must reach:
 
 ```text
 b_k = alpha * L(t_{k+1})       (with t_{n+1} = the worst scenario)
@@ -47,4 +47,4 @@ Loss waterfall: insurance fund, then junior, then senior. Withdrawals are capped
 
 ## The insurance fund hedges itself
 
-`auto_protect` lets the insurance-hedge vault buy canary protection when the feed risk score rises, paid for from a share of trading fees. When the risk is real the fund gains on its canaries at the moment it would otherwise take losses. In the replays canaries paid the vault and insurance fund back up to $132k per incident.
+`auto_protect` lets the insurance-hedge vault buy Signal protection when the feed risk score rises, paid for from a share of trading fees. When the risk is real the fund gains on its Signals at the moment it would otherwise take losses. In the replays Signals paid the vault and insurance fund back up to $132k per incident.

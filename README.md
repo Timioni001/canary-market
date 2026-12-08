@@ -1,12 +1,28 @@
-# Canary Markets
+# Canary
 
-Perpetual futures that price the risk of their own price feed failing.
+**Canary is a perpetuals exchange on Solana with a built-in brain called Instinct that senses bad prices before they land and tightens risk by reflex.**
 
-Every perp market on Canary Markets is paired with a grid of small prediction markets called **canaries**. Each canary asks one question: will this market's trading price feed drift more than X% away from an independent reference price within the next Y minutes? Together the canary odds form a live **feed risk surface**. The exchange reads that surface in real time and tightens leverage, open-interest caps and margin before a bad feed can hurt traders and liquidity providers.
+<p>
+  <a href="https://canary-markets.timioni1490.workers.dev"><b>Live app</b></a> ·
+  <a href="https://canary-markets.timioni1490.workers.dev/docs">Docs</a> ·
+  <a href="https://canary-markets.timioni1490.workers.dev/litepaper">Litepaper</a> ·
+  <a href="SUBMISSION.md">Submission pack</a>
+</p>
+
+![Incident replay: Instinct off vs on](docs/charts/comparison.png)
+
+| Term | What it means |
+|---|---|
+| **Canary** | The perp exchange: order book, margin, funding and liquidation on Solana. |
+| **Instinct** | The brain. It senses price feed risk across every market. |
+| **Signals** | The contracts inside Instinct. Fully collateralized YES and NO outcome contracts, priced by a pm-AMM, on whether a feed drifts from an independent reference. |
+| **Canary Score** | One number from 0 to 100 that Instinct reads from the Signals. |
+| **Reflexes** | The automatic responses: max leverage, position limits, margin and halts. |
+| **Canary Shield** | One-tap cover that pays if the feed breaks. |
 
 Built for the Solana Perps and Prediction Markets hackathon. Runs on Solana devnet with test tokens only.
 
-> **Status.** All six Anchor programs are deployed to Solana devnet and upgraded with the architecture upgrades below (IDs in the table, built with Agave and Anchor 1.2.2), plus the native `risk_verifier` program for Proof of Risk. Their upgrade authority and the dUSDC test mint (`AREgYYFt6Jfgi7KUQVJVQYL6RgkYw3PWZu2BhgqsFQjs`) belong to the owner wallet `8DSyr7upb7gJ2nmibf8njufk7hAQ5W48runcqEauuWdJ`. `npm run setup` has initialized the SOL-PERP market, the reference feed (a stake-weighted median of staked publishers; Switchboard is optional), the risk market and its risk oracle, both vaults, the keeper registry and all nine canary pools. The keeper has run oracle, risk, funding and settlement cranks on devnet, and a proof of the Canary Score was verified on chain. The keeper, agents and indexer have no always-on host yet, so on-chain numbers go stale while they are stopped. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**. Prices there are live from Pyth for the classic coins the Pyth key covers plus those Pyth updates on devnet. The faucet sends real devnet dUSDC and SOL. Views that need a running indexer stream from the protocol simulator and are labeled "Devnet · simulation".
+> **Status.** All six Anchor programs are deployed to Solana devnet and upgraded with the architecture upgrades below (IDs in the table, built with Agave and Anchor 1.2.2), plus the native `risk_verifier` program for Proof of Risk. Their upgrade authority and the dUSDC test mint (`AREgYYFt6Jfgi7KUQVJVQYL6RgkYw3PWZu2BhgqsFQjs`) belong to the owner wallet `8DSyr7upb7gJ2nmibf8njufk7hAQ5W48runcqEauuWdJ`. `npm run setup` has initialized the SOL-PERP market, the reference feed (a stake-weighted median of staked publishers; Switchboard is optional), the risk market and its risk oracle, both vaults, the keeper registry and all nine Signal pools. The keeper has run oracle, risk, funding and settlement cranks on devnet, and a proof of the Canary Score was verified on chain. The keeper, agents and indexer have no always-on host yet, so on-chain numbers go stale while they are stopped. The web app, docs and litepaper are live at **https://canary-markets.timioni1490.workers.dev**. Prices there are live from Pyth for the classic coins the Pyth key covers plus those Pyth updates on devnet. The faucet sends real devnet dUSDC and SOL. Views that need a running indexer stream from the protocol simulator and are labeled "Devnet · simulation".
 
 ---
 
@@ -22,14 +38,14 @@ Recent cases (sources are linked on the landing page):
 
 ## The solution
 
-1. **Canaries price the feed.** For each market, a 3 x 3 grid of YES/NO markets on drifts of 2%, 5% and 10% within 15 minutes, 1 hour and 4 hours. They trade on an implementation of Paradigm's published pm-AMM design for outcome tokens and settle deterministically against an **independent reference** (Switchboard On-Demand), never the feed being protected.
-2. **The surface drives limits.** A liquidity-weighted score over the surface is smoothed, rate-capped and passed through a hysteresis state machine (Normal, Elevated, Critical, Halted). Each state sets max leverage, OI caps, account caps, a margin multiplier and reduce-only.
-3. **Hedge in one tap.** Traders and LPs buy the cheapest canary basket that covers a chosen share of their loss if the feed breaks. The insurance-hedge vault does the same automatically, so it gains when the risk is real.
+1. **Instinct senses the feed.** For each market, a 3 x 3 grid of YES/NO Signals on drifts of 2%, 5% and 10% within 15 minutes, 1 hour and 4 hours. They trade on an implementation of Paradigm's published pm-AMM design for outcome tokens and settle deterministically against an **independent reference** (Switchboard On-Demand), never the feed being protected.
+2. **Reflexes set the limits.** A liquidity-weighted score over the surface is smoothed, rate-capped and passed through a hysteresis state machine (Normal, Elevated, Critical, Halted). Each state sets max leverage, OI caps, account caps, a margin multiplier and reduce-only.
+3. **Hedge in one tap.** Traders and LPs buy the cheapest Signal basket that covers a chosen share of their loss if the feed breaks. The insurance-hedge vault does the same automatically, so it gains when the risk is real.
 4. **Solvency first.** A position is liquidated only if it is unhealthy at both the trading feed and the independent reference, with confirmations in distinct slots. If the trading feed drifts 7%, positions that are healthy at the reference price are not liquidated; only genuinely unhealthy positions go through the waterfall.
 5. **Reference failover.** When the trading feed moves too far from the independent reference, the exchange prices margin, orders and liquidations from the reference until the two agree again.
 6. **Liquidation waterfall.** A four-step waterfall (book, liquidator takeover, insurance, ADL) and a solvency invariant checked in every value-moving handler.
 
-### Risk controller (default perp profile)
+### Reflexes: the risk controller (default perp profile)
 
 | State | Enter / exit score | Max leverage | OI and account caps | Margin | Mode |
 |---|---|---|---|---|---|
@@ -45,6 +61,18 @@ Entering a state takes 2 confirmed updates above its level; leaving takes 6 belo
 YES if the running max deviation recorded by the oracle aggregator during the window reached the threshold. Otherwise VOID (pays 0.50 per share) if the reference had a data gap longer than the limit. Otherwise NO. Settlement is permissionless and pays a keeper reward. One YES plus one NO always redeems for 1 USDC.
 
 ---
+
+## Architecture: body and brain
+
+| Part | Role | Programs and services |
+|---|---|---|
+| **Perp engine** (the body) | Order book perps with portfolio margin, funding, dual-price liquidation and Fair Liquidation Receipts. | `perp_engine` |
+| **Instinct** (the brain) | Nine Signals per market price the chance the feed drifts 2%, 5% or 10% within 15 minutes, 1 hour or 4 hours. They settle on a staked reference median, never on the feed they watch. | `canary`, `oracle_aggregator` |
+| **Reflexes** (the risk controller) | Turn the Signals into the Canary Score, four risk states and rate-capped limits that the perp engine reads on every order. Each change is public and has a ZK Proof of Risk. | `risk_controller`, `risk_verifier` |
+| **Shield and vault** (protection) | Canary Shield buys the cheapest Signal basket that covers a trader's loss. A tranched LP vault and the insurance fund hedge themselves by reflex. | `protection` |
+| **Desert Mode** (the exit) | If keepers stop for a day anyone can freeze the exchange and every user exits at the reference TWAP. | `perp_engine`, `protection`, `canary` |
+
+Keepers registered in `keeper_registry` crank every step and are paid per crank.
 
 ## Architecture
 
@@ -78,9 +106,9 @@ A rendered diagram is also on the landing page (`/#architecture`).
 | U2 | Staked reference oracle | Stake-weighted median of up to 8 staked publishers with strikes and slashing; capped mark and funding | [Pricing](docs/pricing.md) |
 | U3 | Liquidation receipts | Every liquidation emits both prices and both health checks, viewable at `/app/receipt?sig=` | [Clearing](docs/clearing.md#liquidation-receipts) |
 | U4 | Proof of solvency | A Merkle root of every balance every ten minutes; Verify my balance rebuilds it in the browser | [Clearing](docs/clearing.md#proof-of-solvency) |
-| U5 | Simple and Pro modes | A three-tap trade screen with Canary Shield on by default, and the full terminal | [App](https://canary-markets.timioni1490.workers.dev/app) |
+| U5 | Simple and Pro modes | A three-tap trade screen with Canary Shield on by default, and the full terminal | [App](https://canary-markets.timioni1490.workers.dev/app/trade) |
 | U6 | Risk oracle | A versioned account per market, the `canary-risk-oracle` crate, a TypeScript reader and `examples/canary-lender` | [API](docs/api.md#the-risk-oracle-account) |
-| U7 | Bonded markets | Permissionless listing with an isolated-margin bond priced by the market's own canary odds | [Markets](docs/markets.md#bonded-permissionless-markets) |
+| U7 | Bonded markets | Permissionless listing with an isolated-margin bond priced by the market's own Signal odds | [Markets](docs/markets.md#bonded-permissionless-markets) |
 | U8 | Outcome tokens | YES and NO tokens with split, merge, redeem, nested merges and an escrowed order book | [Markets](docs/markets.md#outcome-tokens) |
 | U9 | Ghost fills | A queued maker fill locks withdrawals and Desert exits for that account until it is cranked | [Clearing](docs/clearing.md#escrow-at-match-time) |
 | U10 | Optimistic resolution | Bonded propose and dispute when a pool's oracle record is missing, with stake votes | [Markets](docs/markets.md#optimistic-resolution) |
@@ -121,7 +149,7 @@ docs/charts/      replay charts and results table
 
 ## Replay results
 
-`cargo run -p canary-sim --release` replays four incidents with the same seeds, once with Canary Markets off (static 20x limits, single-feed liquidation) and once on (live limits, and liquidation only when the position is also unhealthy at the reference). Output goes to `app/public/replays` (the Replay Lab) and `docs/charts`.
+`cargo run -p canary-sim --release` replays four incidents with the same seeds, once with Instinct off (static 20x limits, single-feed liquidation) and once on (live limits, and liquidation only when the position is also unhealthy at the reference). Output goes to `app/public/replays` (the Replay Lab) and `docs/charts`.
 
 | Incident | Bad debt (off / on) | Attacker profit (off / on) | False liquidations (off / on) | Vault drawdown (off / on) | Peak state | Min max leverage |
 |---|---|---|---|---|---|---|
@@ -130,7 +158,13 @@ docs/charts/      replay charts and results table
 | Oracle flash crash | $0 / $0 | $0 / $0 | 136 / 0 | $74.2k / $10.8k | Halted | 1.8x |
 | Demo: 7% feed drift | $0 / $0 | $0 / $0 | 108 / 0 | $113.5k / $52.2k | Halted | 1.8x |
 
-A false liquidation is one where the account was healthy at the reference price. With Canary Markets on there are none in any replay. These are simulations of the protocol logic (the same `canary-math` code the programs use), not on-chain results. Charts: `docs/charts/*.svg`.
+A false liquidation is one where the account was healthy at the reference price. With Instinct on there are none in any replay. These are simulations of the protocol logic (the same `canary-math` code the programs use), not on-chain results. Charts: `docs/charts/*.svg` (PNG copies alongside).
+
+| Thin-token pump | Single bad print |
+|---|---|
+| ![Thin-token pump replay](docs/charts/thin-pump.png) | ![Single bad print replay](docs/charts/bad-print.png) |
+| **Oracle flash crash** | **Demo: 7% feed drift** |
+| ![Oracle flash crash replay](docs/charts/flash-crash.png) | ![Demo drift replay](docs/charts/demo-drift.png) |
 
 ---
 
@@ -146,7 +180,7 @@ cargo test --workspace          # 147 Rust tests: math, programs (host-checked l
 cargo test --manifest-path zk/verifier/Cargo.toml  # 3 Proof of Risk verifier tests
 nargo test --program-dir zk/risk_score             # 3 circuit tests (Noir 1.0.0-beta.22)
 npm test                        # 63 TypeScript tests: client, keeper, agents, indexer, scripts
-(cd app && npm test)            # 23 app tests: pm-AMM math, Pyth accounts, market catalog, chain reads, modes, docs
+(cd app && npm test)            # 31 app tests: pm-AMM math, Pyth accounts, market catalog, chain reads, modes, docs, Reflexes
 (cd cloudflare/api && npm test) # 16 API Worker tests: faucet, waitlist, Turnstile, drip transaction, prices
 npm run typecheck
 ```
@@ -192,11 +226,11 @@ Step 5: the trading feed drifts 7% from the reference. Positions that are health
 
 ## Why Solana
 
-A risk surface that reprices continuously, and limits that update every few seconds, need fast, cheap transactions and parallel execution. The oracle crank runs every couple of slots, the risk update every ten, and nine canary pools trade alongside the order book. On Solana each of these touches its own accounts, so they execute in parallel and cost fractions of a cent. Zero-copy accounts let the feed keep a 128-entry observation ring and 24 settlement windows on chain, so settlement is a deterministic read of on-chain history rather than an off-chain claim.
+A risk surface that reprices continuously, and limits that update every few seconds, need fast, cheap transactions and parallel execution. The oracle crank runs every couple of slots, the risk update every ten, and nine Signal pools trade alongside the order book. On Solana each of these touches its own accounts, so they execute in parallel and cost fractions of a cent. Zero-copy accounts let the feed keep a 128-entry observation ring and 24 settlement windows on chain, so settlement is a deterministic read of on-chain history rather than an off-chain claim.
 
 ## Reused code and what was built during the hackathon
 
-Everything in this repository was written during the hackathon, starting from an empty repo. No code was copied from other projects, apart from the shadcn/ui component sources that its CLI adds to `app/components/ui-kit`. The canary market maker is an implementation of Paradigm's published pm-AMM design for outcome tokens ("pm-AMM: A Uniform AMM for Prediction Markets", 2024), written from scratch in `canary-math`. It is not the $PREDICT program.
+Everything in this repository was written during the hackathon, starting from an empty repo. No code was copied from other projects, apart from the shadcn/ui component sources that its CLI adds to `app/components/ui-kit`. The Signal market maker is an implementation of Paradigm's published pm-AMM design for outcome tokens ("pm-AMM: A Uniform AMM for Prediction Markets", 2024), written from scratch in `canary-math`. It is not the $PREDICT program.
 
 Libraries used (not modified): Anchor, anchor-spl, the Solana web3.js and SPL Token clients, `@switchboard-xyz/on-demand` (reference price updates), Pyth's PriceUpdateV2 account format (read directly; the push-oracle PDA is derived in `client/pda.ts`), `pg`, `ws`.
 
@@ -226,9 +260,9 @@ Libraries used (not modified): Anchor, anchor-spl, the Solana web3.js and SPL To
 
 The indexer accepts Helius raw webhooks (`POST /webhook`, `indexer/logs.ts`), and any devnet RPC URL works for the keeper and agents, including Helius. The programs are deployed but the keeper and indexer have not run yet, so neither Helius nor OrbitFlare has been used in a live run. Update this section once they do.
 
-## The canary AMM and $PREDICT
+## The Signal AMM and $PREDICT
 
-Every canary pool, the risk score's liquidity weights and the hedge optimizer depend on the market maker. Canary Markets ships an implementation of Paradigm's published pm-AMM design for outcome tokens. It is not the $PREDICT program: during the build there was no public $PREDICT program interface to integrate against. Check eligibility with the PREDICT team before submitting to their bounty.
+Every Signal pool, the risk score's liquidity weights and the hedge optimizer depend on the market maker. Canary ships an implementation of Paradigm's published pm-AMM design for outcome tokens. It is not the $PREDICT program: during the build there was no public $PREDICT program interface to integrate against. Check eligibility with the PREDICT team before submitting to their bounty.
 
 The AMM sits behind an interface so the official $PREDICT program can be swapped in later without changes elsewhere:
 
@@ -257,4 +291,4 @@ Legal pages: `/legal/risk` (risk disclosure) and `/legal/terms`. The terms are a
 
 ## Risk disclosure
 
-Perpetuals and prediction markets carry risk of loss. Nothing here is financial advice. Devnet only, test tokens only.
+Perpetuals and outcome contracts carry risk of loss. Nothing here is financial advice. Devnet only, test tokens only.

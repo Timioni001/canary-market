@@ -1,10 +1,10 @@
 ---
 title: Litepaper
-summary: Canary Markets. Perpetual futures that price the risk of their own price feed failing.
+summary: Canary. A perpetuals exchange on Solana with a built-in brain called Instinct.
 order: 0
 ---
 
-# Canary Markets
+# Canary
 
 **Perpetual futures that price the risk of their own price feed failing.**
 
@@ -26,15 +26,15 @@ Static risk limits cannot see these events coming. They are set once and stay th
 
 Let a market price the risk, then let the exchange act on that price.
 
-Every perp market on Canary Markets has a **canary**: a family of prediction markets on whether its price feed will drift away from an independent reference. Their odds form a live **feed risk surface**. The exchange reads the surface every few seconds and tightens leverage, open-interest caps and margin before a bad price lands. Anyone holding a position can buy protection against feed failure in one tap from the same canaries.
+Canary is a perpetuals exchange with a built-in brain called **Instinct**. Every perp market has a grid of **Signals**: fully collateralized outcome contracts, priced by a pm-AMM, on whether its price feed will drift away from an independent reference. Their odds form a live **feed risk surface** and the **Canary Score**. The automatic responses are **Reflexes**. The exchange reads the surface every few seconds and tightens leverage, open-interest caps and margin before a bad price lands. Anyone holding a position can buy protection against feed failure in one tap from the same Signals.
 
 ## 3. Mechanism
 
-**Canaries.** Each market has a 3 x 3 grid of YES/NO markets: drifts above 2%, 5% and 10% within 15 minutes, 1 hour and 4 hours. They trade on an implementation of Paradigm's published pm-AMM, whose liquidity decays with the square root of time left so LP losses stay uniform up to expiry.
+**Signals.** Each market has a 3 x 3 grid of YES/NO contracts: drifts above 2%, 5% and 10% within 15 minutes, 1 hour and 4 hours. They trade on an implementation of Paradigm's published pm-AMM, whose liquidity decays with the square root of time left so LP losses stay uniform up to expiry.
 
 **Two feeds.** The trading feed (Pyth) is the one being protected. The reference (Switchboard On-Demand) is independent. An oracle aggregator program records the drift between them on every update and keeps the running maximum drift per window on-chain.
 
-**Risk controller.** The surface becomes one feed risk score. Each cell is weighted by `threshold / sqrt(horizon)`, so fast large drifts count most. Thin canaries are shrunk toward a quiet-market baseline in proportion to their depth. The score is computed on the closest arbitrage-free surface, so one mispriced cell cannot move it. Live oracle signals (drift, confidence, divergence streaks) blend in, and a feed that is already 5% off is never averaged away.
+**Reflexes (risk controller).** The surface becomes one feed risk score. Each cell is weighted by `threshold / sqrt(horizon)`, so fast large drifts count most. Thin Signals are shrunk toward a quiet-market baseline in proportion to their depth. The score is computed on the closest arbitrage-free surface, so one mispriced cell cannot move it. Live oracle signals (drift, confidence, divergence streaks) blend in, and a feed that is already 5% off is never averaged away.
 
 The smoothed score drives four states with hysteresis:
 
@@ -49,21 +49,21 @@ Limits move along a curve within each state and are rate-capped: tightening is f
 
 **Liquidation needs both prices.** A position is liquidated only if it is unhealthy at the mark and at the independent reference, with confirmations in distinct slots. While the feeds diverge, every price the engine acts on comes from the reference.
 
-**Protection.** A trader's loss curve under feed drift is covered by a staircase of canaries. The cheapest basket is found by a greedy solver off-chain and re-verified on-chain in O(n) with a maximum cost. The LP vault is split into senior and junior tranches. The insurance fund buys canaries automatically as the score rises, so it gains when the risk is real.
+**Protection.** A trader's loss curve under feed drift is covered by a staircase of Signals. The cheapest basket is found by a greedy solver off-chain and re-verified on-chain in O(n) with a maximum cost. The LP vault is split into senior and junior tranches. The insurance fund buys Signals automatically as the score rises, so it gains when the risk is real.
 
 ## 4. Settlement
 
-At expiry each canary settles deterministically from on-chain records:
+At expiry each Signal settles deterministically from on-chain records:
 
 1. **YES** if the recorded running maximum drift reached the threshold.
 2. Otherwise **VOID** (0.50 per share) if the reference had a data gap longer than the limit.
 3. Otherwise **NO**.
 
-Settlement is permissionless and pays a keeper reward. One YES plus one NO always redeems for 1 USDC. Canaries never settle on the feed they protect.
+Settlement is permissionless and pays a keeper reward. One YES plus one NO always redeems for 1 USDC. Signals never settle on the feed they protect.
 
 ## 5. Results
 
-The simulator replays four incident patterns with the same seeds, once with Canary off (static 20x limits, single-feed liquidation) and once on. It runs the same `canary-math` code as the programs.
+The simulator replays four incident patterns with the same seeds, once with Instinct off (static 20x limits, single-feed liquidation) and once on. It runs the same `canary-math` code as the programs.
 
 | Incident | False liquidations (off / on) | Bad debt (off / on) | Vault drawdown (off / on) |
 |---|---|---|---|
@@ -72,12 +72,12 @@ The simulator replays four incident patterns with the same seeds, once with Cana
 | Oracle flash crash | 136 / 0 | $0 / $0 | $74.2k / $10.8k |
 | 7% feed drift | 108 / 0 | $0 / $0 | $113.5k / $52.2k |
 
-In the thin-token pump the attacker's profit falls from $8.16M to a loss of $78.7k. The canaries moved the market to Elevated before the 5% drift in three of four replays, with a median lead of five minutes. A single bad print gives no warning, and the dual-price rule is what stops those liquidations.
+In the thin-token pump the attacker's profit falls from $8.16M to a loss of $78.7k. The Signals moved the market to Elevated before the 5% drift in three of four replays, with a median lead of five minutes. A single bad print gives no warning, and the dual-price rule is what stops those liquidations.
 
 ## 6. Why Solana
 
 - **Speed.** Limits must move within seconds of the odds. Solana's slot times let the controller update every few seconds at negligible cost.
-- **Shared state.** Canary pools, the risk market and the perp engine are accounts any program can read in the same transaction. A hedge, a canary trade and a position change settle atomically.
+- **Shared state.** Signal pools, the risk market and the perp engine are accounts any program can read in the same transaction. A hedge, a Signal trade and a position change settle atomically.
 - **Oracles.** Pyth and Switchboard On-Demand both publish pull feeds on Solana, which gives two independent sources without a bridge.
 - **Composability.** The risk account is public. Any lending market, vault or perp exchange on Solana can read the feed risk score directly.
 
@@ -86,11 +86,11 @@ In the thin-token pump the attacker's profit falls from $8.16M to a loss of $78.
 | Revenue | Source |
 |---|---|
 | Perp trading fees | Taker and maker fees on every fill, shared with the insurance fund and keepers |
-| Canary fees | A spread on canary trades and a share of pm-AMM LP fees |
+| Signal fees | A spread on Signal trades and a share of pm-AMM LP fees |
 | Liquidation fees | A share of the liquidation penalty |
 | Risk API | Tiered access to scores, surfaces and alerts for integrators (free on-chain reads, paid hosted feeds and alerts) |
 
-The long-term opportunity is infrastructure: **a risk oracle for every perp exchange on Solana**. Venues that do not want to run canaries themselves can consume the score.
+The long-term opportunity is infrastructure: **a risk oracle for every perp exchange on Solana**. Venues that do not want to run Signals themselves can consume the score.
 
 ## 8. Roadmap
 
@@ -102,4 +102,4 @@ The long-term opportunity is infrastructure: **a risk oracle for every perp exch
 
 ## 9. Risks
 
-Perpetuals and prediction markets can lose all the money put in. Canary odds can be wrong. The reference feed can fail. The programs are unaudited. See [Security](/docs/security) for the threat model and the open items before mainnet.
+Perpetuals and outcome contracts can lose all the money put in. Signal odds can be wrong. The reference feed can fail. The programs are unaudited. See [Security](/docs/security) for the threat model and the open items before mainnet.

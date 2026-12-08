@@ -1,12 +1,12 @@
 ---
-title: Risk engine
-summary: How canary odds become one score, four states and live limits.
+title: Reflexes and the risk engine
+summary: How Signal odds become the Canary Score, four states and the Reflexes that set live limits.
 order: 3
 ---
 
-# Risk engine
+# Reflexes and the risk engine
 
-The risk controller turns the canary surface into one feed risk score, then into live limits that the perp engine reads on every order and liquidation. All formulas live in `crates/canary-math` and run unchanged in the programs, the simulator and the tests.
+Reflexes are the automatic responses of the exchange. The risk controller turns the Signal surface into one feed risk score (the Canary Score), then into live limits that the perp engine reads on every order and liquidation. All formulas live in `crates/canary-math` and run unchanged in the programs, the simulator and the tests.
 
 ## 1. The score
 
@@ -18,7 +18,7 @@ For each cell of the surface (threshold `t` in basis points, horizon `h`):
 w = (t / 100) / sqrt(h in minutes)
 ```
 
-**Depth shrinkage.** A canary with little liquidity behind it is pulled toward its quiet-market baseline `b`. `D0` is the depth at which a canary carries half its weight (2,000 USDC by default).
+**Depth shrinkage.** A Signal with little liquidity behind it is pulled toward its quiet-market baseline `b`. `D0` is the depth at which a Signal carries half its weight (2,000 USDC by default).
 
 ```text
 p_eff = (depth * p + D0 * b) / (depth + D0)
@@ -31,7 +31,7 @@ excess = max(0, p_eff - b) / (1 - b)
 surface = sum(w * excess) / sum(w)
 ```
 
-The surface term is computed on the monotone projection of the surface (weighted pool-adjacent-violators over rows and columns), so a single mispriced canary cannot spike it.
+The surface term is computed on the monotone projection of the surface (weighted pool-adjacent-violators over rows and columns), so a single mispriced Signal cannot spike it.
 
 **Blend with live oracle signals.** Each signal is normalized to [0, 1] and saturates at a full level.
 
@@ -80,7 +80,7 @@ A position is liquidated only if it is unhealthy at the mark **and** at the inde
 
 Liquidations also need confirmations in distinct slots. The count rises with the risk state (0, 2, 4, 6) and adds 4 while the feeds disagree by more than 2%.
 
-This rule is why replays show zero false liquidations with Canary on, against 108 to 151 with it off.
+This rule is why replays show zero false liquidations with Instinct on, against 108 to 151 with it off.
 
 ## 5. Reference failover
 
