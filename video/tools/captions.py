@@ -9,6 +9,7 @@ WRITTEN = [
     ("one hundred and thirteen thousand dollars", "$113,000"),
     ("seventy seven thousand dollars", "$77,000"),
     ("one hundred and eight", "108"),
+    ("one hundred forty eight", "148"),
     ("five hundred dollar", "$500"),
     ("seven percent", "7%"),
     ("five percent", "5%"),
@@ -24,10 +25,10 @@ def written(text: str) -> str:
         text = text.replace(a, b)
     return text
 
-NUM = {"0": "zero", "5": "five", "7": "seven", "20": "twenty", "108": "one hundred eight", "113000": "one hundred thirteen thousand", "77000": "seventy seven thousand", "500": "five hundred"}
+NUM = {"0": "zero", "5": "five", "7": "seven", "20": "twenty", "108": "one hundred eight", "113000": "one hundred thirteen thousand", "77000": "seventy seven thousand", "500": "five hundred", "148": "one hundred forty eight"}
 
 def normalize(text: str) -> list[str]:
-    t = text.lower().replace("timioni001", "timioni").replace("dev net", "devnet")
+    t = text.lower().replace("timioni001", "timioni").replace("dev net", "devnet").replace("pm-amm", "pmamm")
     t = re.sub(r"(\d)\s*,\s*(\d{3})", r"\1\2", t)
     t = re.sub(r"\$(\d[\d,]*)", lambda m: m.group(1).replace(",", "") + " dollars", t)
     t = re.sub(r"(\d+)\s*%", r"\1 percent", t)
