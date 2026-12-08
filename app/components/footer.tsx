@@ -79,7 +79,7 @@ export function Footer() {
           ))}
         </div>
         <div style={step(4)} className="reveal-item mt-14 flex flex-col gap-3 border-t border-line pt-6 text-xs leading-relaxed text-ink-3 md:flex-row md:items-start md:justify-between">
-          <p className="max-w-2xl">Perpetuals and prediction markets carry risk of loss. Nothing here is financial advice. Devnet only, test tokens only, no real funds.</p>
+          <p className="max-w-2xl">Perpetuals and Signals carry risk of loss. Nothing here is financial advice. Devnet only, test tokens only, no real funds.</p>
           <p className="shrink-0">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className="link-underline hover:text-ink">TradingView</a></p>
         </div>
       </Reveal>

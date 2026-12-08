@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ------------------------------------------------------------------
-   Canary Markets design tokens: black and white.
+   Canary design tokens: black and white.
    Light: white page, black ink. Dark: black page, white ink. Every
    other surface and line is a neutral gray. Hue appears only where it
    carries meaning (gains and losses, risk states) and is tuned for
